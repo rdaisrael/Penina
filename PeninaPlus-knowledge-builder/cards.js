@@ -46,34 +46,86 @@
         // Changing paragraph direction alone must not replace that alignment.
         return normalized.paragraphs.map(paragraph => `<span data-rich-paragraph dir="${paragraph.direction}" style="display:block;min-height:1em;white-space:pre-wrap;font-weight:400;text-align:${paragraph.align === 'start' ? 'inherit' : paragraph.align}">${paragraph.runs.map(run => run.bold ? '<strong style="font-weight:700">'+escape(run.text)+'</strong>' : escape(run.text)).join('') || '<br>'}</span>`).join('');
     }
-    // Measure each authored line at its natural width. Separate reads and writes so
-    // a whole practice set or printed deck can share the same layout passes.
-    function fitCardLines(elements, minimum = 16) {
-        const visible = Array.from(elements).filter(element => element.clientWidth > 0);
-        for (const element of visible) element.style.fontSize = '';
-        const boxes = visible.map(element => {
-            const css = getComputedStyle(element);
-            const padding = parseFloat(css.paddingLeft) + parseFloat(css.paddingRight);
-            return {element, size: parseFloat(css.fontSize), padding, available: element.clientWidth - padding,
-                width: element.style.width, minWidth: element.style.minWidth, wrap: element.getAttribute('wrap')};
-        });
-        for (const {element} of boxes) {
-            if (element.tagName === 'TEXTAREA') element.wrap = 'off';
-            else element.style.width = element.style.minWidth = 'max-content';
+    function hebrewPhraseRanges(text) {
+        const groups = [];
+        for (const line of text.matchAll(/[^\r\n]+/gu)) {
+            if (!/\p{Script=Latin}/u.test(line[0])) continue;
+            const words = Array.from(line[0].matchAll(/\S+/gu));
+            for (let i = 0; i < words.length; i++) {
+                if (!/[א-ת]/u.test(words[i][0])) continue;
+                const left = words[Math.max(0,i-1)], right = words[Math.min(words.length-1,i+1)];
+                const start = line.index + left.index, end = line.index + right.index + right[0].length;
+                const last = groups[groups.length-1];
+                if (last && start < last.end) last.end = end;
+                else groups.push({start,end});
+            }
         }
-        const natural = boxes.map(({element, padding}) => element.scrollWidth - padding);
-        boxes.forEach(({element, size, available, width, minWidth, wrap}, i) => {
-            if (element.tagName === 'TEXTAREA') {
-                if (wrap === null) element.removeAttribute('wrap');
-                else element.wrap = wrap;
-            } else {
-                element.style.width = width;
-                element.style.minWidth = minWidth;
+        return groups;
+    }
+    // Group mixed-language phrases only in the rendered view. Range keeps inline
+    // bold markup and the original text, including ordinary spaces, intact.
+    function protectHebrew(element) {
+        if (!/[א-ת]/u.test(element.textContent) || !/\p{Script=Latin}/u.test(element.textContent) ||
+            element.isContentEditable || element.tagName === 'TEXTAREA' || element.tagName === 'INPUT') return;
+        const nodes = [];
+        function flush() {
+            if (!nodes.length) return;
+            const text = nodes.map(node => node.data).join('');
+            let offset = 0;
+            const parts = nodes.splice(0).map(node => {
+                const start = offset;
+                offset += node.length;
+                return {node, start, end: offset};
+            });
+            const groups = hebrewPhraseRanges(text);
+            for (const {start,end} of groups.reverse()) {
+                const first = parts.find(part => part.end > start);
+                const last = parts.find(part => part.end >= end);
+                const range = element.ownerDocument.createRange();
+                range.setStart(first.node,start-first.start);
+                range.setEnd(last.node,end-last.start);
+                const span = element.ownerDocument.createElement('span');
+                span.dataset.hebrewPhrase = '';
+                span.style.whiteSpace = 'pre';
+                span.append(range.extractContents());
+                range.insertNode(span);
             }
-            if (available > 0 && natural[i] > available && size > minimum) {
-                element.style.fontSize = Math.max(minimum, Math.floor(size * (available - 1) / natural[i])) + 'px';
+        }
+        function visit(parent) {
+            for (const child of Array.from(parent.childNodes)) {
+                if (child.nodeType === 3) nodes.push(child);
+                else if (child.nodeType === 1) {
+                    if (child.matches('[data-hebrew-phrase],br,img,svg,button')) flush();
+                    else if (child.matches('[data-rich-paragraph],div,p,h1,h2,h3')) {
+                        flush(); visit(child); flush();
+                    } else visit(child);
+                }
             }
-        });
+        }
+        visit(element);
+        flush();
+    }
+    // Let ordinary words flow at the design size. Shrink only actual overflow.
+    function fitCardLines(elements, minimum = 1, frameFor = element => element) {
+        for (const element of elements) {
+            if (!element.clientWidth) continue;
+            protectHebrew(element);
+            element.style.fontSize = '';
+            const frame = frameFor(element);
+            const fits = () => frame.scrollWidth <= frame.clientWidth + 1 &&
+                frame.scrollHeight <= frame.clientHeight + 1 &&
+                element.scrollWidth <= element.clientWidth + 1 &&
+                element.scrollHeight <= frame.clientHeight + 1;
+            if (fits()) continue;
+            let high = parseFloat(getComputedStyle(element).fontSize), low = Math.min(minimum,high);
+            for (let step = 0; step < 14; step++) {
+                const size = (low + high) / 2;
+                element.style.fontSize = size + 'px';
+                if (fits()) low = size;
+                else high = size;
+            }
+            element.style.fontSize = low + 'px';
+        }
     }
     const FORMAT = 'penina-knowledge-cards';
     const text = value => typeof value === 'string' ? value.trim() : '';
@@ -257,5 +309,5 @@
         }
         return pages;
     }
-    return {normalizeTextFormat, formattedTextHTML, fitCardLines, FORMAT, normalizeDeck, hasInformation, printSheets, choiceKey, validChoices, practiceCards, binaryDistractor, distractorSlots, planDistractors, answerLanguage, matchesAnswerWording, matchesDistractorLanguage, pictureTargets, validPictureTarget, copyPictureTarget, arrowMarkup, drawPictureArrow};
+    return {normalizeTextFormat, formattedTextHTML, hebrewPhraseRanges, protectHebrew, fitCardLines, FORMAT, normalizeDeck, hasInformation, printSheets, choiceKey, validChoices, practiceCards, binaryDistractor, distractorSlots, planDistractors, answerLanguage, matchesAnswerWording, matchesDistractorLanguage, pictureTargets, validPictureTarget, copyPictureTarget, arrowMarkup, drawPictureArrow};
 });

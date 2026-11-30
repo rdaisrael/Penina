@@ -23,6 +23,9 @@ function mountLiveCardReader(stage, host) {
 
     function measureCard() {
         const fields = stage.querySelectorAll('.live-round .question-content,.live-round .answer .text');
+        const question = stage.querySelector('.live-round .question');
+        if (question) window.PeninaKnowledgeCards.fitCardLines([question], 10, node => node.parentElement);
+        window.PeninaKnowledgeCards.fitCardLines(stage.querySelectorAll('.live-round .answer .text'), 10);
         read.hidden = !Array.from(fields).some(field =>
             field.scrollHeight > field.clientHeight + 1 || field.scrollWidth > field.clientWidth + 1);
     }

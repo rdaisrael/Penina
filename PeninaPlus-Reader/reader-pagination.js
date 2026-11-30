@@ -1,8 +1,8 @@
 /* Lay out actual rendered words and notes together at the printable Letter size. */
 (function(root) {
     function paginate(output, notes, englishFont) {
-        const title = output.querySelector('.story-title');
-        const source = output.querySelector('.story-body');
+        const title = output.querySelector('.story-title, .worksheet-title');
+        const source = output.querySelector('.story-body, .worksheet-body');
         if (!source) return;
         const footer = output.querySelector('.penina-footer');
         const noteById = new Map(notes.map(note => [String(note.id), note]));

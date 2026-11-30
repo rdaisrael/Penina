@@ -149,7 +149,7 @@
                 ? phrase.isName === true || analysis.words.slice(phrase.start, phrase.end).every(word => word.isName === true)
                 : item.isName === true;
             if (!item.mastered && !isName) {
-                if (!ids.has(key)) { ids.set(key, notes.length + 1); notes.push({id: notes.length + 1, word: noteWord, translation}); }
+                if (!ids.has(key)) { ids.set(key, notes.length + 1); notes.push({id: notes.length + 1, word: noteWord, key, translation}); }
                 noteId = ids.get(key);
                 const note = notes[noteId - 1];
                 if (!note.translation.toLowerCase().split('; ').includes(translation.toLowerCase())) note.translation += '; ' + translation;

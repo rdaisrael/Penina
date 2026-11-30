@@ -127,7 +127,7 @@ test('a new story invalidates old worksheets; a newer worksheet invalidates an o
 test('rerender uses saved analysis without reading current vocabulary controls', () => {
     const result=core.buildResult(sample.text,core.validateAnalysis(sample,profile));
     const output={innerHTML:'',classList:{remove(){}}};
-    const context=vm.createContext({AbortSignal,ReaderCore:core,currentRawStory:result.text,currentResult:result,currentFootnotes:'<img src=x>',
+    const context=vm.createContext({AbortSignal,ReaderCore:core,currentRawStory:result.text,currentResult:result,currentWorksheet:null,currentFootnotes:'<img src=x>',
         document:{getElementById(id){assert.equal(id,'story-output');return output;},querySelector(){return {value:'end'};}},
         formatStory(text,words){assert.equal(words,result.words);return 'STORY';},applyStyles(){},applyFootnoteSettings(){}});
     vm.runInContext(html.slice(html.indexOf('        function renderStoryToScreen'),html.indexOf('        function processTextChunk')),context);
@@ -644,4 +644,21 @@ test('Reader prompt and browser share the same vetted infinitive source',()=>{
     vm.runInContext(fs.readFileSync(require.resolve('../PeninaPlus-Binyan-Builder/core'),'utf8'),context);
     vm.runInContext(fs.readFileSync(require.resolve('../PeninaPlus-Reader/reader-core'),'utf8'),context);
     assert.equal(context.ReaderCore.standardInfinitiveVocabulary(p)['כתב'],'לִכְתּוֹב');
+});
+
+test('Hebrew question notes preserve known words and share numbers in worksheet reading order', () => {
+    const ctx = renderer();
+    vm.runInContext(html.slice(html.indexOf('        function renderQuestionText'),html.indexOf('        function renderWorksheet')),ctx);
+    const output = ctx.renderQuestionText('מדוע ספר?', [1,null]);
+    assert.equal((output.match(/footnote-marker/g)||[]).length,1);
+    assert.match(output,/מדוע<span/);
+    assert.match(output,/ ספר\?$/);
+    const marker = (id, question) => ({dataset:{fn:String(id)},closest:()=>question});
+    const markers = [marker(1,true),marker(1,false),marker(2,true)];
+    const note = (word,key,translation,id=1) => ({id,word,key,translation});
+    const notes = ctx.numberWorksheetNotes({querySelectorAll:()=>markers},
+        [note('בספר','word:ספר','in a book')],
+        [note('מדוע','word:מדוע','why'),note('ספר','word:ספר','book',2)]);
+    assert.deepEqual(markers.map(m=>m.dataset.fn),[1,2,2]);
+    assert.equal(notes[1].translation,'in a book; book');
 });

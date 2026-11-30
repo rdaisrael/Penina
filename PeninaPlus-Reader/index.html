@@ -1456,7 +1456,7 @@
             let lineCount = 1;
             for (const bodyDiv of bodies) {
             void bodyDiv.offsetHeight;
-            const words = Array.from(bodyDiv.querySelectorAll('.heb-word')).filter(w => w.style.display !== 'none');
+            const words = Array.from(bodyDiv.querySelectorAll('.heb-word:not(.footnote-marker)')).filter(w => w.style.display !== 'none');
             if (words.length === 0) continue;
 
             let baseFontSize = parseFloat(document.getElementById('font-size').value) * 96 / 72;
@@ -1637,13 +1637,13 @@
 
             outputDiv.innerHTML += `<div class="penina-footer">Generated with Penina-Hebrew Suite<br><em>&copy; 2026 David Israel</em></div>`;
 
-            if (typeof currentWorksheet !== 'undefined' && currentWorksheet) renderWorksheet();
+            const worksheetNotes = currentWorksheet ? renderWorksheet() : [];
             applyStyles();
             applyFootnoteSettings();
             if (document.querySelector('input[name="footnote-placement"]:checked').value === 'page') {
                 clearLineNumbers();
                 ReaderPagination.paginate(outputDiv, currentResult.notes, document.getElementById('en-font-choice').value);
-                if (currentWorksheet?.placement === 'sections') ReaderPagination.paginate(document.getElementById('questions-output'), currentResult.notes, document.getElementById('en-font-choice').value);
+                if (currentWorksheet?.placement === 'sections' || worksheetNotes.length) ReaderPagination.paginate(document.getElementById('questions-output'), worksheetNotes, document.getElementById('en-font-choice').value);
                 if (document.getElementById('toggle-line-numbers').checked) applyLineNumbers();
             }
         }
@@ -1778,6 +1778,10 @@
             return outputHtml;
         }
 
+        function footnoteMarker(id) {
+            return `<span class="heb-word footnote-marker" data-fn="${Number(id)}" style="direction:ltr; font-family:Arial; font-size:0.6em; vertical-align:super; color:#666; margin-right:2px; display:inline-flex;">${Number(id)}</span>`;
+        }
+
         function formatStory(text, targetWords, afterSection, readingSections) {
             const displayText = value => {
                 let text = value;
@@ -1796,7 +1800,7 @@
                     const item = targetWords[analysisIndex++];
                     const mastered = item && typeof item === 'object' ? item.mastered : targetWords.some(w => typeof w === 'string' && ReaderCore.normalizeWord(w) === ReaderCore.normalizeWord(token[0]));
                     html += '<span class="reader-token">' + processTextChunk(token[0], mastered ? [token[0]] : [], isTitle);
-                    if (item && typeof item === 'object' && item.noteId) html += `<span class="heb-word footnote-marker" data-fn="${Number(item.noteId)}" style="direction:ltr; font-family:Arial; font-size:0.6em; vertical-align:super; color:#666; margin-right:2px; display:inline-flex;">${Number(item.noteId)}</span>`;
+                    if (item && typeof item === 'object' && item.noteId) html += footnoteMarker(item.noteId);
                     html += '</span>';
                     offset = token.index + token[0].length;
                 }
@@ -1890,6 +1894,41 @@
             document.querySelectorAll('#comprehension-section input, #comprehension-section select').forEach(control => control.disabled = locked);
         }
 
+        function renderQuestionText(text, noteIds) {
+            if (!noteIds) return ReaderCore.escapeHtml(text);
+            let html = '', offset = 0;
+            ReaderCore.words(text).forEach((token, index) => {
+                const [word] = token;
+                const start = token.index;
+                html += ReaderCore.escapeHtml(text.slice(offset, start));
+                html += noteIds[index] ? '<span class="reader-token">' + ReaderCore.escapeHtml(word) + footnoteMarker(noteIds[index]) + '</span>' : ReaderCore.escapeHtml(word);
+                offset = start + word.length;
+            });
+            return html + ReaderCore.escapeHtml(text.slice(offset));
+        }
+
+        // Number the combined paper in reading order, sharing notes across passages and questions.
+        function numberWorksheetNotes(output, storyNotes, questionNotes) {
+            const story = new Map(storyNotes.map(note => [note.id, note]));
+            const questions = new Map(questionNotes.map(note => [note.id, note]));
+            const byWord = new Map();
+            for (const marker of output.querySelectorAll('.footnote-marker')) {
+                const source = marker.closest('.section-questions, .worksheet-title') ? questions : story;
+                const note = source.get(Number(marker.dataset.fn));
+                if (!note) continue;
+                const surface = ReaderCore.normalizePhrase(note.word);
+                const key = note.key || (surface.includes(' ') ? 'phrase:' : 'word:') + surface;
+                if (!byWord.has(key)) byWord.set(key, {...note, id:byWord.size + 1});
+                const entry = byWord.get(key);
+                const meanings = new Set(entry.translation.split('; '));
+                for (const meaning of note.translation.split('; ')) meanings.add(meaning);
+                entry.translation = [...meanings].join('; ');
+                marker.dataset.fn = entry.id;
+                marker.textContent = entry.id;
+            }
+            return [...byWord.values()];
+        }
+
         function renderWorksheet() {
             if (!currentWorksheet) return;
             const {worksheet, lang, placement} = currentWorksheet;
@@ -1897,7 +1936,7 @@
             output.classList.remove('paginated');
             const direction = lang === 'English' ? 'ltr' : 'rtl';
             const font = document.getElementById(lang === 'English' ? 'en-font-choice' : 'font-choice').value;
-            const renderQuestions = questions => questions.length ? `<div class="section-questions" dir="${direction}" style="text-align:${direction === 'ltr' ? 'left' : 'right'};font-family:${ReaderCore.escapeHtml(font)}">` + questions.map(q => `<div class="worksheet-question">${ReaderCore.escapeHtml(q.number + '. ' + q.text)}<br>` + '<div class="write-in-line"></div>'.repeat(q.lines) + '</div><div class="worksheet-question-gap"></div>').join('') + '</div>' : '';
+            const renderQuestions = questions => questions.length ? `<div class="section-questions" dir="${direction}" style="text-align:${direction === 'ltr' ? 'left' : 'right'};font-family:${ReaderCore.escapeHtml(font)}">` + questions.map(q => `<div class="worksheet-question">${Number(q.number) + '. ' + renderQuestionText(q.text, q.noteIds)}<br>` + '<div class="write-in-line"></div>'.repeat(q.lines) + '</div><div class="worksheet-question-gap"></div>').join('') + '</div>' : '';
             const integrated = placement === 'sections';
             document.body.classList.toggle('integrated-worksheet', integrated);
             output.dir = direction;
@@ -1911,11 +1950,16 @@
                     node.style.fontSize = document.getElementById('font-size').value + 'pt';
                     node.style.lineHeight = document.getElementById('line-spacing').value;
                 });
-                if (currentFootnotes && document.getElementById('footnote-display').value !== 'none') output.innerHTML += `<div class="generated-footnotes"><strong>Footnotes:</strong><div class="footnote-columns">${ReaderCore.escapeHtml(currentFootnotes).replace(/\n/g, '<br>')}</div></div>`;
             } else {
-                output.innerHTML = `<h2 style="text-align:center">${ReaderCore.escapeHtml(worksheet.title)}</h2>` + renderQuestions(worksheet.questions);
+                output.innerHTML = `<h2 class="worksheet-title" style="text-align:center">${renderQuestionText(worksheet.title, worksheet.titleNoteIds)}</h2><div class="worksheet-body">${renderQuestions(worksheet.questions)}</div>`;
+            }
+            const notes = numberWorksheetNotes(output, currentResult.notes, worksheet.notes || []);
+            if (notes.length) {
+                const rows = notes.map(note => ReaderCore.escapeHtml(`${note.id}. ${note.word} — ${note.translation}`));
+                output.innerHTML += `<div class="generated-footnotes"><strong>Footnotes:</strong><div class="footnote-columns">${rows.join('<br>')}</div></div>`;
             }
             output.innerHTML += '<div class="penina-footer">Generated with Penina-Hebrew Suite<br><em>&copy; 2026 David Israel</em></div>';
+            return notes;
         }
 
         document.getElementById('generate-questions-btn').addEventListener('click', async () => {
@@ -1974,6 +2018,7 @@
                     headers: { 'Content-Type': 'application/json', 'Accept': 'text/event-stream' },
                     body: JSON.stringify({ 
                         prompt: prompt,
+                        ...(lang === 'Hebrew' ? {worksheetVocabulary:currentResult.vocabulary || getVocabularyPromptInstructions(document.getElementById('pathway-a-radio').checked).profile} : {}),
                         dictaOptions: readerDictaOptions,
                         dictaGenre: 'modern' 
                     })
@@ -1985,6 +2030,20 @@
                 
                 if (!requests.isWorksheet(requestId) || storyPending) return;
                 const worksheet = ReaderCore.validateWorksheet(data.text, questionCount, placement === 'sections' ? plan.targets : undefined);
+                if (lang === 'Hebrew') {
+                    const analysis = data.readerResult;
+                    if (!analysis || analysis.text !== data.text || !Array.isArray(analysis.notes) || !Array.isArray(analysis.words)) throw new Error('Hebrew question vocabulary is missing. Please regenerate the questions.');
+                    let index = 0;
+                    const noteIds = text => ReaderCore.words(text).map(([word]) => {
+                        const item = analysis.words[index++];
+                        if (item?.word !== word) throw new Error('Hebrew question vocabulary does not match the worksheet.');
+                        return item.noteId;
+                    });
+                    worksheet.titleNoteIds = noteIds(worksheet.title);
+                    for (const question of worksheet.questions) question.noteIds = noteIds(question.text);
+                    if (index !== analysis.words.length) throw new Error('Hebrew question vocabulary does not match the worksheet.');
+                    worksheet.notes = analysis.notes;
+                }
                 currentWorksheet = {worksheet, lang, placement, ...(placement === 'sections' ? {sections:plan.sections} : {})};
                 renderStoryToScreen();
                 status.textContent = 'Worksheet ready.';

@@ -196,6 +196,15 @@
                     && Number.isInteger(q.number) && typeof q.text === 'string'
                     && Number.isInteger(q.lines) && q.lines >= 0 && q.lines <= 20
                     && (saved.placement !== 'sections' || (Number.isInteger(q.section) && q.section >= 0)))) fail();
+            const worksheet = saved.worksheet;
+            if (worksheet.notes !== undefined) {
+                if (!Array.isArray(worksheet.notes) || !worksheet.notes.every(note => object(note)
+                    && Number.isInteger(note.id) && typeof note.word === 'string' && typeof note.translation === 'string')) fail();
+                const ids = new Set(worksheet.notes.map(note => note.id));
+                for (const list of [worksheet.titleNoteIds, ...worksheet.questions.map(q => q.noteIds)]) {
+                    if (!Array.isArray(list) || !list.every(id => id === null || ids.has(id))) fail();
+                }
+            }
         }
         return backup;
     }

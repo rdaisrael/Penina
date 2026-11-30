@@ -34,8 +34,14 @@ module.exports = async function (req, res) {
                 return res.status(413).json({ error: "Prompt too large." });
             }
             output.progress(stage);
-            if (readerVocabulary) {
-                analysis = await reader.generateReaderAnalysis(prompt, readerVocabulary, sourceText, generateOpenAIText, storyLength, {
+            const worksheetVocabulary = req.body.worksheetVocabulary;
+            if (worksheetVocabulary) {
+                textToVowelize = await generateOpenAIText(prompt, {signal: output.signal});
+            }
+            if (readerVocabulary || worksheetVocabulary) {
+                analysis = await reader.generateReaderAnalysis(
+                    worksheetVocabulary ? 'Analyze the Hebrew worksheet title and questions. Preserve its numbering, section tags, and answer-line tokens exactly.' : prompt,
+                    worksheetVocabulary || readerVocabulary, worksheetVocabulary ? textToVowelize : sourceText, generateOpenAIText, storyLength, {
                     signal: output.signal,
                     onStage: value => {stage = value; output.progress(stage);},
                     onGeneration: attempt => console.info('Reader generation', attempt)

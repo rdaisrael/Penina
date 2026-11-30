@@ -105,3 +105,22 @@ test('AI failures stop before Dicta and keep their own failure stage', async () 
     assert.equal(h.logs[0][1].stage, 'generation');
     assert.equal(h.logs[0][1].code, 'OPENAI_TIMEOUT');
 });
+
+test('Hebrew worksheet generation analyzes the generated questions against the reading vocabulary before adding vowels', async () => {
+    const text = 'ספר\n1. [SECTION 0] מדוע ספר?\n[LINE]\n[LINE]';
+    const profile = {mode:'complete',words:['ספר'],verbs:[],nouns:[],adjs:[],forms:[]};
+    const words = ['ספר','מדוע','ספר'].map(word => ({
+        word, mastered:word === 'ספר', translation:word === 'ספר' ? 'book' : 'why',
+        match:word === 'ספר' ? word : '', form:''
+    }));
+    const h = handler(async () => Response.json({data:[{str:text}]}), async (prompt, options) => {
+        if (!options.textFormat) return text;
+        assert.ok(prompt.includes(text));
+        return JSON.stringify({text,words,phrases:[]});
+    });
+    const res = await h.run({prompt:'Create a Hebrew worksheet',worksheetVocabulary:profile});
+    assert.equal(res.code,200);
+    assert.equal(res.body.text,text);
+    assert.deepEqual(res.body.readerResult.words.map(w=>w.noteId),[null,1,null]);
+    assert.equal(res.body.readerResult.notes[0].translation,'why');
+});

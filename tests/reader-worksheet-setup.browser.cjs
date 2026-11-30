@@ -28,7 +28,11 @@ const repo=path.resolve(__dirname,'..');
      const count=Number(request.prompt.match(/exactly (\d+) questions/)[1]);
      const targets=request.prompt.match(/question-number order: (\[[0-9,]+\])/);
      const sections=targets?JSON.parse(targets[1]):null;
-     data={text:'Book\n'+Array.from({length:count},(_,i)=>`${i+1}. ${sections ? '[SECTION '+sections[i]+'] ' : ''}What is the story about?\n[LINE]\n[LINE]`).join('\n')};
+     if(request.worksheetVocabulary) {
+      const text='ספר\n'+Array.from({length:count},(_,i)=>`${i+1}. ${sections ? '[SECTION '+sections[i]+'] ' : ''}מדוע ספר?\n[LINE]\n[LINE]`).join('\n');
+      const words=core.words(text).map(([word])=>({word,mastered:word==='ספר',translation:word==='ספר'?'book':'why',match:word==='ספר'?word:'',form:''}));
+      data={text,readerResult:core.buildResult(text,core.validateAnalysis({text,words},request.worksheetVocabulary))};
+     } else data={text:'Book\n'+Array.from({length:count},(_,i)=>`${i+1}. ${sections ? '[SECTION '+sections[i]+'] ' : ''}What is the story about?\n[LINE]\n[LINE]`).join('\n')};
     }
     return route.fulfill({json:data});
    }
@@ -107,6 +111,8 @@ const repo=path.resolve(__dirname,'..');
   await page.locator('#print-btn').click();
   assert.match(await page.evaluate(()=>window.capturedPrintMode),/print-story-worksheet/);
   await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
+  await page.locator('input[name="vocab-mode-a"][value="complete"]').check();
+  await page.locator('#target-input-a').fill('ספר');
   await page.locator('#include-worksheet').uncheck();
   await page.locator('#generate-btn').click();
   await page.waitForFunction(()=>document.getElementById('reader-status').textContent.startsWith('Reading ready.'));
@@ -115,12 +121,24 @@ const repo=path.resolve(__dirname,'..');
   await page.locator('#print-btn').click();
   assert.match(await page.evaluate(()=>window.capturedPrintMode),/print-story-only/);
   await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
+  await page.locator('#questions-lang').selectOption('Hebrew');
+  for (const placement of ['end','sections']) {
+   await page.locator(`input[name="question-placement"][value="${placement}"]`).check();
+   await page.locator('#generate-questions-btn').click();
+   await page.waitForFunction(()=>document.getElementById('reader-status').textContent==='Worksheet ready.');
+   const questionMarkers=page.locator('#questions-output .worksheet-question .footnote-marker');
+   assert.equal(await questionMarkers.count(),2);
+   assert.equal(await questionMarkers.locator('..').first().textContent(),'מדוע1');
+   assert.equal(await questionMarkers.first().isVisible(),true);
+   assert.equal(await questionMarkers.last().isVisible(),false);
+   assert.match(await page.locator('#questions-output .generated-footnotes').first().textContent(),/מדוע — why/);
+  }
   failStory=true;
   await page.locator('#include-worksheet').check();
   await page.locator('#generate-btn').click();
   await page.waitForFunction(()=>document.getElementById('reader-status').textContent.startsWith('Error:'));
   assert.equal(await page.locator('#include-worksheet').isEnabled(),true,'unlocked after failure');
-  assert.equal(calls.length,5,'failed reading never starts a worksheet');
+  assert.equal(calls.length,7,'failed reading never starts a worksheet');
   assert.deepEqual(errors,[]);
   console.log('Worksheet setup checks passed: visible before generation, selected count/language, automatic generation, unchecked option, and reading failure.');
  } finally {await browser.close();}

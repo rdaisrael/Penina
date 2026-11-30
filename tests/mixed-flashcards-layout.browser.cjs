@@ -50,7 +50,8 @@ const flip=async page=>{
        assert.equal(await page.locator('#cardNumber').innerText(),'Card #'+(i+1));
        await page.locator('#card img').evaluateAll(images=>Promise.all(images.map(img=>img.decode())));
        assert.deepEqual(await geometry(page),baseline,`${viewport.width}: card ${i+1}, side ${side}, order ${termFirst} keeps the frame and controls still`);
-       if(cards[i].kind==='knowledge')assert.equal(await page.locator('#mainText').evaluate(node=>parseFloat(getComputedStyle(node).fontSize)),24,'Knowledge text stays at its reading size');
+       const face=page.locator('#cardContent');
+       assert(await face.evaluate(node=>node.scrollWidth<=node.clientWidth+1 && node.scrollHeight<=node.clientHeight+1),'wording fits the fixed card');
        if(side===0)await flip(page);
       }
       await page.keyboard.press('ArrowRight');
@@ -59,25 +60,10 @@ const flip=async page=>{
     await page.evaluate(()=>document.getElementById('termFirst').click());
     for(let i=0;i<3;i++)await page.keyboard.press('ArrowRight');
     const pane=page.locator('#card .card-content');
-    assert(await pane.evaluate(node=>node.scrollHeight>node.clientHeight),'long questions scroll inside the card');
-    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-    // Start in the visible center of the reading area.
-    const cdp=await page.context().newCDPSession(page),box=await pane.boundingBox(),x=box.x+box.width/2,y=(Math.max(0,box.y)+Math.min(box.y+box.height,viewport.height))/2;
-    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
-    for(let dy=10;dy<=70;dy+=10){await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y-dy}]});await page.waitForTimeout(16);}
-    await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-    await page.waitForFunction(()=>document.querySelector('#card .card-content').scrollTop>0);
-    assert.equal(await page.locator('#sideNumber').innerText(),'1 / 2','touch scrolling does not flip the card');
-    assert.deepEqual(await geometry(page),baseline,'reading long text does not move the page or controls');
-    await pane.evaluate(node=>node.scrollTop=node.scrollHeight);
-    assert(await pane.evaluate(node=>{const text=document.getElementById('mainText').lastChild,r=document.createRange();r.setStart(text,text.length-12);r.setEnd(text,text.length);return r.getBoundingClientRect().bottom<=node.getBoundingClientRect().bottom+1;}),'the final question line is reachable');
+    assert(await pane.evaluate(node=>node.scrollHeight<=node.clientHeight+1),'long question fits without scrolling');
     await flip(page);
-    assert.equal(await pane.evaluate(node=>node.scrollTop),0,'the other face starts at the top');
     const info=page.locator('#cardContext .context-body');
-    assert(await info.evaluate(node=>node.scrollHeight>node.clientHeight),'long additional information scrolls inside its frame');
-    assert.equal(await page.locator('#englishContext').evaluate(node=>parseFloat(getComputedStyle(node).fontSize)),17,'additional information stays readable');
-    await info.evaluate(node=>node.scrollTop=node.scrollHeight);
-    assert(await info.evaluate(node=>node.scrollTop>0));
+    assert(await info.evaluate(node=>node.scrollHeight<=node.clientHeight+1),'long additional information fits inside its frame');
     assert.deepEqual(await geometry(page),baseline,'long answers and information preserve the frame');
     await page.keyboard.press('ArrowRight');
     assert.equal(await pane.evaluate(node=>node.scrollTop),0,'the next card starts at the top');

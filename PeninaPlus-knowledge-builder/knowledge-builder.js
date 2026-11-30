@@ -322,24 +322,8 @@
     }
     function fitStudy() {
         const texts = document.querySelectorAll('#card-content .card-text');
-        fitCardLines(texts);
-        for (const text of texts) {
-            const box = text.parentElement;
-            if (!box.clientHeight || !text.clientWidth) continue;
-            const fits = () => text.scrollHeight <= box.clientHeight && text.scrollWidth <= text.clientWidth;
-            if (fits()) continue;
-            // Use the shared study viewer's binary-search fitting approach, preserving
-            // the authored-line fit above. Both views must fit the whole face, even
-            // when that requires text smaller than the usual 16 px line-fit minimum.
-            let low = 0, high = parseFloat(getComputedStyle(text).fontSize);
-            for (let step = 0; step < 18; step++) {
-                const size = (low + high) / 2;
-                text.style.fontSize = size + 'px';
-                if (fits()) low = size;
-                else high = size;
-            }
-            text.style.fontSize = low + 'px';
-        }
+        fitCardLines(texts, 1, text => text.parentElement);
+        window.PeninaKnowledgeCards.protectHebrew(byId('additional-text'));
         if (studentMode) {
             window.PeninaStudyLayout.fitText(byId('additional-text'));
         }
@@ -397,7 +381,10 @@
     }
     function fitPrint() {
         let overflow = false;
-        fitCardLines(document.querySelectorAll('.paper-card .card-text'), 12);
+        for (const field of document.querySelectorAll('.paper-card .card-text, .paper-information p')) {
+            field.style.fontSize = '';
+            window.PeninaKnowledgeCards.protectHebrew(field);
+        }
         document.querySelectorAll('.paper-card:not(.paper-empty)').forEach(card => {
             const content = card.querySelector('.paper-content');
             const text = card.querySelector('.card-text');

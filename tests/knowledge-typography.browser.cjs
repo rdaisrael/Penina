@@ -42,15 +42,16 @@ async function style(locator){return locator.evaluate(node=>{const s=getComputed
     },widthRatio);
    }
    const front=await fitAt(.75);
-   assert(front.size<front.base && front.size>=16);assert.equal(front.lines,2);
+   assert.equal(front.size,front.base);assert(front.lines>=3);
    assert.deepEqual(await text.locator('[data-rich-paragraph]').allTextContents(),lines);
    await sizingPage.locator('#flip').click();
    const back=await fitAt(.75);
-   assert(back.size<back.base && back.size>=16);assert.equal(back.lines,1);
-   const narrow=await fitAt(.15);assert.equal(narrow.size,16);assert(narrow.lines>1);
+   assert.equal(back.size,back.base);assert(back.lines>=2);
+   const narrow=await fitAt(.15);assert(narrow.size<narrow.base);assert(narrow.lines>1);
+   assert.equal(await text.locator('[data-hebrew-phrase]').textContent(),'to סְדוֹם?');
    const wide=await fitAt(1.1);assert.equal(wide.size,wide.base);assert.equal(wide.lines,1);
   } finally {await sizingPage.close();}
-  for(const width of [1250,390])for(const combined of [false,true]){
+  for(const width of [1250,768,390])for(const combined of [false,true]){
    const page=await browser.newPage({viewport:{width,height:1000}}),errors=[];
    await page.route('**/*',route=>route.abort());page.on('pageerror',error=>errors.push(error.message));
    try{

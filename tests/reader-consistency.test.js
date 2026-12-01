@@ -184,7 +184,7 @@ test('late worksheet response cannot attach to a newly requested story', async (
     const context=vm.createContext({AbortSignal,ReaderCore:core,requests:tracker,storyPending:false,lockQuestionOptions:()=>{},worksheetAbort:null,currentRawStory:sample.text,
         readerDictaOptions:{keepqq:true},AbortController,console:{error(){}},alert(){},
         document:{getElementById:field,querySelector(){return {style:{}};}},
-        toggleLayoutLock(){},clearLineNumbers(){},showWorksheetPrintControls(){throw new Error('Stale worksheet became printable');},
+        toggleLayoutLock(){},clearLineNumbers(){},closeQuestionEditor(){},showWorksheetPrintControls(){throw new Error('Stale worksheet became printable');},
         getVocabularyPromptInstructions(){return {profile,vocabPrompt:'',rulePrompt:''};},
         parseAndRenderOutput(){},
         fetch:async (url,options)=>{

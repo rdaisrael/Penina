@@ -51,7 +51,7 @@ const repo = path.resolve(__dirname, '..');
             assert.equal(await page.locator('#theme').inputValue(), 'ספר');
             assert.equal(await page.evaluate(() => uploadedVocabA !== null), true);
             assert.equal(await page.evaluate(() => currentRawStory), savedStory);
-            await page.locator('#generate-questions-btn').click();
+            await page.locator('#generate-questions-btn').evaluate(button => button.click());
             await page.waitForFunction(expected => {
                 const status = document.getElementById('reader-status').textContent;
                 return status.startsWith('Worksheet error:') && status.includes(expected);

@@ -228,6 +228,61 @@
         }
         return {title,questions};
     }
+    function editWorksheetQuestions(saved, texts) {
+        if (!saved?.worksheet || !Array.isArray(texts) || texts.length !== saved.worksheet.questions.length) throw new Error('The worksheet has changed. Reopen Edit Questions.');
+        const questions = saved.worksheet.questions.map((question, index) => {
+            const text = typeof texts[index] === 'string' ? texts[index].trim() : texts[index];
+            if (typeof text !== 'string' || !text.trim() || text.length > 2000) throw new Error(`Enter 1–2000 characters for Question ${question.number}.`);
+            if (text === question.text) return {...question};
+            const updated = {...question, text};
+            // Notes belong to analyzed Hebrew occurrences. Never attach an old
+            // translation to a newly typed word, including an ambiguous phrase.
+            if (question.noteIds) {
+                const before = words(question.text).map(token => token[0]);
+                const after = words(text).map(token => token[0]);
+                updated.noteIds = before.length === after.length && before.every((word, i) => word === after[i])
+                    ? [...question.noteIds] : after.map(() => null);
+            }
+            return updated;
+        });
+        return {...saved, worksheet:{...saved.worksheet, questions}};
+    }
+    function worksheetAnalysisText(saved) {
+        return [saved.worksheet.title, ...saved.worksheet.questions.map(question => question.text)].join('\n\n');
+    }
+    function applyWorksheetAnalysis(saved, result) {
+        const fail = () => { throw new Error('The Hebrew check did not match your edited questions. Please try saving again.'); };
+        const source = worksheetAnalysisText(saved);
+        if (!result || result.sourceText !== source || typeof result.text !== 'string' || !Array.isArray(result.words) || !Array.isArray(result.notes)) fail();
+        const pointed = words(result.text);
+        const original = words(source);
+        if (original.length !== result.words.length || pointed.length !== result.words.length) fail();
+        const ids = new Set();
+        for (const note of result.notes) {
+            if (!note || !Number.isInteger(note.id) || ids.has(note.id) || typeof note.word !== 'string' || typeof note.translation !== 'string') fail();
+            ids.add(note.id);
+        }
+        result.words.forEach((word, i) => {
+            if (!word || word.word !== pointed[i][0] || (word.noteId !== null && !ids.has(word.noteId))) fail();
+            if (normalizeWord(word.word) !== normalizeWord(original[i][0])
+                && !result.spellingChanges?.some(change => change.source === original[i][0] && change.pointed === word.word)) fail();
+        });
+        let index = 0;
+        const apply = text => {
+            const noteIds = [];
+            const value = text.replace(new RegExp(wordPattern.source, 'g'), () => {
+                const word = result.words[index++];
+                noteIds.push(word.noteId);
+                return word.word;
+            });
+            return {text:value, noteIds};
+        };
+        const title = apply(saved.worksheet.title);
+        const questions = saved.worksheet.questions.map(question => ({...question, ...apply(question.text)}));
+        const updated = {...saved, worksheet:{...saved.worksheet, title:title.text, titleNoteIds:title.noteIds, questions, notes:result.notes}};
+        if (worksheetAnalysisText(updated) !== result.text) fail();
+        return updated;
+    }
     function createRequestTracker() {
         let story = 0, worksheet = 0;
         return {
@@ -237,5 +292,5 @@
             isWorksheet(id) { return id.story === story && id.worksheet === worksheet; }
         };
     }
-    return {standardInfinitiveVocabulary, storyLengthPlan, validateStoryLength, readingSections, normalizeWord, normalizePhrase, skeleton, words, escapeHtml, normalizeVocabulary, validateAnalysis, buildResult, worksheetPlan, validateWorksheet, createRequestTracker};
+    return {standardInfinitiveVocabulary, storyLengthPlan, validateStoryLength, readingSections, normalizeWord, normalizePhrase, skeleton, words, escapeHtml, normalizeVocabulary, validateAnalysis, buildResult, worksheetPlan, validateWorksheet, editWorksheetQuestions, worksheetAnalysisText, applyWorksheetAnalysis, createRequestTracker};
 });

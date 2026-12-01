@@ -317,8 +317,28 @@
 
         .section-questions { font-size: 14pt; line-height: 1.8; letter-spacing: normal; color: #333; margin: 24px 0; }
         .worksheet-question { break-inside: avoid; }
+        .worksheet-question-text { white-space: pre-wrap; }
+        .question-toolbar { max-width: 8.5in; margin: 0 auto; }
+        .question-toolbar button { width: auto; background: #17a2b8; }
+        #question-editor { box-sizing: border-box; width: min(760px, 94vw); max-height: 90dvh; padding: 24px; border: 1px solid #dcd3c6; border-radius: 12px; background: #fffefb; color: #4a4238; overflow: auto; }
+        #question-editor::backdrop { background: rgb(30 20 40 / 55%); }
+        #question-editor h2 { margin-top: 0; }
+        #question-editor p { line-height: 1.5; }
+        .question-edit-row { border-top: 1px solid #dcd3c6; padding-top: 18px; margin-top: 18px; }
+        .question-edit-row textarea { box-sizing: border-box; width: 100%; font-size: 18px; line-height: 1.6; resize: vertical; }
+        .question-edit-row .question-context { font-size: 14px; margin: 6px 0; }
+        .question-editor-actions { display: flex; flex-wrap: wrap; gap: 12px; position: sticky; bottom: -24px; padding: 16px 0; background: #fffefb; }
+        .question-editor-actions button { width: auto; margin: 0; }
+        #save-question-edits { background: #287b38; }
+        #question-save-choice { border: 1px solid #dcd3c6; border-radius: 8px; padding: 16px; margin-top: 16px; background: #f4f0e6; }
+        #question-save-choice h3 { margin-top: 0; }
+        #question-save-choice button { margin: 6px 8px 0 0; background: #287b38; }
+        #question-save-as-typed { background: #43694b !important; }
+        #cancel-question-edits { background: #6a6258; }
+        #question-editor-error { color: #a12d2d; }
         .worksheet-reading-section { margin: 0 0 var(--paragraph-spacing, 2em); }
         @media print {
+            .question-toolbar, #question-editor { display: none !important; }
             body.integrated-worksheet:not(.print-story-only) #story-viewport { display: none !important; }
             body.integrated-worksheet:not(.print-story-only) .worksheet-paper { page-break-before: auto !important; }
         }
@@ -748,7 +768,7 @@
 
             <div id="comprehension-section" class="form-group panel-secondary">
                 <label class="panel-secondary-label" for="include-worksheet" style="font-size: 18px;"><input type="checkbox" id="include-worksheet"> d. Generate Questions</label>
-                <p>Select this option to create comprehension questions with your reading. Choose questions after reading sections or a separate worksheet. Regenerate questions to apply changes to these options.</p>
+                <p>Select this option to create comprehension questions with your reading. Choose questions after reading sections or a separate worksheet. These options apply to your next generated reading. Use Edit Questions beside the worksheet preview to revise the generated questions.</p>
                 <div class="question-options">
                     <select id="questions-lang" aria-label="Question language">
                         <option value="English" selected>English Questions</option>
@@ -766,7 +786,8 @@
                         <label><input type="radio" name="question-placement" value="sections" checked> Dispersed through the reading</label>
                     </fieldset>
                 </div>
-                <button id="generate-questions-btn" type="button" disabled style="background-color: #17a2b8; margin-top: 12px;">Regenerate Questions</button>
+                <!-- Temporarily hidden; retained for automatic question generation. -->
+                <button id="generate-questions-btn" type="button" disabled style="display: none; background-color: #17a2b8; margin-top: 12px;">Regenerate Questions</button>
             </div>
 
             <div class="form-group panel-secondary footnote-settings" style="margin-top: 25px;">
@@ -945,8 +966,33 @@
     </div>
 
     <div class="paper-viewport" id="questions-viewport" style="display: none;">
+        <div class="question-toolbar">
+            <button id="edit-questions-btn" type="button" hidden>Edit Questions</button>
+            <p id="question-edit-status" role="status" aria-live="polite"></p>
+        </div>
         <div id="questions-output" class="worksheet-paper"></div>
     </div>
+
+    <dialog id="question-editor" aria-labelledby="question-editor-title" aria-describedby="question-editor-help">
+        <form id="question-editor-form">
+            <h2 id="question-editor-title">Edit Questions</h2>
+            <p id="question-editor-help">Edit each question, then save to update the worksheet, printing, and JSON backup. Cancel discards your unsaved changes.</p>
+            <p id="question-editor-hebrew-help" hidden>When you save, choose whether to apply nikud and generate footnotes or keep your text as typed.</p>
+            <div id="question-editor-fields"></div>
+            <p id="question-editor-status" role="status" aria-live="polite"></p>
+            <p id="question-editor-error" role="alert"></p>
+            <div id="question-save-choice" role="group" aria-labelledby="question-save-choice-title" hidden>
+                <h3 id="question-save-choice-title">Apply nikud and generate footnotes?</h3>
+                <p>Yes uses this reading’s vocabulary and may adjust vowel letters to standard pointed spelling. Saving as typed clears outdated footnotes on changed Hebrew questions.</p>
+                <button id="question-save-with-nikud" type="button">Yes</button>
+                <button id="question-save-as-typed" type="button">No, save as typed</button>
+            </div>
+            <div class="question-editor-actions">
+                <button id="save-question-edits" type="submit">Save Questions</button>
+                <button id="cancel-question-edits" type="button">Cancel</button>
+            </div>
+        </form>
+    </dialog>
 
     <script src="../PeninaPlus-Binyan-Builder/core.js"></script>
     <script src="reader-core.js"></script>
@@ -971,6 +1017,9 @@
         let currentFootnotes = "";
         let currentResult = null;
         let currentWorksheet = null;
+        let editingWorksheet = null;
+        let questionEditAbort = null;
+        let questionEditRun = 0;
         let storyPending = false;
         const requests = ReaderCore.createRequestTracker();
         let worksheetAbort = null;
@@ -1307,6 +1356,7 @@
             clearLineNumbers();
 
             const requestId = requests.beginStory();
+            closeQuestionEditor();
             storyPending = true;
             lockQuestionOptions(true);
             if (worksheetAbort) worksheetAbort.abort();
@@ -1494,6 +1544,9 @@
 
         function hideWorksheetPrintControls() {
             currentWorksheet = null;
+            closeQuestionEditor();
+            document.getElementById('edit-questions-btn').hidden = true;
+            document.getElementById('question-edit-status').textContent = '';
             document.body.classList.remove('integrated-worksheet');
             document.getElementById('questions-viewport').style.display = 'none';
             document.getElementById('questions-output').innerHTML = '';
@@ -1529,7 +1582,7 @@
             if (worksheetAbort) worksheetAbort.abort();
             storyPending = false;
             uploadVersions.A++; uploadVersions.B++;
-            const controls = Array.from(document.querySelectorAll('input:not([type="file"]), select, textarea'));
+            const controls = readerSettingControls();
             const restored = [];
             for (const setting of backup.settings) {
                 const control = controls.find(el => setting.id ? el.id === setting.id
@@ -1561,7 +1614,7 @@
 
         document.getElementById('save-json-btn').addEventListener('click', () => {
             if (!currentResult) return;
-            const settings = Array.from(document.querySelectorAll('input:not([type="file"]), select, textarea')).map(control => ({
+            const settings = readerSettingControls().map(control => ({
                 id: control.id, name: control.name, type: control.type, value: control.value,
                 ...(['checkbox','radio'].includes(control.type) ? {checked:control.checked} : {})
             }));
@@ -1893,7 +1946,139 @@
         // --- READING COMPREHENSION GENERATOR ---
         function lockQuestionOptions(locked) {
             document.querySelectorAll('#comprehension-section input, #comprehension-section select').forEach(control => control.disabled = locked);
+            document.getElementById('edit-questions-btn').disabled = locked;
         }
+
+        function readerSettingControls() {
+            return Array.from(document.querySelectorAll('input:not([type="file"]), select, textarea'))
+                .filter(control => !control.closest('#question-editor'));
+        }
+
+        function closeQuestionEditor() {
+            questionEditRun++;
+            questionEditAbort?.abort();
+            questionEditAbort = null;
+            document.getElementById('question-editor').close();
+            editingWorksheet = null;
+            document.getElementById('question-editor-fields').replaceChildren();
+            document.getElementById('question-editor-status').textContent = '';
+            document.getElementById('question-save-choice').hidden = true;
+            document.getElementById('save-question-edits').hidden = false;
+            setQuestionEditorBusy(false);
+        }
+
+        function setQuestionEditorBusy(busy) {
+            document.getElementById('question-editor-form').setAttribute('aria-busy', String(busy));
+            document.querySelectorAll('#question-editor-fields textarea').forEach(input => input.disabled = busy);
+            document.getElementById('save-question-edits').disabled = busy;
+            document.getElementById('save-question-edits').textContent = busy ? 'Checking Hebrew…' : 'Save Questions';
+        }
+
+        document.getElementById('edit-questions-btn').addEventListener('click', () => {
+            if (!currentWorksheet || storyPending || document.getElementById('generate-questions-btn').disabled) return;
+            editingWorksheet = currentWorksheet;
+            const fields = document.getElementById('question-editor-fields');
+            fields.replaceChildren();
+            document.getElementById('question-editor-error').textContent = '';
+            document.getElementById('question-editor-hebrew-help').hidden = currentWorksheet.lang !== 'Hebrew';
+            currentWorksheet.worksheet.questions.forEach((question, index) => {
+                const row = document.createElement('div');
+                row.className = 'question-edit-row';
+                const label = document.createElement('label');
+                label.htmlFor = `question-edit-${index + 1}`;
+                label.textContent = `Question ${question.number}`;
+                const input = document.createElement('textarea');
+                input.id = label.htmlFor; input.value = question.text; input.rows = 3;
+                input.dir = 'auto'; input.lang = currentWorksheet.lang === 'Hebrew' ? 'he' : 'en';
+                input.required = true; input.maxLength = 2000;
+                row.append(label);
+                if (currentWorksheet.placement === 'sections') {
+                    const context = document.createElement('p');
+                    context.className = 'question-context';
+                    context.textContent = question.section ? `After reading section ${question.section}` : 'Whole-story review';
+                    row.append(context);
+                }
+                row.append(input); fields.append(row);
+            });
+            document.getElementById('question-editor').showModal();
+        });
+
+        function cancelQuestionEdits() {
+            closeQuestionEditor();
+            document.getElementById('edit-questions-btn').focus();
+        }
+        document.getElementById('cancel-question-edits').addEventListener('click', cancelQuestionEdits);
+        document.getElementById('question-editor').addEventListener('cancel', event => {
+            event.preventDefault(); cancelQuestionEdits();
+        });
+        async function saveQuestionEdits(reapplyNikud) {
+            if (questionEditAbort) return;
+            const error = document.getElementById('question-editor-error');
+            const status = document.getElementById('question-editor-status');
+            error.textContent = ''; status.textContent = '';
+            if (!editingWorksheet || editingWorksheet !== currentWorksheet || storyPending || document.getElementById('generate-questions-btn').disabled) {
+                error.textContent = 'The reading or worksheet has changed. Cancel and reopen Edit Questions.';
+                return;
+            }
+            const original = editingWorksheet;
+            const run = ++questionEditRun;
+            try {
+                const texts = Array.from(document.querySelectorAll('#question-editor-fields textarea'), input => input.value);
+                let updated = ReaderCore.editWorksheetQuestions(original, texts);
+                const changed = updated.worksheet.questions.some((question, index) => question.text !== original.worksheet.questions[index].text);
+                if (updated.lang === 'Hebrew' && changed && reapplyNikud === undefined) {
+                    document.getElementById('question-save-choice').hidden = false;
+                    document.getElementById('save-question-edits').hidden = true;
+                    document.querySelectorAll('#question-editor-fields textarea').forEach(input => input.disabled = true);
+                    document.getElementById('question-save-with-nikud').focus();
+                    return;
+                }
+                document.getElementById('question-save-choice').hidden = true;
+                document.getElementById('save-question-edits').hidden = false;
+                if (updated.lang === 'Hebrew' && changed && reapplyNikud) {
+                    const requestId = requests.beginWorksheet();
+                    questionEditAbort = new AbortController();
+                    setQuestionEditorBusy(true);
+                    status.textContent = 'Checking Hebrew vocabulary and applying nikkud…';
+                    const sourceText = ReaderCore.worksheetAnalysisText(updated);
+                    if (sourceText.length > 10000) throw new Error('These questions are too long to check together. Shorten them or choose No, save as typed.');
+                    const response = await fetch('/api/generate', {
+                        method: 'POST', signal: questionEditAbort.signal,
+                        headers: {'Content-Type':'application/json', 'Accept':'text/event-stream'},
+                        body: JSON.stringify({
+                            prompt: 'Analyze this edited Hebrew worksheet title and questions. Preserve the exact supplied wording, punctuation, and line breaks. Do not write new questions or answers.',
+                            readerVocabulary: currentResult.vocabulary || getVocabularyPromptInstructions(document.getElementById('pathway-a-radio').checked).profile,
+                            sourceText, dictaOptions: readerDictaOptions, dictaGenre: 'modern'
+                        })
+                    });
+                    const data = await readApiResponse(response, 'worksheet', stage => {
+                        if (run === questionEditRun) status.textContent = readerProgressMessage(stage, 'worksheet');
+                    });
+                    if (run !== questionEditRun || !requests.isWorksheet(requestId) || currentWorksheet !== original || storyPending) return;
+                    if (data.text !== data.readerResult?.text) throw new Error('The Hebrew check returned an incomplete result. Your edits are still here; please try saving again.');
+                    updated = ReaderCore.applyWorksheetAnalysis(updated, data.readerResult);
+                }
+                currentWorksheet = updated;
+                renderStoryToScreen();
+                closeQuestionEditor();
+                document.getElementById('question-edit-status').textContent = 'Questions saved. The preview, printing, and JSON backup now use your edits.';
+                document.getElementById('edit-questions-btn').focus();
+            } catch (failure) {
+                if (run === questionEditRun && failure.name !== 'AbortError') {
+                    status.textContent = '';
+                    error.textContent = failure.message + ' Your edits have not been saved. You can try again or cancel.';
+                }
+            } finally {
+                if (run === questionEditRun && document.getElementById('question-save-choice').hidden) {
+                    questionEditAbort = null; setQuestionEditorBusy(false);
+                }
+            }
+        }
+        document.getElementById('question-editor-form').addEventListener('submit', event => {
+            event.preventDefault(); saveQuestionEdits();
+        });
+        document.getElementById('question-save-with-nikud').addEventListener('click', () => saveQuestionEdits(true));
+        document.getElementById('question-save-as-typed').addEventListener('click', () => saveQuestionEdits(false));
 
         function renderQuestionText(text, noteIds) {
             if (!noteIds) return ReaderCore.escapeHtml(text);
@@ -1932,12 +2117,13 @@
 
         function renderWorksheet() {
             if (!currentWorksheet) return;
+            document.getElementById('edit-questions-btn').hidden = false;
             const {worksheet, lang, placement} = currentWorksheet;
             const output = document.getElementById('questions-output');
             output.classList.remove('paginated');
             const direction = lang === 'English' ? 'ltr' : 'rtl';
             const font = document.getElementById(lang === 'English' ? 'en-font-choice' : 'font-choice').value;
-            const renderQuestions = questions => questions.length ? `<div class="section-questions" dir="${direction}" style="text-align:${direction === 'ltr' ? 'left' : 'right'};font-family:${ReaderCore.escapeHtml(font)}">` + questions.map(q => `<div class="worksheet-question">${Number(q.number) + '. ' + renderQuestionText(q.text, q.noteIds)}<br>` + '<div class="write-in-line"></div>'.repeat(q.lines) + '</div><div class="worksheet-question-gap"></div>').join('') + '</div>' : '';
+            const renderQuestions = questions => questions.length ? `<div class="section-questions" dir="${direction}" style="text-align:${direction === 'ltr' ? 'left' : 'right'};font-family:${ReaderCore.escapeHtml(font)}">` + questions.map(q => `<div class="worksheet-question"><span class="worksheet-question-text">${Number(q.number) + '. ' + renderQuestionText(q.text, q.noteIds)}</span><br>` + '<div class="write-in-line"></div>'.repeat(q.lines) + '</div><div class="worksheet-question-gap"></div>').join('') + '</div>' : '';
             const integrated = placement === 'sections';
             document.body.classList.toggle('integrated-worksheet', integrated);
             output.dir = direction;
@@ -2046,6 +2232,8 @@
                     worksheet.notes = analysis.notes;
                 }
                 currentWorksheet = {worksheet, lang, placement, ...(placement === 'sections' ? {sections:plan.sections} : {})};
+                closeQuestionEditor();
+                document.getElementById('question-edit-status').textContent = '';
                 renderStoryToScreen();
                 status.textContent = 'Worksheet ready.';
                 qViewport.scrollIntoView({ behavior: 'smooth' });

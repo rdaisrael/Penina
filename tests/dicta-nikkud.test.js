@@ -43,7 +43,7 @@ test('reader requests native marks and morphology without enabling special style
     assert.equal(request.matchpartial, true);
     assert.equal(request.nodageshdefmem, false);
     assert.equal(request.patachma, false);
-    assert.equal((reader.match(/dictaOptions: readerDictaOptions/g) || []).length, 3);
+    assert.equal((reader.match(/dictaOptions: readerDictaOptions/g) || []).length, 4);
 });
 
 test('client options cannot replace credentials, input, genre or tokenization', () => {

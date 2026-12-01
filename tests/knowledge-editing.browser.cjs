@@ -28,6 +28,14 @@ const server=http.createServer((req,res)=>{
  const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message));
  await page.goto(origin+'/PeninaPlus-knowledge-builder/');await page.waitForFunction(()=>!document.querySelector('.app').inert);
  assert(await page.locator('#previous-card').isDisabled());assert(await page.locator('#next-card').isDisabled());
+ const questionField=page.getByRole('textbox',{name:'Question',exact:true});
+ const questionToolbar=page.getByRole('toolbar',{name:'Question formatting',exact:true});
+ const directionButton=name=>questionToolbar.getByRole('button',{name,exact:true});
+ await questionField.fill('על פי רש״י, why?');
+ assert.equal(await directionButton('Left-to-right paragraph').getAttribute('aria-pressed'),'true');
+ assert.equal(await directionButton('Automatic paragraph direction').getAttribute('aria-pressed'),'false');
+ await directionButton('Right-to-left paragraph').click();
+ assert.equal(await directionButton('Right-to-left paragraph').getAttribute('aria-pressed'),'true');
  const deck={format:'penina-knowledge-cards',version:1,title:'Formatting test',cards:[1,2,3].map(i=>({id:'c'+i,question:'Question '+i,answer:'Answer '+i,additionalInformation:'Information '+i,distractors:{english:['Wrong a','Wrong b','Wrong c','Wrong d','Wrong e']}}))};
  const hebrewFirst='וַיֵּצֵא — he left.', englishFirst='Translation: הוּא יָצָא';
  deck.cards[1].answer=hebrewFirst+'\n'+englishFirst;

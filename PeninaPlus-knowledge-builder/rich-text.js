@@ -4,7 +4,7 @@
     else root.PeninaRichText = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (cards) {
     'use strict';
-    const {normalizeTextFormat} = cards;
+    const {normalizeTextFormat, questionAutoDirection} = cards;
     const block = node => node?.nodeType === 1 && (node.hasAttribute('data-rich-paragraph') || /^(DIV|P|LI|H[1-6])$/.test(node.tagName));
     const direction = node => ['rtl','ltr'].includes(node?.getAttribute?.('dir')) ? node.getAttribute('dir') : 'auto';
     const alignment = node => ['left','right','center'].includes(node?.style?.textAlign) ? node.style.textAlign : 'start';
@@ -36,7 +36,7 @@
                 for (const child of node.childNodes) walk(child,strong,style);
                 if (isBlock) finish();
             }
-            const style = {direction:'auto',align:'start'};
+            const style = {direction:direction(element),align:'start'};
             for (const child of element.childNodes) walk(child,false,style);
             finish();
             const value = paragraphs.map(p => p.runs.map(run => run.text).join('')).join('\n').trim();
@@ -67,9 +67,23 @@
         toolbar.className = 'text-format-toolbar'; toolbar.setAttribute('role','toolbar');
         toolbar.setAttribute('aria-label', `${element.getAttribute('aria-label') || element.id} formatting`);
         let savedRange = null;
+        const isQuestion = element.id === 'question';
+        function resolveDirection(node, text) {
+            if (direction(node) !== 'auto' && !node.hasAttribute('data-inferred-ltr')) return;
+            const resolved = questionAutoDirection(text);
+            node.dir = resolved;
+            node.toggleAttribute('data-inferred-ltr', resolved === 'ltr');
+        }
+        function refreshQuestion() {
+            if (!isQuestion) return;
+            const paragraphs = [...element.querySelectorAll('[data-rich-paragraph], div, p, li')];
+            const rootText = [...element.childNodes].filter(node => !block(node)).map(node => node.textContent).join('');
+            resolveDirection(element, rootText);
+            for (const paragraph of paragraphs) resolveDirection(paragraph, paragraph.textContent);
+        }
         function set(value, format) {
             field.set(value, format);
-            savedRange = null; update();
+            refreshQuestion(); savedRange = null; update();
         }
         function remember() {
             const selection = document.getSelection();
@@ -117,21 +131,26 @@
         function update() {
             const selection=document.getSelection();
             const active=selection.rangeCount && element.contains(selection.anchorNode);
-            let anchor=active ? selection.anchorNode : null;
+            let anchor=active ? selection.anchorNode : savedRange?.startContainer;
+            if (!element.contains(anchor)) anchor=element.firstChild || element;
             if (anchor===element) anchor=element.childNodes[Math.min(selection.anchorOffset,element.childNodes.length-1)];
             let paragraph=anchor?.nodeType===3 ? anchor.parentElement : anchor;
             while (paragraph && paragraph!==element && !block(paragraph)) paragraph=paragraph.parentElement;
             for (const button of toolbar.children) {
                 const action=button.dataset.format;
                 const pressed=active && (action==='bold' ? document.queryCommandState('bold') : ['auto','ltr','rtl'].includes(action) ? direction(paragraph)===action : alignment(paragraph)===action);
-                button.setAttribute('aria-pressed',String(Boolean(pressed)));
+                const questionDirection = isQuestion && ['auto','ltr','rtl'].includes(action);
+                button.setAttribute('aria-pressed',String(questionDirection ? direction(paragraph)===action : Boolean(pressed)));
             }
         }
         function apply(action) {
             restore();
             if (action==='bold') document.execCommand('bold',false);
             else for (const paragraph of selectedParagraphs()) {
-                if (['ltr','rtl','auto'].includes(action)) paragraph.dir=action;
+                if (['ltr','rtl','auto'].includes(action)) {
+                    paragraph.removeAttribute('data-inferred-ltr');
+                    paragraph.dir=action;
+                }
                 else paragraph.style.textAlign=action;
             }
             remember(); update(); element.dispatchEvent(new Event('input',{bubbles:true}));
@@ -143,6 +162,7 @@
             button.addEventListener('click',()=>apply(action));toolbar.append(button);
         }
         element.before(toolbar);
+        if (isQuestion) element.addEventListener('input',()=>{refreshQuestion();update();});
         document.addEventListener('selectionchange',()=>{remember();update();});
         element.addEventListener('keydown',event=>{
             if ((event.ctrlKey||event.metaKey) && event.key.toLowerCase()==='b') {event.preventDefault();remember();apply('bold');}

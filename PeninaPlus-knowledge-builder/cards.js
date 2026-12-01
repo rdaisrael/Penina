@@ -38,6 +38,27 @@
         if (!paragraphs.length || paragraphs.map(p => p.runs.map(run => run.text).join('')).join('\n') !== String(text || '').trim()) return null;
         return {paragraphs};
     }
+    function questionAutoDirection(text) {
+        // Ignore punctuation and niqqud when identifying the opening words.
+        let hebrewWords = 0;
+        for (const [word] of text.matchAll(/[\p{L}][\p{L}\p{M}]*(?:['’׳״"][\p{L}\p{M}]+)*/gu)) {
+            if (/^[a-z]/i.test(word)) return hebrewWords ? 'ltr' : 'auto';
+            if (!/^[א-ת]/u.test(word) || ++hebrewWords > 3) break;
+        }
+        return 'auto';
+    }
+    function questionTextFormat(text, format) {
+        const normalized = normalizeTextFormat(text, format);
+        const lines = text.split('\n');
+        if (!lines.some(line => questionAutoDirection(line) === 'ltr')) return normalized;
+        const paragraphs = normalized?.paragraphs || lines.map(line => ({
+            runs:line ? [{text:line,bold:false}] : [], direction:'auto', align:'start'
+        }));
+        for (const paragraph of paragraphs) {
+            if (paragraph.direction === 'auto') paragraph.direction = questionAutoDirection(paragraph.runs.map(run => run.text).join(''));
+        }
+        return {paragraphs};
+    }
     function formattedTextHTML(text, format) {
         const escape = value => String(value || '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
         const normalized = normalizeTextFormat(text, format);
@@ -291,7 +312,8 @@
             }
             const textFormatting = {};
             for (const field of ['question','answer','additionalInformation']) {
-                const format = normalizeTextFormat(text(card[field]), card.textFormatting?.[field]);
+                const normalize = field === 'question' ? questionTextFormat : normalizeTextFormat;
+                const format = normalize(text(card[field]), card.textFormatting?.[field]);
                 if (format) textFormatting[field] = format;
             }
             return {...(Object.keys(textFormatting).length ? {textFormatting} : {}), id, question: text(card.question), answer: text(card.answer), additionalInformation: text(card.additionalInformation), picture, distractors};
@@ -309,5 +331,5 @@
         }
         return pages;
     }
-    return {normalizeTextFormat, formattedTextHTML, hebrewPhraseRanges, protectHebrew, fitCardLines, FORMAT, normalizeDeck, hasInformation, printSheets, choiceKey, validChoices, practiceCards, binaryDistractor, distractorSlots, planDistractors, answerLanguage, matchesAnswerWording, matchesDistractorLanguage, pictureTargets, validPictureTarget, copyPictureTarget, arrowMarkup, drawPictureArrow};
+    return {questionAutoDirection, normalizeTextFormat, formattedTextHTML, hebrewPhraseRanges, protectHebrew, fitCardLines, FORMAT, normalizeDeck, hasInformation, printSheets, choiceKey, validChoices, practiceCards, binaryDistractor, distractorSlots, planDistractors, answerLanguage, matchesAnswerWording, matchesDistractorLanguage, pictureTargets, validPictureTarget, copyPictureTarget, arrowMarkup, drawPictureArrow};
 });

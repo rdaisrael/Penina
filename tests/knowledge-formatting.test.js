@@ -12,6 +12,17 @@ test('structured formatting round-trips without changing plain text or reviewed 
   const row=study.practiceRows(cards,'english')[0];assert.equal(row.term,'Which answer?');assert.equal(row.definition,'Correct');assert.equal(row.answers.length,5);assert.deepEqual(row.questionFormatting,format);assert(!row.textFormatting);assert(!row.answerFormatting);
  }
 });
+test('one to three opening Hebrew words before English select LTR per question paragraph',()=>{
+ const deck=fixture(), card=deck.cards[0];
+ const lines=['תּוֹרָה means what?', 'בית ספר means school.', 'על פי רש״י, why?', 'אחד שני שלוש ארבע then English', 'מי אמר זאת?', 'Why תורה?', 'תורה means what?'];
+ card.question=lines.join('\n');
+ delete card.textFormatting.question;
+ const directions=card=>card.textFormatting.question.paragraphs.map(p=>p.direction);
+ const expected=['ltr','ltr','ltr','auto','auto','auto','ltr'];
+ assert.deepEqual(directions(normalizeDeck(deck).cards[0]),expected);
+ card.textFormatting.question={paragraphs:lines.map((text,i)=>({runs:[{text}],direction:i===6?'rtl':'auto'}))};
+ assert.deepEqual(directions(normalizeDeck(deck).cards[0]),[...expected.slice(0,-1),'rtl']);
+});
 test('formatting rejects mismatched text and unsafe style values, escaping all saved text',()=>{
  assert.equal(normalizeTextFormat('Changed',format),null);
  assert.equal(normalizeTextFormat('Which answer?',{paragraphs:[{runs:[{text:'Which\nanswer?'}]}]}),null);

@@ -40,7 +40,7 @@ const outputDir=fs.mkdtempSync(path.join(require('os').tmpdir(),'reader-layout-'
   parseAndRenderOutput({text:result.text,readerResult:result});
   currentWorksheet=worksheet;
   document.getElementById('questions-viewport').style.display='block';
-  document.querySelector('input[name="footnote-placement"][value="page"]').checked=true;
+  document.getElementById('footnote-placement').value='page';
   renderStoryToScreen();
  },backup);
  async function check(label){
@@ -83,7 +83,7 @@ const outputDir=fs.mkdtempSync(path.join(require('os').tmpdir(),'reader-layout-'
  await page.pdf({path:path.join(outputDir,'integrated.pdf'),preferCSSPageSize:true,printBackground:true});
  await page.emulateMedia({media:'screen'});
  await page.locator('#questions-output .reader-page').first().screenshot({path:path.join(outputDir,'integrated.png')});
- await page.locator('input[name="footnote-placement"][value="end"]').check();
+ await page.locator('#footnote-placement').selectOption('end');
  assert.equal(await page.locator('#questions-output .reader-page').count(),0);
  assert.equal(await page.locator('#questions-output .generated-footnotes').count(),1);
  assert.deepEqual(errors,[]);

@@ -18,6 +18,10 @@ const outputDir=fs.mkdtempSync(path.join(require('os').tmpdir(),'reader-layout-'
  await page.goto('http://reader.test/PeninaPlus-Reader/index.html');
  await page.evaluate(()=>document.fonts.ready);
  assert.deepEqual(await page.locator('#footnote-display option').allTextContents(),['Each occurance','First occurance only','No Footnotes']);
+ await page.locator('.footnote-settings').screenshot({path:path.join(outputDir,'footnote-options.png')});
+ await page.setViewportSize({width:390,height:844});
+ await page.locator('.footnote-settings').screenshot({path:path.join(outputDir,'footnote-options-mobile.png')});
+ await page.setViewportSize({width:1200,height:900});
  // Exercise the retained supplied-text flow while its choice is temporarily hidden.
  await page.locator('#pathway-b-radio').evaluate(input => input.click());
  assert.equal(await page.locator('#vocab-upload-b').isVisible(),true);
@@ -32,7 +36,7 @@ const outputDir=fs.mkdtempSync(path.join(require('os').tmpdir(),'reader-layout-'
   const result=ReaderCore.buildResult(text,ReaderCore.validateAnalysis({text,words},profile));
   parseAndRenderOutput({text:result.text,readerResult:result});
  });
- await page.locator('input[name="footnote-placement"][value="page"]').check();
+ await page.locator('#footnote-placement').selectOption('page');
  async function check(label){
   const state=await page.evaluate(()=>({
    count:document.querySelectorAll('.reader-page').length,
@@ -62,7 +66,7 @@ const outputDir=fs.mkdtempSync(path.join(require('os').tmpdir(),'reader-layout-'
  await page.pdf({path:path.join(outputDir,'reader-layout.pdf'),preferCSSPageSize:true});
  await page.emulateMedia({media:'screen'});
  await page.locator('#toggle-line-numbers').uncheck();
- await page.locator('input[name="footnote-placement"][value="end"]').check();
+ await page.locator('#footnote-placement').selectOption('end');
  assert.equal(await page.locator('.reader-page').count(),0);
  assert.equal(await page.locator('.generated-footnotes').count(),1);
  assert.deepEqual(errors,[]);

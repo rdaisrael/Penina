@@ -39,7 +39,7 @@ const repo=path.resolve(__dirname,'..');
    try{await route.fulfill({path:path.join(repo,decodeURIComponent(url.pathname))});}catch{await route.abort();}
   });
   await page.goto('http://reader.test/PeninaPlus-Reader/index.html');
-  assert.equal(await page.locator('#questions-lang').inputValue(),'English');
+  assert.equal(await page.locator('#questions-lang').inputValue(),'Hebrew');
   assert.equal(await page.locator('#question-count').inputValue(),'10');
   for (const [id,value] of [['font-size','16'],['kerning','1'],['line-spacing','1.5'],['paragraph-spacing','2']])
    assert.equal(await page.locator('#'+id).inputValue(),value);

@@ -46,6 +46,7 @@ const readerResult=core.buildResult(text,core.validateAnalysis({text,words},prof
   assert.ok(option.y+option.height<=generate.y,'recording checkbox is above Generate');
   await page.locator('#theme').fill('A boy reading a book');
   await page.locator('#question-count').selectOption('2');
+  await page.locator('#questions-lang').selectOption('English');
   await page.locator('input[name="question-placement"][value="end"]').check();
   await page.evaluate(()=>{uploadedVocabA={verbs:[],nouns:['ספר'],adjs:[],binyanim:[]};});
   assert.equal(await page.locator('#generate-btn').textContent(),'Generate Story');
@@ -105,7 +106,7 @@ const readerResult=core.buildResult(text,core.validateAnalysis({text,words},prof
   await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
   for(const placement of ['end','sections'])for(const footnotes of ['end','page']) {
    await page.evaluate(({placement,footnotes})=>{
-    currentWorksheet.placement=placement;document.querySelector(`input[name="footnote-placement"][value="${footnotes}"]`).checked=true;renderStoryToScreen();
+    currentWorksheet.placement=placement;document.getElementById('footnote-placement').value=footnotes;renderStoryToScreen();
    },{placement,footnotes});
    assert.equal(await page.locator('.story-listening-qr').count(),1);
    const number=await page.locator('#questions-output .reader-page').count();

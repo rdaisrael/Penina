@@ -282,10 +282,12 @@ test('both upload paths accept a saved JSON backup without loading Excel librari
 });
 test('restoration reapplies saved controls, reading and worksheet and invalidates pending requests',()=>{
     const html=fs.readFileSync(require.resolve('../PeninaPlus-Reader/index.html'),'utf8');
-    const fields={}; const controls=[{id:'font-size',name:'',type:'number',value:'24',dispatchEvent(){}},
+    const fields={'footnote-placement':{value:'page',type:'select-one',dispatchEvent(){}}}; const controls=[{id:'font-size',name:'',type:'number',value:'24',dispatchEvent(){}},
         {id:'',name:'vocab-mode-a',type:'radio',value:'upload',checked:true,dispatchEvent(){}}];
     const backup=readerBackup();
     backup.settings=[{id:'font-size',name:'',type:'number',value:'32'},
+        {id:'',name:'footnote-placement',type:'radio',value:'end',checked:true},
+        {id:'',name:'footnote-placement',type:'radio',value:'page',checked:false},
         {id:'',name:'vocab-mode-a',type:'radio',value:'upload',checked:false}];
     const tracker=require('../PeninaPlus-Reader/reader-core').createRequestTracker();
     const old=tracker.beginStory();let aborted=false,rendered=false;
@@ -299,6 +301,7 @@ test('restoration reapplies saved controls, reading and worksheet and invalidate
     vm.runInContext(html.slice(html.indexOf('        function syncGenerateButtonLabel'),html.indexOf('        function parseAndRenderOutput')),context);
     context.restoreReaderBackup(backup);
     assert.equal(controls[0].value,'32');assert.equal(controls[1].checked,false);
+    assert.equal(fields['footnote-placement'].value,'end');
     assert.equal(context.uploadedVocabA,backup.vocabulary.A);
     assert.equal(context.currentWorksheet,backup.worksheet);
     assert.equal(fields['questions-viewport'].style.display,'block');

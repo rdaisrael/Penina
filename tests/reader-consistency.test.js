@@ -128,7 +128,7 @@ test('rerender uses saved analysis without reading current vocabulary controls',
     const result=core.buildResult(sample.text,core.validateAnalysis(sample,profile));
     const output={innerHTML:'',classList:{remove(){}}};
     const context=vm.createContext({AbortSignal,ReaderCore:core,currentRawStory:result.text,currentResult:result,currentWorksheet:null,currentFootnotes:'<img src=x>',
-        document:{getElementById(id){assert.equal(id,'story-output');return output;},querySelector(){return {value:'end'};}},
+        document:{getElementById(id){if(id==='footnote-placement')return {value:'end'};assert.equal(id,'story-output');return output;}},
         formatStory(text,words){assert.equal(words,result.words);return 'STORY';},applyStyles(){},applyFootnoteSettings(){}});
     vm.runInContext(html.slice(html.indexOf('        function renderStoryToScreen'),html.indexOf('        function processTextChunk')),context);
     context.renderStoryToScreen();

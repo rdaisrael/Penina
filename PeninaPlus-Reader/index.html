@@ -246,10 +246,7 @@
         }
 
 
-        .footnote-settings { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
-        .footnote-placement { border: 0; border-left: 1px solid #dcd3c6; padding: 0 0 0 24px; margin: 0; min-width: 0; }
-        .footnote-placement label { display: flex; gap: 8px; align-items: center; font-size: 14px; }
-        .footnote-placement input { width: auto; }
+        .footnote-settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
         .reader-token { display: inline-block; white-space: nowrap; }
         .reader-page { width: var(--reader-page-width, 7in); height: 9.5in; display: flex; flex-direction: column; gap: 16px; box-sizing: border-box; }
         .reader-page-content, .reader-page > .generated-footnotes, .reader-page > .penina-footer { flex-shrink: 0; }
@@ -266,7 +263,6 @@
         }
         @media (max-width: 600px) {
             .footnote-settings { grid-template-columns: 1fr; }
-            .footnote-placement { border-left: 0; border-top: 1px solid #dcd3c6; padding: 16px 0 0; }
         }
         @media print {
             #story-output.paginated { min-height: 0; }
@@ -653,8 +649,8 @@
                     <div style="flex: 1;">
                         <label for="reading-level">C. רמת קריאה (Reading Level):</label>
                         <select id="reading-level">
-                            <option value="beginner">Beginner (Easy vocabulary, short sentences)</option>
-                            <option value="intermediate" selected>Intermediate (Standard modern Hebrew)</option>
+                            <option value="beginner" selected>Beginner (Easy vocabulary, short sentences)</option>
+                            <option value="intermediate">Intermediate (Standard modern Hebrew)</option>
                             <option value="advanced">Advanced (Sophisticated vocabulary, complex sentences)</option>
                         </select>
                     </div>
@@ -775,8 +771,8 @@
                 <p>Select this option to create comprehension questions with your reading. Choose questions after reading sections or a separate worksheet. These options apply to your next generated reading. Use Edit Questions beside the worksheet preview to revise the generated questions.</p>
                 <div class="question-options">
                     <select id="questions-lang" aria-label="Question language">
-                        <option value="English" selected>English Questions</option>
-                        <option value="Hebrew">Hebrew Questions</option>
+                        <option value="English">English Questions</option>
+                        <option value="Hebrew" selected>Hebrew Questions</option>
                     </select>
                     <select id="question-count" aria-label="Number of questions">
                         <option value="2">2 Questions</option>
@@ -794,20 +790,22 @@
                 <button id="generate-questions-btn" type="button" disabled style="display: none; background-color: #17a2b8; margin-top: 12px;">Regenerate Questions</button>
             </div>
 
-            <div class="form-group panel-secondary footnote-settings" style="margin-top: 25px;">
+            <div class="form-group footnote-settings" style="margin-top: 25px;">
                 <div>
-                    <label for="footnote-display" class="panel-secondary-label">Footnote Display:</label>
+                    <label for="footnote-display">E. Footnote Display:</label>
                     <select id="footnote-display" class="layout-control">
                         <option value="all">Each occurance</option>
                         <option value="first" selected>First occurance only</option>
                         <option value="none">No Footnotes</option>
                     </select>
                 </div>
-                <fieldset class="footnote-placement">
-                    <legend class="panel-secondary-label">Footnote Placement:</legend>
-                    <label><input type="radio" class="layout-control" name="footnote-placement" value="page" checked> Footnotes per page</label>
-                    <label><input type="radio" class="layout-control" name="footnote-placement" value="end"> Footnotes at end of document</label>
-                </fieldset>
+                <div>
+                    <label for="footnote-placement">Footnote Placement:</label>
+                    <select id="footnote-placement" class="layout-control">
+                        <option value="page" selected>Footnotes per page</option>
+                        <option value="end">Footnotes at end of document</option>
+                    </select>
+                </div>
             </div>
 
             <div class="button-group story-generate-controls" style="margin-bottom: 35px; margin-top: 20px;">
@@ -1627,6 +1625,15 @@
             const controls = readerSettingControls();
             const restored = [];
             for (const setting of backup.settings) {
+                // Older backups stored placement as a pair of radio buttons.
+                if (setting.name === 'footnote-placement' && setting.type === 'radio') {
+                    if (setting.checked && ['page','end'].includes(setting.value)) {
+                        const placement = document.getElementById('footnote-placement');
+                        placement.value = setting.value;
+                        restored.push(placement);
+                    }
+                    continue;
+                }
                 const control = controls.find(el => setting.id ? el.id === setting.id
                     : el.name === setting.name && el.type === setting.type && el.value === setting.value);
                 if (!control || control.type !== setting.type) continue;
@@ -1716,7 +1723,6 @@
             }
         }
 
-        document.querySelectorAll('input[name="footnote-placement"]').forEach(control => control.addEventListener('change', renderStoryToScreen));
         document.fonts.ready.then(() => renderStoryToScreen());
         window.addEventListener('beforeprint', renderStoryToScreen);
         window.addEventListener('afterprint', () => requestAnimationFrame(renderStoryToScreen));
@@ -1737,7 +1743,7 @@
             const worksheetNotes = currentWorksheet ? renderWorksheet() : [];
             applyStyles();
             applyFootnoteSettings();
-            if (document.querySelector('input[name="footnote-placement"]:checked').value === 'page') {
+            if (document.getElementById('footnote-placement').value === 'page') {
                 clearLineNumbers();
                 ReaderPagination.paginate(outputDiv, currentResult.notes, document.getElementById('en-font-choice').value);
                 if (currentWorksheet?.placement === 'sections' || worksheetNotes.length) ReaderPagination.paginate(document.getElementById('questions-output'), worksheetNotes, document.getElementById('en-font-choice').value);

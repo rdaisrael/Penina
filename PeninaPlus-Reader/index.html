@@ -569,7 +569,7 @@
 
             <div id="pathway-a-section">
                 <div class="form-group panel-secondary">
-                    <label class="panel-secondary-label">a. Upload Spreadsheet:</label>
+                    <label class="panel-secondary-label">A. Upload Spreadsheet:</label>
                     <!-- Retained vocabulary modes; spreadsheet upload is the visible default. -->
                     <div style="display: none; margin-bottom: 15px;">
                         <label style="margin-right: 15px;"><input type="radio" name="vocab-mode-a" value="complete"> Complete Mastered Vocabulary List</label>
@@ -614,7 +614,8 @@
                     </div>
                     
                     <div id="vocab-upload-a" style=" background: #fdfbf7; border: 1px solid #dcd3c6; padding: 15px; border-radius: 5px;">
-                        <div style="margin-top: 0; font-size: 14px; color: #4a4238;">
+                        <!-- Temporarily hidden; retain workbook instructions for restoration. -->
+                        <div style="display: none; margin-top: 0; font-size: 14px; color: #4a4238;">
                             <p style="margin-top: 0;"><strong>Instructions:</strong> Download the vocabulary workbook below. It has separate sheets for Verbs, Nouns, Adjectives, Prepositions, Adverbs, Conjunctions, Question Words, and Phrases &amp; Expressions, with Instructions at the end.</p>
                             <ul style="padding-left: 22px; line-height: 1.6;">
                                 <li><strong>Verbs:</strong> Enter mastered Hebrew roots in column A. Keep the verb categories in column B and the column headings unchanged. Type X directly in columns C–H beside each verb category for the tenses and forms the student has mastered.</li>
@@ -643,13 +644,13 @@
                 </div>
 
                 <div class="form-group">
-                    <label for="theme">b. נושא הסיפור (Story Prompt/Topic):</label>
+                    <label for="theme">B. נושא הסיפור (Story Prompt/Topic):</label>
                     <textarea id="theme" rows="2" dir="auto" style="text-align: left; direction: ltr;" placeholder="What should the story be about? (English or Hebrew)"></textarea>
                 </div>
 
                 <div class="form-group" style="display: flex; gap: 20px;">
                     <div style="flex: 1;">
-                        <label for="reading-level">c. רמת קריאה (Reading Level):</label>
+                        <label for="reading-level">C. רמת קריאה (Reading Level):</label>
                         <select id="reading-level">
                             <option value="beginner">Beginner (Easy vocabulary, short sentences)</option>
                             <option value="intermediate" selected>Intermediate (Standard modern Hebrew)</option>
@@ -672,7 +673,7 @@
             
             <div id="pathway-b-section" style="display: none;">
                 <div class="form-group">
-                    <label for="supplied-text">a. טקסט מוכן (Supplied Text):</label>
+                    <label for="supplied-text">A. טקסט מוכן (Supplied Text):</label>
                     <textarea id="supplied-text" class="hebrew-input" rows="4" placeholder="Paste pre-written Hebrew text here"></textarea>
                 </div>
                 
@@ -682,7 +683,7 @@
                 </div>
 
                 <div class="form-group panel-secondary">
-                    <label for="dicta-genre" class="panel-secondary-label">b. Choose guidance for Nikkud:</label>
+                    <label for="dicta-genre" class="panel-secondary-label">B. Choose guidance for Nikkud:</label>
                     <select id="dicta-genre" class="layout-control" style="width: 100%; max-width: 300px;">
                         <option value="modern" selected>Modern</option>
                         <option value="rabbinic">Rabbinic</option>
@@ -694,7 +695,7 @@
 
 
                 <div class="form-group panel-secondary">
-                    <label class="panel-secondary-label">c. Upload Spreadsheet:</label>
+                    <label class="panel-secondary-label">C. Upload Spreadsheet:</label>
                     <div style="display: none; margin-bottom: 15px;">
                         <label style="margin-right: 15px;"><input type="radio" name="vocab-mode-b" value="complete"> Complete Mastered Vocabulary List</label>
                         <label style="margin-right: 15px;"><input type="radio" name="vocab-mode-b" value="pos"> Mastered Vocabulary by Parts of Speech</label>
@@ -738,7 +739,8 @@
                     </div>
                     
                     <div id="vocab-upload-b" style=" background: #fdfbf7; border: 1px solid #dcd3c6; padding: 15px; border-radius: 5px;">
-                        <div style="margin-top: 0; font-size: 14px; color: #4a4238;">
+                        <!-- Temporarily hidden; retain workbook instructions for restoration. -->
+                        <div style="display: none; margin-top: 0; font-size: 14px; color: #4a4238;">
                             <p style="margin-top: 0;"><strong>Instructions:</strong> Download the vocabulary workbook below. It has separate sheets for Verbs, Nouns, Adjectives, Prepositions, Adverbs, Conjunctions, Question Words, and Phrases &amp; Expressions, with Instructions at the end.</p>
                             <ul style="padding-left: 22px; line-height: 1.6;">
                                 <li><strong>Verbs:</strong> Enter mastered Hebrew roots in column A. Keep the verb categories in column B and the column headings unchanged. Type X directly in columns C–H beside each verb category for the tenses and forms the student has mastered.</li>
@@ -768,7 +770,7 @@
             </div>
 
             <div id="comprehension-section" class="form-group panel-secondary">
-                <label class="panel-secondary-label" for="include-worksheet" style="font-size: 18px;"><input type="checkbox" id="include-worksheet"> d. Generate Questions</label>
+                <label class="panel-secondary-label" for="include-worksheet" style="font-size: 18px;"><input type="checkbox" id="include-worksheet"> D. Generate Questions</label>
                 <p>Select this option to create comprehension questions with your reading. Choose questions after reading sections or a separate worksheet. These options apply to your next generated reading. Use Edit Questions beside the worksheet preview to revise the generated questions.</p>
                 <div class="question-options">
                     <select id="questions-lang" aria-label="Question language">

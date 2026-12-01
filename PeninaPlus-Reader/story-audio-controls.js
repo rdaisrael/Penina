@@ -17,7 +17,7 @@ ReaderStoryAudio.createControls = function({getStory, isStoryPending, onChange, 
         player.pause(); player.removeAttribute('src'); player.load(); status.textContent = ''; sync();
     }
     function suspend() { run++; abort?.abort(); abort = null; busy = false; sync(); }
-    async function checkedResponse(response, text) {
+    async function checkedResponse(response, text, expectedVoice = api.VOICE) {
         let data, code = response.status;
         if (response.headers.get('content-type')?.startsWith('text/event-stream')) {
             const event = await readStream(response,'recording',() => {}); data = event.data; code = event.status;
@@ -25,13 +25,13 @@ ReaderStoryAudio.createControls = function({getStory, isStoryPending, onChange, 
         if (!response.ok || code >= 400) throw Error(data?.error || 'The recording could not be created. Please try again.');
         const digest = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
         const hash = Array.from(new Uint8Array(digest),byte => byte.toString(16).padStart(2,'0')).join('');
-        if (!data || !api.validId(data.id) || data.voice !== api.VOICE || !api.validAudioUrl(data.audioUrl) || data.sourceHash !== hash) {
+        if (!data || !api.validId(data.id) || data.voice !== expectedVoice || !api.validAudioUrl(data.audioUrl) || data.sourceHash !== hash) {
             throw Error('This recording does not match the current story. Create its recording again.');
         }
         return data;
     }
     function attach(data,text) {
-        saved = {id:data.id,voice:api.VOICE,sourceText:text};
+        saved = {id:data.id,voice:data.voice,sourceText:text};
         player.src = data.audioUrl;
         listen.href = api.listeningPath(data.id);
         download.href = data.audioUrl + '?download=1';
@@ -42,7 +42,7 @@ ReaderStoryAudio.createControls = function({getStory, isStoryPending, onChange, 
         if (busy || isStoryPending() || !getStory() || saved) return;
         const text = api.normalize(getStory()), request = ++run;
         busy = true; abort = new AbortController(); sync();
-        status.textContent = 'Creating and saving Avri’s recording…';
+        status.textContent = 'Creating and saving Brian’s recording…';
         try {
             const response = await fetch(api.endpoint(),{method:'POST',credentials:'same-origin',
                 headers:{'Content-Type':'application/json','Accept':'text/event-stream'},body:JSON.stringify({text}),
@@ -64,7 +64,7 @@ ReaderStoryAudio.createControls = function({getStory, isStoryPending, onChange, 
         busy = true; abort = new AbortController(); sync(); status.textContent = 'Loading the saved recording…';
         try {
             const response = await fetch(api.endpoint(value.id),{cache:'no-store',signal:AbortSignal.any([abort.signal,AbortSignal.timeout(30000)])});
-            const data = await checkedResponse(response,text);
+            const data = await checkedResponse(response,text,value.voice);
             if (data.id !== value.id) throw Error('The saved recording link could not be verified.');
             if (request === run && text === api.normalize(getStory())) attach(data,text);
         } catch(error) {
@@ -80,7 +80,7 @@ ReaderStoryAudio.createControls = function({getStory, isStoryPending, onChange, 
         image.innerHTML = qr.createSvgTag({cellSize:4,margin:16,scalable:true});
         image.setAttribute('role','img'); image.setAttribute('aria-label','QR code to hear the story');
         const label = document.createElement('div'), heading = document.createElement('strong'), help = document.createElement('p');
-        heading.textContent = 'Listen to the story'; help.textContent = 'Scan to hear Avri read the story. Then answer the questions on this sheet.';
+        heading.textContent = 'Listen to the story'; help.textContent = `Scan to hear ${api.narrator(saved.voice)} read the story. Then answer the questions on this sheet.`;
         const link = document.createElement('a'); link.href = url; link.textContent = 'Open story recording';
         label.append(heading,help,link); block.append(image,label); return block;
     }

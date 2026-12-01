@@ -13,7 +13,7 @@ function config(t) {
         t.after(() => previous === undefined ? delete process.env[key] : process.env[key] = previous);
     }
 }
-test('Azure request uses Avri, escaped pointed text, server credentials, and the specified MP3 encoding', async t => {
+test('Azure request uses Brian in Hebrew, escaped pointed text, server credentials, and the specified MP3 encoding', async t => {
     config(t); let request;
     const result = await speech.synthesize('סֵפֶר & <voice> "שלום"',{fetchImpl:async (url,options) => {
         request = {url,...options}; return new Response(mp3(),{headers:{'Content-Type':'audio/mpeg'}});
@@ -21,7 +21,7 @@ test('Azure request uses Avri, escaped pointed text, server credentials, and the
     assert.equal(request.url,'https://eastus.tts.speech.microsoft.com/cognitiveservices/v1');
     assert.equal(request.headers['Ocp-Apim-Subscription-Key'],'test-secret');
     assert.equal(request.headers['X-Microsoft-OutputFormat'],'audio-24khz-48kbitrate-mono-mp3');
-    assert.match(request.body,/name="he-IL-AvriNeural"/); assert.match(request.body,/סֵפֶר &amp; &lt;voice&gt; &quot;שלום&quot;/);
+    assert.match(request.body,/name="en-US-BrianMultilingualNeural"><lang xml:lang="he-IL">/); assert.match(request.body,/סֵפֶר &amp; &lt;voice&gt; &quot;שלום&quot;/);
     assert(request.signal instanceof AbortSignal); assert.equal(result.durationMs,480);
     for (const [status,pattern] of [[401,/key and region/],[429,/usage limit/],[500,/temporarily unavailable/]]) {
         await assert.rejects(speech.synthesize('ספר',{fetchImpl:async () => new Response('private upstream detail',{status})}),pattern);
@@ -76,6 +76,17 @@ test('saved audio survives reload and is reused; different text and teachers rec
     assert.equal(await h.service.load('f'.repeat(64)),null);
     await assert.rejects(h.service.load('../other'),{status:404});
     for (const input of [null,'English only','ספר\x00','ס'.repeat(audio.MAX_TEXT+1)]) await assert.rejects(h.service.create('7',input),{status:400});
+});
+test('saved Avri links and backups still resolve after switching to Brian', async t => {
+    config(t);
+    const h = harness(), text = 'סֵפֶר', id = 'a'.repeat(64);
+    const current = await h.service.create('7',text);
+    const legacy = {...current, id, voice:'he-IL-AvriNeural'};
+    const path = 'reader-story-audio/v1/' + id + '/recording.json';
+    h.files.set(path,{pathname:path,url:'https://test.public.blob.vercel-storage.com/'+path,body:Buffer.from(JSON.stringify(legacy))});
+    assert.deepEqual(await h.service.load(id),legacy);
+    assert(audio.validSaved({...legacy,sourceText:text},text));
+    assert.equal(audio.narrator(legacy.voice),'Avri');
 });
 test('retry resumes saved parts after provider or storage failure without billing completed parts again', async t => {
     config(t); const h = harness(), text = 'ספר\n'+'שָׁלוֹם '.repeat(500), count = speech.chunks(text).length;

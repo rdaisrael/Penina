@@ -5,7 +5,7 @@ const core=require('../PeninaPlus-Reader/reader-core');
 const repo=path.resolve(__dirname,'..'),output=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'reader-audio-'));
 const origin='https://reader.test',id='a'.repeat(64),audioUrl='https://test.public.blob.vercel-storage.com/story.mp3';
 const text='הַסֵּפֶר\nהַיֶּלֶד קוֹרֵא סֵפֶר בַּבַּיִת.\nהוּא אוֹהֵב אֶת הַסֵּפֶר.';
-const metadata={id,voice:'he-IL-AvriNeural',title:'הַסֵּפֶר',audioUrl,sourceHash:crypto.createHash('sha256').update(text).digest('hex'),durationMs:1000};
+const metadata={id,voice:'en-US-BrianMultilingualNeural',title:'הַסֵּפֶר',audioUrl,sourceHash:crypto.createHash('sha256').update(text).digest('hex'),durationMs:1000};
 const wav=Buffer.from(require('../Penina-Quizzes/question-audio').encode(new Float32Array(16000)));
 const profile={mode:'upload',words:[],verbs:[],nouns:['ספר'],adjs:[],forms:[]};
 const words=core.words(text).map(([word])=>({word,mastered:false,translation:'meaning',match:'',form:''}));
@@ -129,7 +129,7 @@ const readerResult=core.buildResult(text,core.validateAnalysis({text,words},prof
   assert.equal(await page.locator('#generate-btn').textContent(),'Generate Story, Questions, Audio Recording');
   assert.equal(await page.locator('.story-listening-qr').count(),1);
   await seed();gate=new Promise(resolve=>release=resolve);await page.locator('#generate-btn').click();
-  await page.getByText('Creating and saving Avri’s recording…',{exact:true}).waitFor();
+  await page.getByText('Creating and saving Brian’s recording…',{exact:true}).waitFor();
   await page.evaluate(()=>parseAndRenderOutput({text:currentResult.text,readerResult:currentResult}));
   release();gate=null;await page.waitForLoadState('networkidle');assert.equal(await page.locator('.story-listening-qr').count(),0);
   assert.equal(await page.locator('.story-audio-tools').isVisible(),false);

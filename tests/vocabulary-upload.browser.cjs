@@ -31,7 +31,7 @@ async function fixture(name,rows){
   await page.locator('#vocab-file-b').setInputFiles(xls);
   await page.waitForFunction(()=>document.getElementById('vocab-upload-status-b').textContent.includes('2 adjectives'));
   assert.deepEqual(await page.evaluate(()=>uploadedVocabB.adjectiveCategories),{Size:['גדול'],Color:['אדום']});
-  await page.locator('#pathway-a-radio').check();
+  await page.locator('#pathway-a-radio').evaluate(input => input.click());
   const nouns=await fixture('Nouns',[['Clothing','Animals'],['חולצה','כלב'],[null,'חתול']]);
   const adjs=await fixture('Adjectives',[['שם תואר'],['גדול']]);
   const combined=new ExcelJS.Workbook();

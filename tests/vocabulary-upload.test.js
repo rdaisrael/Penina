@@ -296,6 +296,7 @@ test('restoration reapplies saved controls, reading and worksheet and invalidate
         readerSettingControls:()=>controls,
         showWorksheetPrintControls(){},syncUIColors(){},renderStoryToScreen(){rendered=true;},lockQuestionOptions(){}});
     vm.runInContext(html.slice(html.indexOf('        function restoreReaderBackup'),html.indexOf("        document.getElementById('save-json-btn').addEventListener")),context);
+    vm.runInContext(html.slice(html.indexOf('        function syncGenerateButtonLabel'),html.indexOf('        function parseAndRenderOutput')),context);
     context.restoreReaderBackup(backup);
     assert.equal(controls[0].value,'32');assert.equal(controls[1].checked,false);
     assert.equal(context.uploadedVocabA,backup.vocabulary.A);

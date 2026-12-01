@@ -811,7 +811,7 @@
 
             <div class="button-group" style="margin-bottom: 35px; margin-top: 20px;">
                 <p id="reader-status" role="status" aria-live="polite"></p>
-                <button id="generate-btn" style="background-color: #0056b3; font-size: 18px; padding: 15px 40px; width: 100%; max-width: 400px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">Generate</button>
+                <button id="generate-btn" style="background-color: #0056b3; font-size: 18px; padding: 15px 40px; width: 100%; max-width: 400px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">Generate Story</button>
             </div>
 
             <div class="form-group">
@@ -1280,7 +1280,9 @@
             });
         }
         
-        window.addEventListener('DOMContentLoaded', () => { syncUIColors(); });
+        window.addEventListener('DOMContentLoaded', () => { syncUIColors(); syncGenerateButtonLabel(); });
+        window.addEventListener('pageshow', syncGenerateButtonLabel);
+        document.getElementById('include-worksheet').addEventListener('change', syncGenerateButtonLabel);
         document.getElementById('select-all-btn').addEventListener('click', () => { document.querySelectorAll('.vowel-grid input[type="checkbox"]').forEach(cb => cb.checked = true); syncUIColors(); renderStoryToScreen(); });
         document.getElementById('unselect-all-btn').addEventListener('click', () => { document.querySelectorAll('.vowel-grid input[type="checkbox"]').forEach(cb => cb.checked = false); syncUIColors(); renderStoryToScreen(); });
 
@@ -1461,13 +1463,19 @@
                 if (requests.isStory(requestId)) {
                     storyPending = false;
                     lockQuestionOptions(false);
-                    btn.innerText = "Generate";
+                    syncGenerateButtonLabel();
                     btn.disabled = false;
                     document.getElementById('generate-questions-btn').disabled = !currentRawStory;
                     if (readingReady && includeWorksheet) document.getElementById('generate-questions-btn').click();
                 }
             }
         });
+
+        function syncGenerateButtonLabel() {
+            if (storyPending) return;
+            document.getElementById('generate-btn').textContent = document.getElementById('include-worksheet').checked
+                ? 'Generate Story and Questions' : 'Generate Story';
+        }
 
         function parseAndRenderOutput(data) {
             const result = data.readerResult;
@@ -1611,7 +1619,7 @@
             renderStoryToScreen();
             lockQuestionOptions(false);
             document.getElementById('generate-btn').disabled = false;
-            document.getElementById('generate-btn').innerText = 'Generate';
+            syncGenerateButtonLabel();
             document.getElementById('generate-questions-btn').disabled = false;
         }
 

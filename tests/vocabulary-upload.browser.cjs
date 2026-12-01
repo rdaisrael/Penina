@@ -26,7 +26,8 @@ async function fixture(name,rows){
   await page.locator('#vocab-file-a').setInputFiles(xls);
   await page.waitForFunction(()=>document.getElementById('vocab-upload-status-a').textContent.includes('2 adjectives'));
   assert.deepEqual(await page.evaluate(()=>uploadedVocabA.adjs),['גדול','אדום']);
-  await page.locator('#pathway-b-radio').check();
+  // Exercise the retained supplied-text flow while its choice is temporarily hidden.
+  await page.locator('#pathway-b-radio').evaluate(input => input.click());
   await page.locator('#vocab-file-b').setInputFiles(xls);
   await page.waitForFunction(()=>document.getElementById('vocab-upload-status-b').textContent.includes('2 adjectives'));
   assert.deepEqual(await page.evaluate(()=>uploadedVocabB.adjectiveCategories),{Size:['גדול'],Color:['אדום']});
@@ -39,7 +40,7 @@ async function fixture(name,rows){
   assert.equal(await page.locator('#vocab-file-a').getAttribute('multiple'),null);
   assert.equal(await page.locator('#vocab-file-b').getAttribute('multiple'),null);
   await page.evaluate(async()=>validateExcelUpload({files:[{name:'one.xlsx'},{name:'two.xlsx'}],value:''},'A'));
-  assert.match(await page.locator('#vocab-upload-status-a').textContent(),/one workbook/);
+  assert.match(await page.locator('#vocab-upload-status-a').textContent(),/one vocabulary workbook/);
   await page.locator('#vocab-file-a').setInputFiles({name:'Combined.xlsx',mimeType:nouns.mimeType,buffer:Buffer.from(await combined.xlsx.writeBuffer())});
   await page.waitForFunction(()=>document.getElementById('vocab-upload-status-a').textContent.includes('3 nouns'));
   assert.equal(await page.locator('#noun-categories-a input:checked').count(),2);
@@ -62,7 +63,7 @@ async function fixture(name,rows){
   await page.locator('#noun-categories-a summary').last().click();
   assert.ok((await page.locator('#noun-categories-a').innerText()).includes('כלב · חתול'));
   await page.locator('#noun-categories-a').screenshot({path:'/private/tmp/reader-category-controls.png'});
-  await page.locator('#pathway-b-radio').check();
+  await page.locator('#pathway-b-radio').evaluate(input => input.click());
   await page.locator('#vocab-file-b').setInputFiles(nouns);
   await page.waitForFunction(()=>document.getElementById('vocab-upload-status-b').textContent.includes('3 nouns'));
   await page.locator('#noun-categories-b input[value="Animals"]').uncheck();

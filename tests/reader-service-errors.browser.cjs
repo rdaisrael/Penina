@@ -59,7 +59,8 @@ const repo = path.resolve(__dirname, '..');
             assert.equal(await page.locator('#generate-questions-btn').isEnabled(), true);
             assert.equal(await page.locator('#question-count').isEnabled(), true);
         }
-        await page.locator('#pathway-b-radio').check();
+        // Exercise the retained supplied-text flow while its choice is temporarily hidden.
+        await page.locator('#pathway-b-radio').evaluate(input => input.click());
         await page.locator('#vocab-file-b').setInputFiles(path.join(repo, 'PeninaPlus-Reader/David_Mastered_Vocabulary.xlsx'));
         await page.waitForFunction(() => uploadedVocabB !== null);
         await page.locator('#supplied-title').fill('ספר');

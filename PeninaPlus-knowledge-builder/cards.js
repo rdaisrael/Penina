@@ -284,8 +284,8 @@
             // Leave a gutter only where a marker could extend past the image edge.
             const points = targets.flatMap(target => target.tail ? [target,target.tail] : [target]);
             const left = points.some(point => point.x < .1) ? 40 : 0;
-            const right = points.some(point => point.x > .9) ? 40 : 0;
-            doc.body.style.cssText = 'margin:0;padding:' + (targets.length ? 20 : 0) + 'px ' + right + 'px ' + (targets.length ? 20 : 0) + 'px ' + left + 'px';
+            const right = points.some(point => point.x > .9) ? 52 : 0;
+            doc.body.style.cssText = 'margin:0;padding:' + (targets.length ? 32 : 0) + 'px ' + right + 'px ' + (targets.length ? 32 : 0) + 'px ' + left + 'px';
             const frame = doc.createElement('div'), img = doc.createElement('img');
             frame.style.cssText = 'position:relative;width:100%;line-height:0';
             img.style.cssText = 'display:block;width:100%;height:auto';
@@ -303,9 +303,9 @@
                 }
                 const x = target.x * 100 + '%', y = target.y * 100 + '%';
                 const group = `<g class="study-picture-target" role="img" aria-label="${label ? 'Target '+label : 'Marked location'}">
-                    <circle cx="${x}" cy="${y}" r="14" fill="none" stroke="white" stroke-width="7"/>
-                    <circle cx="${x}" cy="${y}" r="14" fill="none" stroke="#c91f1f" stroke-width="3"/>
-                    ${label ? `<text x="${x}" y="${y}" dx="21" dy="4" font-family="Arial,sans-serif" font-size="12" font-weight="bold" fill="#a71818" stroke="white" stroke-width="3" paint-order="stroke">${label}</text>` : ''}
+                    <circle cx="${x}" cy="${y}" r="21" fill="none" stroke="white" stroke-width="14"/>
+                    <circle cx="${x}" cy="${y}" r="21" fill="none" stroke="#c91f1f" stroke-width="8"/>
+                    ${label ? `<text x="${x}" y="${y}" dx="33" dy="5" font-family="Arial,sans-serif" font-size="15" font-weight="bold" fill="#a71818" stroke="white" stroke-width="3" paint-order="stroke">${label}</text>` : ''}
                 </g>`;
                 rings.insertAdjacentHTML('beforeend',group);
             });

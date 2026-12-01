@@ -45,12 +45,12 @@ const server = http.createServer((req,res) => {
         for (const width of [1200,390]) {
             await tab.setViewportSize({width,height:850});
             const box=await tab.locator('img').boundingBox();
-            assert.equal(box.width,width-40,'fills the viewport up to the right-edge label gutter');
+            assert.equal(box.width,width-52,'fills the viewport up to the right-edge label gutter');
             assert(Math.abs(box.height-box.width*360/640)<1);
             assert(await tab.evaluate(()=>document.documentElement.scrollWidth===document.documentElement.clientWidth));
         }
         assert.equal(await tab.locator('.picture-arrow').count(),1);
-        assert.equal(await tab.locator('.study-picture-target circle[stroke="#c91f1f"]').count(),4);
+        assert.equal(await tab.locator('.study-picture-target circle[stroke="#c91f1f"][stroke-width="8"]').count(),4);
         assert(await tab.locator('.study-picture-target').first().evaluate(node=>node.parentElement===node.parentElement.parentElement.lastElementChild));
         assert.equal(await page.locator('#side-number').textContent(),'1 / 2');
         await tab.close();

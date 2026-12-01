@@ -18,7 +18,8 @@ const outputDir=fs.mkdtempSync(path.join(require('os').tmpdir(),'reader-layout-'
  await page.goto('http://reader.test/PeninaPlus-Reader/index.html');
  await page.evaluate(()=>document.fonts.ready);
  assert.deepEqual(await page.locator('#footnote-display option').allTextContents(),['Each occurance','First occurance only','No Footnotes']);
- await page.locator('#pathway-b-radio').check();
+ // Exercise the retained supplied-text flow while its choice is temporarily hidden.
+ await page.locator('#pathway-b-radio').evaluate(input => input.click());
  assert.equal(await page.locator('#vocab-upload-b').isVisible(),true);
  assert.equal(await page.locator('#vocab-complete-b').isVisible(),false);
  assert.equal(await page.locator('input[name="vocab-mode-b"]:checked').inputValue(),'upload');

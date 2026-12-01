@@ -371,7 +371,7 @@
         }
     }
     function fitPicture() {
-        const width = Math.max(1, (window.visualViewport?.width || innerWidth) - 32);
+        const width = Math.max(1, (window.visualViewport?.width || innerWidth) - 112);
         const height = Math.max(1, (window.visualViewport?.height || innerHeight) - 112);
         const limit = Math.min(width, height * pictureAspectRatio);
         const renderedWidth = Math.min(pictureDisplayWidth * pictureZoomSteps[pictureZoomStep], limit);

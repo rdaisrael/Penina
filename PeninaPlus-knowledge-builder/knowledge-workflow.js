@@ -409,14 +409,13 @@
                         const canvas = document.createElement('canvas'); const ratio = Math.min(600 / image.naturalWidth, 400 / image.naturalHeight, 1);
                         const width = Math.max(1,Math.round(image.naturalWidth * ratio)), height = Math.max(1,Math.round(image.naturalHeight * ratio));
                         const targets = pictureTargets(card.picture);
-                        const gutter = targets.length ? 30 : 0, top = targets.length ? 18 : 0;
+                        const gutter = targets.length ? 40 : 0, top = targets.length ? 20 : 0;
                         canvas.width = width + 2*gutter; canvas.height = height + 2*top;
                         const ctx = canvas.getContext('2d'); ctx.drawImage(image,gutter,top,width,height);
                         targets.forEach((target, i) => {
                             if(target.type==='arrow'){drawPictureArrow(ctx,target,gutter,top,width,height,targets.length>1?'ABCDE'[i]:'');return;}
                             const x=gutter+target.x*width,y=top+target.y*height;
                             ctx.beginPath();ctx.arc(x,y,12,0,Math.PI*2);ctx.strokeStyle='#d92323';ctx.lineWidth=3;ctx.stroke();
-                            ctx.beginPath();ctx.moveTo(x-16,y);ctx.lineTo(x+16,y);ctx.moveTo(x,y-16);ctx.lineTo(x,y+16);ctx.stroke();
                             if(targets.length>1){ctx.fillStyle='#b42318';ctx.font='bold 12px Arial';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText('ABCDE'[i],x+19,y);}
                         });
                         const id = workbook.addImage({base64:canvas.toDataURL('image/png'),extension:'png'});

@@ -33,7 +33,9 @@ test('shared flashcards and sheets render every letter at its own relative posit
         assert(html.includes(`left:${targets[i].x*100}%;top:${targets[i].y*100}%`));
         assert(html.includes(`>${letter}</span>`));
     }
-    assert(study.pictureMarkup({...picture,targets:undefined}).includes('>＋</span>'));
+    const single=study.pictureMarkup({...picture,targets:undefined});
+    assert(single.includes('aria-label="Marked location"'));
+    assert(!single.includes('＋'));
     const table = sheets.renderTable(deck(picture).cards,{kind:'knowledge',context:true});
     assert.equal((table.match(/class="study-picture-target"/g)||[]).length,5);
     const texts=[],images=[],arcs=[];

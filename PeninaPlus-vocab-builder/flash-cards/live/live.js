@@ -275,7 +275,7 @@ const returnHomeScript=document.createElement('script');returnHomeScript.src='/r
   if(!picture || !/^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/.test(picture.src||''))return '';
   const targets=(Array.isArray(picture.targets)?picture.targets:picture.target?[picture.target]:[]).slice(0,5).filter(t=>t&&[t.x,t.y].every(v=>Number.isFinite(v)&&v>=0&&v<=1));
   const marker=targets.map((t,i)=>t.type==='arrow'?window.PeninaKnowledgeCards.arrowMarkup(t,targets.length>1?'ABCDE'[i]:''):window.PeninaKnowledgeCards.targetMarkup(t,targets.length>1?'ABCDE'[i]:'','live-picture-target')).join('');
-  return `<div class="live-picture" style="padding:${targets.length?'14px 30px':'0'}"><span><img src="${esc(picture.src)}" alt="${esc(picture.alt||'Question picture')}" draggable="false">${marker}</span></div>`;
+  return `<div class="live-picture" style="padding:${targets.length?'20px 40px':'0'}"><span><img src="${esc(picture.src)}" alt="${esc(picture.alt||'Question picture')}" draggable="false">${marker}</span></div>`;
  }
  function disconnectRealtime(){
   clearTimeout(refreshHint);refreshHint=null;realtimeReady=false;

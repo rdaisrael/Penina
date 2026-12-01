@@ -261,7 +261,7 @@
         label = /^[A-E]$/.test(label) ? label : '';
         const cssClass = className === 'live-picture-target' ? className : 'study-picture-target';
         const letter = label && `<span aria-hidden="true" style="position:absolute;left:calc(100% + 5px);top:50%;transform:translateY(-50%);background:white;color:#b42318;font:700 12px/1 Arial,sans-serif">${label}</span>`;
-        return `<span class="${cssClass}" role="img" aria-label="${label ? 'Target '+label : 'Marked location'}" style="position:absolute;box-sizing:border-box;left:${target.x*100}%;top:${target.y*100}%;transform:translate(-50%,-50%);color:#b42318;background:${label ? 'transparent' : 'white'};border:2px solid #b42318;border-radius:50%;box-shadow:0 0 0 1px white;font:900 22px/1 system-ui;display:grid;place-items:center;width:26px;height:26px;pointer-events:none">${letter || '＋'}</span>`;
+        return `<span class="${cssClass}" role="img" aria-label="${label ? 'Target '+label : 'Marked location'}" style="position:absolute;box-sizing:border-box;left:${target.x*100}%;top:${target.y*100}%;transform:translate(-50%,-50%);color:#b42318;background:transparent;border:2px solid #b42318;border-radius:50%;box-shadow:0 0 0 1px white;font:900 22px/1 system-ui;display:grid;place-items:center;width:26px;height:26px;pointer-events:none">${letter}</span>`;
     }
     function fullSizePictureButton(picture) {
         const button = document.createElement('button');
@@ -280,14 +280,18 @@
             viewport.content = 'width=device-width, initial-scale=1';
             doc.head.append(viewport);
             doc.title = picture.alt || 'Full-size card picture';
-            doc.body.style.cssText = 'margin:0;padding:28px 36px;width:max-content';
+            const targets = pictureTargets(picture);
+            // Leave a gutter only where a marker could extend past the image edge.
+            const points = targets.flatMap(target => target.tail ? [target,target.tail] : [target]);
+            const left = points.some(point => point.x < .1) ? 40 : 0;
+            const right = points.some(point => point.x > .9) ? 40 : 0;
+            doc.body.style.cssText = 'margin:0;padding:' + (targets.length ? 20 : 0) + 'px ' + right + 'px ' + (targets.length ? 20 : 0) + 'px ' + left + 'px';
             const frame = doc.createElement('div'), img = doc.createElement('img');
-            frame.style.cssText = 'position:relative;width:max-content;line-height:0';
-            img.style.display = 'block';
+            frame.style.cssText = 'position:relative;width:100%;line-height:0';
+            img.style.cssText = 'display:block;width:100%;height:auto';
             img.src = picture.src;
             img.alt = picture.alt || 'Card picture';
             frame.append(img);
-            const targets = pictureTargets(picture);
             targets.forEach((target,i) => {
                 const label = targets.length > 1 ? 'ABCDE'[i] : '';
                 frame.insertAdjacentHTML('beforeend', target.type === 'arrow' ? arrowMarkup(target,label) : targetMarkup(target,label));

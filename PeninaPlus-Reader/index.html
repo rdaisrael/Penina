@@ -810,8 +810,9 @@
                 </fieldset>
             </div>
 
-            <div class="button-group" style="margin-bottom: 35px; margin-top: 20px;">
+            <div class="button-group story-generate-controls" style="margin-bottom: 35px; margin-top: 20px;">
                 <p id="reader-status" role="status" aria-live="polite"></p>
+                <label class="story-audio-option" for="include-story-audio"><input type="checkbox" id="include-story-audio"> Audio Recording</label>
                 <button id="generate-btn" style="background-color: #0056b3; font-size: 18px; padding: 15px 40px; width: 100%; max-width: 400px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">Generate Story</button>
             </div>
 
@@ -960,11 +961,10 @@
               </div>
             </div>
 
-            <section class="story-audio-tools" aria-labelledby="story-audio-heading">
+            <section class="story-audio-tools" aria-labelledby="story-audio-heading" hidden>
                 <h3 id="story-audio-heading">Story Recording</h3>
-                <p>Create a Hebrew recording with Avri. A QR code will be added to the question sheet so students can listen.</p>
-                <button id="create-story-audio" type="button" disabled>Create Avri Recording</button>
                 <p id="story-audio-status" role="status" aria-live="polite"></p>
+                <button id="create-story-audio" type="button" disabled hidden>Retry Audio Recording</button>
                 <audio id="story-audio-player" controls preload="none" aria-label="Avri story recording" hidden></audio>
                 <div id="story-audio-links" hidden>
                     <a id="story-audio-listen" target="_blank" rel="noopener">Open Listening Page</a>
@@ -1301,6 +1301,7 @@
         window.addEventListener('DOMContentLoaded', () => { syncUIColors(); syncGenerateButtonLabel(); });
         window.addEventListener('pageshow', syncGenerateButtonLabel);
         document.getElementById('include-worksheet').addEventListener('change', syncGenerateButtonLabel);
+        document.getElementById('include-story-audio').addEventListener('change', syncGenerateButtonLabel);
         document.getElementById('select-all-btn').addEventListener('click', () => { document.querySelectorAll('.vowel-grid input[type="checkbox"]').forEach(cb => cb.checked = true); syncUIColors(); renderStoryToScreen(); });
         document.getElementById('unselect-all-btn').addEventListener('click', () => { document.querySelectorAll('.vowel-grid input[type="checkbox"]').forEach(cb => cb.checked = false); syncUIColors(); renderStoryToScreen(); });
 
@@ -1391,6 +1392,8 @@
             status.textContent = 'Generating and checking your reading…';
             const onProgress = stage => {if (requests.isStory(requestId)) status.textContent = readerProgressMessage(stage, 'reading');};
             const includeWorksheet = document.getElementById('include-worksheet').checked;
+            const includeAudio = document.getElementById('include-story-audio').checked;
+            document.getElementById('include-story-audio').disabled = true;
             let readingReady = false;
 
             try {
@@ -1481,20 +1484,25 @@
             } finally {
                 if (requests.isStory(requestId)) {
                     storyPending = false;
+                    document.getElementById('include-story-audio').disabled = false;
                     storyAudio.sync();
                     lockQuestionOptions(false);
                     syncGenerateButtonLabel();
                     btn.disabled = false;
                     document.getElementById('generate-questions-btn').disabled = !currentRawStory;
                     if (readingReady && includeWorksheet) document.getElementById('generate-questions-btn').click();
+                    if (readingReady && includeAudio) storyAudio.create();
                 }
             }
         });
 
         function syncGenerateButtonLabel() {
             if (storyPending) return;
-            document.getElementById('generate-btn').textContent = document.getElementById('include-worksheet').checked
-                ? 'Generate Story and Questions' : 'Generate Story';
+            const questions = document.getElementById('include-worksheet').checked;
+            const audio = document.getElementById('include-story-audio').checked;
+            document.getElementById('generate-btn').textContent = audio
+                ? 'Generate Story, ' + (questions ? 'Questions, ' : '') + 'Audio Recording'
+                : questions ? 'Generate Story and Questions' : 'Generate Story';
         }
 
         function parseAndRenderOutput(data) {
@@ -1614,6 +1622,7 @@
             requests.beginStory();
             if (worksheetAbort) worksheetAbort.abort();
             storyPending = false;
+            document.getElementById('include-story-audio').disabled = false;
             uploadVersions.A++; uploadVersions.B++;
             const controls = readerSettingControls();
             const restored = [];

@@ -4,10 +4,12 @@ ReaderStoryAudio.createControls = function({getStory, isStoryPending, onChange, 
     const status = document.getElementById('story-audio-status'), player = document.getElementById('story-audio-player');
     const links = document.getElementById('story-audio-links'), listen = document.getElementById('story-audio-listen');
     const download = document.getElementById('story-audio-download');
+    const panel = document.querySelector('.story-audio-tools');
     let saved = null, run = 0, abort = null, busy = false;
     function sync() {
         button.disabled = busy || isStoryPending() || !getStory() || !!saved;
-        button.textContent = busy ? 'Creating Avri Recording…' : saved ? 'Avri Recording Saved' : 'Create Avri Recording';
+        button.hidden = busy || !!saved || !status.textContent;
+        panel.hidden = !busy && !saved && !status.textContent;
         player.hidden = links.hidden = !saved;
     }
     function reset() {
@@ -33,11 +35,11 @@ ReaderStoryAudio.createControls = function({getStory, isStoryPending, onChange, 
         player.src = data.audioUrl;
         listen.href = api.listeningPath(data.id);
         download.href = data.audioUrl + '?download=1';
-        status.textContent = 'Recording saved. Its QR code is included on the question sheet.';
+        status.textContent = 'Recording saved. Use the player or links below to listen.';
         sync(); onChange();
     }
-    button.addEventListener('click', async () => {
-        if (button.disabled) return;
+    async function create() {
+        if (busy || isStoryPending() || !getStory() || saved) return;
         const text = api.normalize(getStory()), request = ++run;
         busy = true; abort = new AbortController(); sync();
         status.textContent = 'Creating and saving Avri’s recording…';
@@ -53,7 +55,8 @@ ReaderStoryAudio.createControls = function({getStory, isStoryPending, onChange, 
         } finally {
             if (request === run) { busy = false; abort = null; sync(); }
         }
-    });
+    }
+    button.addEventListener('click', create);
     player.addEventListener('error', () => { if (saved) status.textContent = 'The saved recording could not be played. Try opening its listening page.'; });
     async function restore(value) {
         if (!value || !api.validSaved(value,getStory())) return;
@@ -82,5 +85,5 @@ ReaderStoryAudio.createControls = function({getStory, isStoryPending, onChange, 
         label.append(heading,help,link); block.append(image,label); return block;
     }
     sync();
-    return {reset,suspend,sync,restore,qrBlock,isBusy:() => busy,getSaved:() => saved ? {...saved} : null};
+    return {create,reset,suspend,sync,restore,qrBlock,isBusy:() => busy,getSaved:() => saved ? {...saved} : null};
 };

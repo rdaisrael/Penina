@@ -1,21 +1,32 @@
 // Local assets with simulated Azure/storage responses. No external calls.
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const path=require('node:path'),fs=require('node:fs'),assert=require('node:assert/strict'),crypto=require('node:crypto');
+const core=require('../PeninaPlus-Reader/reader-core');
 const repo=path.resolve(__dirname,'..'),output=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'reader-audio-'));
 const origin='https://reader.test',id='a'.repeat(64),audioUrl='https://test.public.blob.vercel-storage.com/story.mp3';
 const text='הַסֵּפֶר\nהַיֶּלֶד קוֹרֵא סֵפֶר בַּבַּיִת.\nהוּא אוֹהֵב אֶת הַסֵּפֶר.';
 const metadata={id,voice:'he-IL-AvriNeural',title:'הַסֵּפֶר',audioUrl,sourceHash:crypto.createHash('sha256').update(text).digest('hex'),durationMs:1000};
 const wav=Buffer.from(require('../Penina-Quizzes/question-audio').encode(new Float32Array(16000)));
+const profile={mode:'upload',words:[],verbs:[],nouns:['ספר'],adjs:[],forms:[]};
+const words=core.words(text).map(([word])=>({word,mastered:false,translation:'meaning',match:'',form:''}));
+const readerResult=core.buildResult(text,core.validateAnalysis({text,words},profile));
 (async()=>{
  const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_EXECUTABLE});
  try {
   const context=await browser.newContext({viewport:{width:1200,height:950}}),page=await context.newPage();
-  const errors=[],requests=[];let fail=false,notFound=false,gate=null,release;
+  const errors=[],requests=[],generationRequests=[];let fail=false,failStory=false,notFound=false,gate=null,release;
   page.on('pageerror',error=>errors.push(error.message));
   await context.route('**/*',async route=>{
    const url=new URL(route.request().url());
    if(url.origin==='https://test.public.blob.vercel-storage.com')return route.fulfill({contentType:'audio/wav',body:wav});
    if(url.origin!==origin)return route.abort();
+   if(url.pathname==='/api/generate') {
+    const request=route.request().postDataJSON();generationRequests.push(request);
+    if(request.readerVocabulary && failStory)return route.fulfill({status:503,json:{error:'Story generation failed.'}});
+    const data=request.readerVocabulary ? {text,readerResult}
+     : {text:'The Book\n1. What does the boy read?\n[LINE]\n[LINE]\n2. Where is the boy?\n[LINE]\n[LINE]'};
+    return route.fulfill({contentType:'text/event-stream',body:'data: '+JSON.stringify({type:'result',status:200,data})+'\n\n'});
+   }
    if(url.pathname==='/api/game-scores') {
     assert.equal(url.searchParams.get('game'),'reader-audio');
     if(route.request().method()==='POST') {
@@ -29,7 +40,23 @@ const wav=Buffer.from(require('../Penina-Quizzes/question-audio').encode(new Flo
    try{return await route.fulfill({path:path.join(repo,decodeURIComponent(url.pathname))});}catch{return route.abort();}
   });
   await page.goto(origin+'/PeninaPlus-Reader/index.html');
-  assert(await page.locator('#create-story-audio').isDisabled());
+  assert.equal(await page.locator('.story-audio-tools').isVisible(),false);
+  assert.equal(await page.locator('#include-story-audio').isChecked(),false);
+  const option=await page.locator('.story-audio-option').boundingBox(),generate=await page.locator('#generate-btn').boundingBox();
+  assert.ok(option.y+option.height<=generate.y,'recording checkbox is above Generate');
+  await page.locator('#theme').fill('A boy reading a book');
+  await page.locator('#question-count').selectOption('2');
+  await page.locator('input[name="question-placement"][value="end"]').check();
+  await page.evaluate(()=>{uploadedVocabA={verbs:[],nouns:['ספר'],adjs:[],binyanim:[]};});
+  assert.equal(await page.locator('#generate-btn').textContent(),'Generate Story');
+  await page.locator('#generate-btn').click();
+  await page.waitForFunction(()=>document.getElementById('reader-status').textContent.startsWith('Reading ready'));
+  assert.equal(requests.length,0,'story alone does not create audio');
+  await page.locator('#include-worksheet').check();
+  assert.equal(await page.locator('#generate-btn').textContent(),'Generate Story and Questions');
+  await page.locator('#generate-btn').click();
+  await page.getByText('Worksheet ready.',{exact:true}).waitFor();
+  assert.equal(requests.length,0,'questions without audio do not create audio');
   async function seed(lang='English',placement='end') {
    await page.evaluate(({text,lang,placement})=>{
     const profile={mode:'complete',words:[],verbs:[],nouns:[],adjs:[],forms:[]};
@@ -44,12 +71,27 @@ const wav=Buffer.from(require('../Penina-Quizzes/question-audio').encode(new Flo
     document.getElementById('generate-questions-btn').disabled=false;renderStoryToScreen();
    },{text,lang,placement});
   }
-  await seed();fail=true;await page.locator('#create-story-audio').click();
+  await page.locator('#include-worksheet').uncheck();await page.locator('#include-story-audio').check();
+  assert.equal(await page.locator('#generate-btn').textContent(),'Generate Story, Audio Recording');
+  fail=true;await page.locator('#generate-btn').click();
   await page.getByText('Azure Speech has reached its usage limit. Please try again later.',{exact:true}).waitFor();
+  assert.equal(await page.locator('#questions-viewport').isVisible(),false);
   assert.equal(await page.locator('.story-listening-qr').count(),0);assert(await page.locator('#create-story-audio').isEnabled());
+  const generatedBeforeRetry=generationRequests.length;
   fail=false;await page.locator('#create-story-audio').click();await page.locator('#story-audio-links').waitFor({state:'visible'});
+  assert.equal(generationRequests.length,generatedBeforeRetry,'audio retry does not regenerate the story or questions');
+  await page.locator('#include-worksheet').check();
+  assert.equal(await page.locator('#generate-btn').textContent(),'Generate Story, Questions, Audio Recording');
+  await page.locator('.story-generate-controls').screenshot({path:path.join(output,'generate-options.png')});
+  await page.locator('#generate-btn').click();await page.getByText('Worksheet ready.',{exact:true}).waitFor();
+  await page.locator('#story-audio-links').waitFor({state:'visible'});
   assert.equal(await page.locator('#story-audio-player').getAttribute('src'),audioUrl);
-  assert(await page.locator('#create-story-audio').isDisabled());
+  assert.equal(await page.locator('#create-story-audio').isVisible(),false);
+  assert.equal(requests.length,3,'each selected generation requests audio once, plus one explicit retry');
+  failStory=true;await page.locator('#generate-btn').click();
+  await page.getByText('Error: Story generation failed.',{exact:true}).waitFor();failStory=false;
+  assert.equal(requests.length,3,'failed stories never synthesize old text');
+  assert.equal(await page.locator('#include-story-audio').isEnabled(),true);
   assert.equal(await page.locator('#questions-output .story-listening-qr').count(),1);
   assert.equal(await page.locator('#story-output .story-listening-qr').count(),0);
   assert.equal(await page.locator('.story-listening-qr a').getAttribute('href'),origin+'/PeninaPlus-Reader/listen.html?id='+id);
@@ -78,16 +120,20 @@ const wav=Buffer.from(require('../Penina-Quizzes/question-audio').encode(new Flo
   await page.locator('.story-audio-tools').screenshot({path:path.join(output,'saved-controls.png')});
   await page.locator('#questions-output').screenshot({path:path.join(output,'worksheet.png')});
   await seed();assert.equal(await page.locator('.story-listening-qr').count(),0);
+  await page.locator('#include-story-audio').uncheck();
   const calls=requests.length;
   await page.locator('#vocab-file-a').setInputFiles({name:'Saved.json',mimeType:'application/json',buffer:backup});
   await page.locator('#story-audio-links').waitFor({state:'visible'});assert.equal(requests.length,calls,'restore loads saved audio without synthesizing');
+  assert.equal(await page.locator('#include-story-audio').isChecked(),true);
+  assert.equal(await page.locator('#generate-btn').textContent(),'Generate Story, Questions, Audio Recording');
   assert.equal(await page.locator('.story-listening-qr').count(),1);
-  await seed();gate=new Promise(resolve=>release=resolve);await page.locator('#create-story-audio').click();
-  await page.waitForFunction(()=>document.getElementById('create-story-audio').textContent.includes('Creating'));
+  await seed();gate=new Promise(resolve=>release=resolve);await page.locator('#generate-btn').click();
+  await page.getByText('Creating and saving Avri’s recording…',{exact:true}).waitFor();
   await page.evaluate(()=>parseAndRenderOutput({text:currentResult.text,readerResult:currentResult}));
   release();gate=null;await page.waitForLoadState('networkidle');assert.equal(await page.locator('.story-listening-qr').count(),0);
-  assert(await page.locator('#create-story-audio').isEnabled());
-  await page.setViewportSize({width:390,height:844});await page.locator('.story-audio-tools').screenshot({path:path.join(output,'mobile-controls.png')});
+  assert.equal(await page.locator('.story-audio-tools').isVisible(),false);
+  await page.setViewportSize({width:390,height:844});await page.locator('.story-generate-controls').screenshot({path:path.join(output,'mobile-controls.png')});
+  const mobileButton=await page.locator('#generate-btn').boundingBox();assert.ok(mobileButton.x>=0 && mobileButton.x+mobileButton.width<=390);
   const student=await context.newPage();student.on('pageerror',error=>errors.push(error.message));
   await student.setViewportSize({width:390,height:844});await student.goto(origin+'/PeninaPlus-Reader/listen.html?id='+id);
   await student.locator('#listen-controls').waitFor({state:'visible'});assert.equal(await student.locator('#story-title').textContent(),metadata.title);
@@ -100,6 +146,6 @@ const wav=Buffer.from(require('../Penina-Quizzes/question-audio').encode(new Flo
   notFound=false;await student.locator('#retry-recording').click();await student.locator('#listen-controls').waitFor({state:'visible'});
   await student.goto(origin+'/PeninaPlus-Reader/listen.html?id=bad');await student.getByText(/link is incomplete/).waitFor();
   assert.deepEqual(errors,[]);
-  console.log('Passed audio creation/retry, MP3 links, both print layouts, PDF, backup restore, stale responses, and student playback controls. Artifacts: '+output);
+  console.log('Passed all Generate combinations, automatic audio/retry, failed stories, MP3 links, print/PDF, backup restore, stale responses, mobile controls, and student playback. Artifacts: '+output);
  }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

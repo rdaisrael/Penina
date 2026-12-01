@@ -1,6 +1,6 @@
 # Saved Avri story recordings
 
-The main Reader (`PeninaPlus-Reader/index.html`) offers **Create Avri Recording** after a story is ready. It sends the title and pointed story text only, without question text, footnote numbers, translations, or HTML. The recording uses Azure's `he-IL-AvriNeural` voice. Creating audio is an explicit teacher action; generating a story alone does not call Azure.
+The main Reader (`PeninaPlus-Reader/index.html`) offers an **Audio Recording** checkbox immediately above Generate. When selected, Generate automatically creates audio after the new story is ready; with questions also selected, the button reads **Generate Story, Questions, Audio Recording**. It sends the title and pointed story text only, without question text, footnote numbers, translations, or HTML. The recording uses Azure's `he-IL-AvriNeural` voice. Leaving the checkbox unchecked does not call Azure. A failed recording can be retried without regenerating the story or questions.
 
 After the complete MP3 and its metadata have been saved, the Reader offers playback, download, and a listening-page link. It prints a QR code on the first question page, including integrated worksheets and PDF output. The existing QR generator is bundled locally. JSON backups retain the recording reference; restoration checks the saved story hash before adding the QR. Replacing the story clears its recording from the current preview without deleting any previously shared recording.
 

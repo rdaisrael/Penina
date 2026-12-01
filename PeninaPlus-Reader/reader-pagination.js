@@ -2,6 +2,7 @@
 (function(root) {
     function paginate(output, notes, englishFont) {
         const title = output.querySelector('.story-title, .worksheet-title');
+        const listening = output.querySelector('.story-listening-qr');
         const source = output.querySelector('.story-body, .worksheet-body');
         if (!source) return;
         const footer = output.querySelector('.penina-footer');
@@ -52,6 +53,7 @@
             const content = document.createElement('div');
             content.className = 'reader-page-content';
             if (first && title) content.append(title);
+            if (first && listening) content.append(listening);
             const body = source.cloneNode(false);
             content.append(body);
             const noteBox = document.createElement('div');

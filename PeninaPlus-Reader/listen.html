@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="robots" content="noindex,nofollow">
+    <meta name="referrer" content="no-referrer">
+    <title>Listen to the story · Penina</title>
+    <link rel="stylesheet" href="listen.css">
+    <script src="story-audio.js" defer></script>
+    <script src="listen.js" defer></script>
+</head>
+<body><main>
+    <p class="brand">PENINA HEBREW READER</p>
+    <h1>Listen to the story</h1>
+    <h2 id="story-title" dir="auto"></h2>
+    <p>Listen, then answer the questions on your printed sheet. You can pause or listen again whenever you need.</p>
+    <p id="listen-status" role="status" aria-live="polite">Loading recording…</p>
+    <div id="listen-controls" hidden>
+        <audio id="story-recording" controls preload="metadata" aria-label="Avri story recording"></audio>
+        <label for="listening-speed">Reading speed</label>
+        <select id="listening-speed"><option value="0.75">Slower</option><option value="1" selected>Normal</option><option value="1.25">Faster</option></select>
+        <p><a id="download-recording" download="Penina-Story-Avri.mp3">Download recording</a></p>
+    </div>
+    <button id="retry-recording" type="button" hidden>Try Again</button>
+</main></body>
+</html>

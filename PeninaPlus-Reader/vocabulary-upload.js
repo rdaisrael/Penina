@@ -173,6 +173,9 @@
             || !Array.isArray(result.words) || !result.words.every(word => object(word) && typeof word.word === 'string' && typeof word.mastered === 'boolean')
             || !Array.isArray(result.notes) || !result.notes.every(note => object(note) && Number.isInteger(note.id) && typeof note.word === 'string' && typeof note.translation === 'string')) fail();
         if (!object(backup.vocabulary)) fail();
+        if (backup.storyAudio != null && (!object(backup.storyAudio) || !/^[a-f0-9]{64}$/.test(backup.storyAudio.id || '')
+            || backup.storyAudio.voice !== 'he-IL-AvriNeural'
+            || backup.storyAudio.sourceText !== result.text.replace(/\r\n?/g, '\n').trim())) fail();
         for (const pathway of ['A','B']) {
             const vocab = backup.vocabulary[pathway];
             if (vocab === null) continue;

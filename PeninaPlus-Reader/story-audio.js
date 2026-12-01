@@ -1,0 +1,21 @@
+(function(root, factory) {
+    const api = factory();
+    if (typeof module === 'object' && module.exports) module.exports = api;
+    else root.ReaderStoryAudio = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function() {
+    const VOICE = 'he-IL-AvriNeural';
+    const MAX_TEXT = 30000;
+    function normalize(text) { return String(text || '').replace(/\r\n?/g, '\n').trim(); }
+    function validId(id) { return typeof id === 'string' && /^[a-f0-9]{64}$/.test(id); }
+    function validSaved(value, text) {
+        return value && validId(value.id) && value.voice === VOICE &&
+            typeof value.sourceText === 'string' && value.sourceText === normalize(text);
+    }
+    function endpoint(id) { return '/api/game-scores?game=reader-audio' + (id ? '&id=' + encodeURIComponent(id) : ''); }
+    function listeningPath(id) { return '/PeninaPlus-Reader/listen.html?id=' + encodeURIComponent(id); }
+    function validAudioUrl(value) {
+        try { const url = new URL(value); return url.protocol === 'https:' && /^[a-z0-9-]+\.public\.blob\.vercel-storage\.com$/.test(url.hostname) && !url.username && !url.password; }
+        catch (_) { return false; }
+    }
+    return {VOICE, MAX_TEXT, normalize, validId, validSaved, endpoint, listeningPath, validAudioUrl};
+});

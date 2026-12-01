@@ -8,6 +8,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Penina Hebrew Reader</title>
     <link rel="icon" type="image/png" href="/Penina-favicon.png">
+    <link rel="stylesheet" href="story-audio.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
     <style>
         /* --- EMBEDDED DYSLEXIC FONT --- */
@@ -959,6 +960,18 @@
               </div>
             </div>
 
+            <section class="story-audio-tools" aria-labelledby="story-audio-heading">
+                <h3 id="story-audio-heading">Story Recording</h3>
+                <p>Create a Hebrew recording with Avri. A QR code will be added to the question sheet so students can listen.</p>
+                <button id="create-story-audio" type="button" disabled>Create Avri Recording</button>
+                <p id="story-audio-status" role="status" aria-live="polite"></p>
+                <audio id="story-audio-player" controls preload="none" aria-label="Avri story recording" hidden></audio>
+                <div id="story-audio-links" hidden>
+                    <a id="story-audio-listen" target="_blank" rel="noopener">Open Listening Page</a>
+                    <a id="story-audio-download" download="Penina-Story-Avri.mp3">Download Recording</a>
+                </div>
+            </section>
+
 
             
         </div>
@@ -1003,6 +1016,9 @@
     <script src="vendor/xlsx-0.20.3.full.min.js"></script>
     <script src="vocabulary-upload.js"></script>
     <script src="reader-pagination.js"></script>
+    <script src="../PeninaPlus-vocab-builder/flash-cards/live/qrcode.js"></script>
+    <script src="story-audio.js"></script>
+    <script src="story-audio-controls.js"></script>
     <script>
         // ==========================================
         //               PENINA
@@ -1024,6 +1040,8 @@
         let questionEditAbort = null;
         let questionEditRun = 0;
         let storyPending = false;
+        const storyAudio = ReaderStoryAudio.createControls({getStory:() => currentRawStory,
+            isStoryPending:() => storyPending, onChange:renderStoryToScreen, readStream:readReaderStream});
         const requests = ReaderCore.createRequestTracker();
         let worksheetAbort = null;
         let uploadedVocabA = null;
@@ -1363,6 +1381,7 @@
             const requestId = requests.beginStory();
             closeQuestionEditor();
             storyPending = true;
+            storyAudio.suspend();
             lockQuestionOptions(true);
             if (worksheetAbort) worksheetAbort.abort();
             btn.disabled = true;
@@ -1462,6 +1481,7 @@
             } finally {
                 if (requests.isStory(requestId)) {
                     storyPending = false;
+                    storyAudio.sync();
                     lockQuestionOptions(false);
                     syncGenerateButtonLabel();
                     btn.disabled = false;
@@ -1484,6 +1504,7 @@
             document.getElementById('download-pdf-btn').disabled = false;
             document.getElementById('save-json-btn').disabled = false;
             currentRawStory = result.text;
+            storyAudio.reset();
             currentFootnotes = result.notes.map(note => `${note.id}. ${note.word} — ${note.translation}`).join('\n');
             hideWorksheetPrintControls();
             document.getElementById('questions-output').textContent = '';
@@ -1584,6 +1605,7 @@
 
         function printReading() {
             if (!currentResult) return;
+            if (storyAudio.isBusy()) { alert('Please wait for the recording to finish before printing its QR code.'); return; }
             printWithMode(currentWorksheet ? (currentWorksheet.placement === 'sections' ? 'worksheet-only' : 'story-worksheet') : 'story-only');
         }
 
@@ -1611,6 +1633,7 @@
             showNounCategories(uploadedVocabA, 'A');
             showNounCategories(uploadedVocabB, 'B');
             parseAndRenderOutput({text:backup.readerResult.text, readerResult:backup.readerResult});
+            storyAudio.restore(backup.storyAudio);
             currentWorksheet = backup.worksheet;
             if (currentWorksheet) {
                 document.getElementById('questions-viewport').style.display = 'block';
@@ -1630,7 +1653,7 @@
                 ...(['checkbox','radio'].includes(control.type) ? {checked:control.checked} : {})
             }));
             const backup = {format:'penina-reader-backup', version:1, savedAt:new Date().toISOString(),
-                readerResult:currentResult, worksheet:currentWorksheet, vocabulary:{A:uploadedVocabA,B:uploadedVocabB}, settings};
+                readerResult:currentResult, worksheet:currentWorksheet, storyAudio:storyAudio.getSaved(), vocabulary:{A:uploadedVocabA,B:uploadedVocabB}, settings};
             const url = URL.createObjectURL(new Blob([JSON.stringify(backup,null,2)],{type:'application/json'}));
             const link = document.createElement('a');
             link.href = url; link.download = 'Penina-Reader-Backup.json';
@@ -2152,6 +2175,8 @@
                 output.innerHTML = `<h2 class="worksheet-title" style="text-align:center">${renderQuestionText(worksheet.title, worksheet.titleNoteIds)}</h2><div class="worksheet-body">${renderQuestions(worksheet.questions)}</div>`;
             }
             const notes = numberWorksheetNotes(output, currentResult.notes, worksheet.notes || []);
+            const recordingQr = storyAudio.qrBlock();
+            if (recordingQr) output.querySelector('.story-title, .worksheet-title').after(recordingQr);
             if (notes.length) {
                 const rows = notes.map(note => ReaderCore.escapeHtml(`${note.id}. ${note.word} — ${note.translation}`));
                 output.innerHTML += `<div class="generated-footnotes"><strong>Footnotes:</strong><div class="footnote-columns">${rows.join('<br>')}</div></div>`;

@@ -6,6 +6,8 @@ const matching = require('../lib/matching-scores');
 module.exports = async function (req, res) {
     const receivedAt = Date.now();
     const game = typeof req.query?.game==='string'?req.query.game:'';
+    // Student listening links are public; creation checks Reader teacher access.
+    if(game==='reader-audio')return require('../lib/reader-story-audio').handle(req,res);
     if(game==='quiz-recording-retention')return require('../lib/quiz-recording-retention').handle(req,res);
     const accountAction=req.query?.action || req.body?.action;
     const changingIdentity=game==='quiz-account' && ['login','callback','logout','config','email-login','email-verify','password-login','password-change'].includes(accountAction);

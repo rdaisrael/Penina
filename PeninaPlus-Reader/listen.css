@@ -1,0 +1,12 @@
+* {box-sizing:border-box;}
+body {margin:0;background:#f5f2eb;color:#302c25;font:18px/1.6 system-ui,sans-serif;}
+main {max-width:680px;margin:8vh auto;padding:32px;background:#fff;border:1px solid #dcd3c6;border-radius:16px;}
+.brand {font-size:14px;letter-spacing:.08em;color:#486447;}
+h1 {font-size:2rem;line-height:1.2;}
+h2 {font-size:1.6rem;}
+audio {display:block;width:100%;margin:24px 0;}
+select,button {font:inherit;padding:8px 12px;border:1px solid #777;border-radius:6px;background:#fff;}
+button {cursor:pointer;}
+a {color:#205f32;}
+[hidden] {display:none!important;}
+@media(max-width:720px) {main {margin:16px;padding:24px;}}

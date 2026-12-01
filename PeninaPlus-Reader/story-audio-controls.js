@@ -1,0 +1,86 @@
+/* Saved story audio belongs to the exact reading, independently of its questions. */
+ReaderStoryAudio.createControls = function({getStory, isStoryPending, onChange, readStream}) {
+    const api = ReaderStoryAudio, button = document.getElementById('create-story-audio');
+    const status = document.getElementById('story-audio-status'), player = document.getElementById('story-audio-player');
+    const links = document.getElementById('story-audio-links'), listen = document.getElementById('story-audio-listen');
+    const download = document.getElementById('story-audio-download');
+    let saved = null, run = 0, abort = null, busy = false;
+    function sync() {
+        button.disabled = busy || isStoryPending() || !getStory() || !!saved;
+        button.textContent = busy ? 'Creating Avri Recording…' : saved ? 'Avri Recording Saved' : 'Create Avri Recording';
+        player.hidden = links.hidden = !saved;
+    }
+    function reset() {
+        run++; abort?.abort(); abort = null; busy = false; saved = null;
+        player.pause(); player.removeAttribute('src'); player.load(); status.textContent = ''; sync();
+    }
+    function suspend() { run++; abort?.abort(); abort = null; busy = false; sync(); }
+    async function checkedResponse(response, text) {
+        let data, code = response.status;
+        if (response.headers.get('content-type')?.startsWith('text/event-stream')) {
+            const event = await readStream(response,'recording',() => {}); data = event.data; code = event.status;
+        } else data = await response.json().catch(() => {throw Error('The recording service returned an unreadable response. Please try again.');});
+        if (!response.ok || code >= 400) throw Error(data?.error || 'The recording could not be created. Please try again.');
+        const digest = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
+        const hash = Array.from(new Uint8Array(digest),byte => byte.toString(16).padStart(2,'0')).join('');
+        if (!data || !api.validId(data.id) || data.voice !== api.VOICE || !api.validAudioUrl(data.audioUrl) || data.sourceHash !== hash) {
+            throw Error('This recording does not match the current story. Create its recording again.');
+        }
+        return data;
+    }
+    function attach(data,text) {
+        saved = {id:data.id,voice:api.VOICE,sourceText:text};
+        player.src = data.audioUrl;
+        listen.href = api.listeningPath(data.id);
+        download.href = data.audioUrl + '?download=1';
+        status.textContent = 'Recording saved. Its QR code is included on the question sheet.';
+        sync(); onChange();
+    }
+    button.addEventListener('click', async () => {
+        if (button.disabled) return;
+        const text = api.normalize(getStory()), request = ++run;
+        busy = true; abort = new AbortController(); sync();
+        status.textContent = 'Creating and saving Avri’s recording…';
+        try {
+            const response = await fetch(api.endpoint(),{method:'POST',credentials:'same-origin',
+                headers:{'Content-Type':'application/json','Accept':'text/event-stream'},body:JSON.stringify({text}),
+                signal:AbortSignal.any([abort.signal,AbortSignal.timeout(270000)])});
+            const data = await checkedResponse(response,text);
+            if (request === run && text === api.normalize(getStory())) attach(data,text);
+        } catch(error) {
+            if (request === run) status.textContent = error.name === 'TimeoutError'
+                ? 'The recording took too long. Please try again.' : error.message;
+        } finally {
+            if (request === run) { busy = false; abort = null; sync(); }
+        }
+    });
+    player.addEventListener('error', () => { if (saved) status.textContent = 'The saved recording could not be played. Try opening its listening page.'; });
+    async function restore(value) {
+        if (!value || !api.validSaved(value,getStory())) return;
+        const request = ++run, text = api.normalize(getStory());
+        busy = true; abort = new AbortController(); sync(); status.textContent = 'Loading the saved recording…';
+        try {
+            const response = await fetch(api.endpoint(value.id),{cache:'no-store',signal:AbortSignal.any([abort.signal,AbortSignal.timeout(30000)])});
+            const data = await checkedResponse(response,text);
+            if (data.id !== value.id) throw Error('The saved recording link could not be verified.');
+            if (request === run && text === api.normalize(getStory())) attach(data,text);
+        } catch(error) {
+            if (request === run) status.textContent = 'The saved recording could not be restored. ' + error.message;
+        } finally { if (request === run) {busy = false; abort = null; sync();} }
+    }
+    function qrBlock() {
+        if (!saved || !api.validSaved(saved,getStory())) return null;
+        const url = new URL(api.listeningPath(saved.id),location.origin).href;
+        const qr = qrcode(0,'M'); qr.addData(url); qr.make();
+        const block = document.createElement('aside'); block.className = 'story-listening-qr'; block.dir = 'ltr';
+        const image = document.createElement('div'); image.className = 'story-listening-code';
+        image.innerHTML = qr.createSvgTag({cellSize:4,margin:16,scalable:true});
+        image.setAttribute('role','img'); image.setAttribute('aria-label','QR code to hear the story');
+        const label = document.createElement('div'), heading = document.createElement('strong'), help = document.createElement('p');
+        heading.textContent = 'Listen to the story'; help.textContent = 'Scan to hear Avri read the story. Then answer the questions on this sheet.';
+        const link = document.createElement('a'); link.href = url; link.textContent = 'Open story recording';
+        label.append(heading,help,link); block.append(image,label); return block;
+    }
+    sync();
+    return {reset,suspend,sync,restore,qrBlock,isBusy:() => busy,getSaved:() => saved ? {...saved} : null};
+};

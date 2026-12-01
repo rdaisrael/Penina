@@ -293,7 +293,7 @@ test('restoration reapplies saved controls, reading and worksheet and invalidate
         uploadVersions:{A:1,B:1},Event:class {},uploadedVocabA:null,uploadedVocabB:null,currentWorksheet:null,
         document:{querySelectorAll:()=>controls,getElementById:id=>fields[id] ||= {style:{}}},
         showNounCategories(){},parseAndRenderOutput(data){assert.equal(data.text,backup.readerResult.text);},
-        readerSettingControls:()=>controls,
+        readerSettingControls:()=>controls,storyAudio:{restore(){}},
         showWorksheetPrintControls(){},syncUIColors(){},renderStoryToScreen(){rendered=true;},lockQuestionOptions(){}});
     vm.runInContext(html.slice(html.indexOf('        function restoreReaderBackup'),html.indexOf("        document.getElementById('save-json-btn').addEventListener")),context);
     vm.runInContext(html.slice(html.indexOf('        function syncGenerateButtonLabel'),html.indexOf('        function parseAndRenderOutput')),context);

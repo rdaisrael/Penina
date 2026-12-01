@@ -34,7 +34,7 @@ const server = http.createServer((req,res) => {
             ctx.fillStyle='#cdac6d';ctx.beginPath();ctx.ellipse(width*.7,height*.5,width*.2,height*.32,0,0,Math.PI*2);ctx.fill();
             return canvas.toDataURL('image/png');
         }));
-        const targets=[{x:1,y:.3},{x:.2,y:.7},{x:.5,y:.5},{x:.75,y:.3},{x:.75,y:.7}];
+        const targets=[{x:1,y:.3},{x:.2,y:.7},{x:.5,y:.5},{x:.75,y:.3},{type:'arrow',x:.75,y:.7,tail:{x:.5,y:.5}}];
         const deck={format:'penina-knowledge-cards',version:1,title:'Picture study',cards:images.map((src,i)=>({id:String(i),question:'Identify the marked parts of the diagram.',answer:'Diagram parts',picture:{src,alt:'Two shapes in a diagram',target:targets[0],...(i<2?{targets}:{})}}))};
         studentHtml=makeStudentApp(deck);
         await page.goto(origin+'/student.html');
@@ -49,7 +49,9 @@ const server = http.createServer((req,res) => {
             assert(Math.abs(box.height-box.width*360/640)<1);
             assert(await tab.evaluate(()=>document.documentElement.scrollWidth===document.documentElement.clientWidth));
         }
-        assert.equal(await tab.locator('.study-picture-target').count(),5);
+        assert.equal(await tab.locator('.picture-arrow').count(),1);
+        assert.equal(await tab.locator('.study-picture-target circle[stroke="#c91f1f"]').count(),4);
+        assert(await tab.locator('.study-picture-target').first().evaluate(node=>node.parentElement===node.parentElement.parentElement.lastElementChild));
         assert.equal(await page.locator('#side-number').textContent(),'1 / 2');
         await tab.close();
         const ring=trigger.locator('.target-marker').first();
@@ -75,8 +77,8 @@ const server = http.createServer((req,res) => {
             assert.equal(await enlarged.getAttribute('aria-disabled'),String(!canEnlarge));
             assert.equal(await enlarged.evaluate(el=>getComputedStyle(el).cursor),canEnlarge?'zoom-in':'default');
             const labels=await enlarged.locator('.target-marker').allTextContents();
-            assert.deepEqual(labels,expectedCount===5?['A','B','C','D','E']:['']);
-            for(let i=0;i<expectedCount;i++) {
+            assert.deepEqual(labels,expectedCount===5?['A','B','C','D']:['']);
+            for(let i=0;i<labels.length;i++) {
                 const marker=await enlarged.locator('.target-marker').nth(i).boundingBox();
                 assert(Math.abs(marker.x+marker.width/2-bounds.x-targets[i].x*bounds.width)<1);
                 assert(Math.abs(marker.y+marker.height/2-bounds.y-targets[i].y*bounds.height)<1);

@@ -292,10 +292,24 @@
             img.src = picture.src;
             img.alt = picture.alt || 'Card picture';
             frame.append(img);
+            // Paint rings above arrows and their badges, including when markers overlap.
+            const rings = doc.createElementNS('http://www.w3.org/2000/svg','svg');
+            rings.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none';
             targets.forEach((target,i) => {
                 const label = targets.length > 1 ? 'ABCDE'[i] : '';
-                frame.insertAdjacentHTML('beforeend', target.type === 'arrow' ? arrowMarkup(target,label) : targetMarkup(target,label));
+                if (target.type === 'arrow') {
+                    frame.insertAdjacentHTML('beforeend', arrowMarkup(target,label));
+                    return;
+                }
+                const x = target.x * 100 + '%', y = target.y * 100 + '%';
+                const group = `<g class="study-picture-target" role="img" aria-label="${label ? 'Target '+label : 'Marked location'}">
+                    <circle cx="${x}" cy="${y}" r="14" fill="none" stroke="white" stroke-width="7"/>
+                    <circle cx="${x}" cy="${y}" r="14" fill="none" stroke="#c91f1f" stroke-width="3"/>
+                    ${label ? `<text x="${x}" y="${y}" dx="21" dy="4" font-family="Arial,sans-serif" font-size="12" font-weight="bold" fill="#a71818" stroke="white" stroke-width="3" paint-order="stroke">${label}</text>` : ''}
+                </g>`;
+                rings.insertAdjacentHTML('beforeend',group);
             });
+            frame.append(rings);
             doc.body.append(frame);
         });
         return button;

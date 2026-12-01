@@ -39,9 +39,14 @@ dialog{border:1px solid var(--line);border-radius:14px;padding:20px;color:var(--
 @media print{body{padding:0;background:#fff}.bg-pattern,.app-header,.workflow-nav,.save-status,#edit-stage,#study-stage,.print-settings,.sheet-caption,dialog{display:none!important}.app{max-width:none;padding:0}#print-stage{display:block!important}.print-scroll{padding:0;overflow:visible}.paper-sheet{margin:0;box-shadow:none;break-after:page;page-break-after:always;print-color-adjust:exact;-webkit-print-color-adjust:exact}.paper-sheet:last-child{break-after:auto;page-break-after:auto}}
 @media print{.home-link{display:none!important}#practice-stage,#share-stage,#quiz-stage,.class-home,.sheet-toolbar{display:none!important}#sheet-stage{display:none!important}body[data-print-layout='sheet'] #print-stage{display:none!important}body[data-print-layout='sheet'] #sheet-stage{display:block!important}.knowledge-sheet{padding:0;border:0;border-radius:0}.knowledge-sheet td{font-size:11pt;padding:8pt}.knowledge-sheet .card-text{font-size:11pt!important}.knowledge-sheet thead{display:table-header-group}}
 
-.target-marker.labeled-target{display:grid;place-items:center;background:#fff;color:#b42318;font:700 17px/1 Arial,sans-serif;text-align:center}
-.target-marker.labeled-target::before,.target-marker.labeled-target::after{display:none}
-.paper-card .target-marker.labeled-target{font-size:12px}
+.target-letter{position:absolute;left:calc(100% + 6px);top:50%;transform:translateY(-50%);background:white;color:#b42318;font:700 12px/1 Arial,sans-serif}
+.paper-card .target-letter{font-size:10px}
+.card-picture-group{display:grid;grid-template-columns:minmax(0,1fr);width:100%;justify-items:center;align-content:center;min-width:0;max-width:100%;box-sizing:border-box;gap:4px}
+.card-picture-group.has-markers{padding:14px 30px}
+.picture-new-tab{font:600 12px/1.25 Arial,sans-serif;padding:4px 8px;min-height:24px;text-decoration:underline}
+#flashcard .card-picture-group .picture-button img{max-height:182px}
+@media print{.picture-new-tab{display:none}}
+
 
 .picture-dialog{width:fit-content;min-width:min(180px,calc(100vw - 32px));max-width:calc(100vw - 32px);max-height:calc(100dvh - 32px);height:fit-content;padding:44px 0 32px;border:0;border-radius:0;background:transparent;overflow:visible;margin:auto;color:var(--ink)}
 .picture-dialog::backdrop{background:#18212b66}

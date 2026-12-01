@@ -34,11 +34,22 @@ const server = http.createServer((req,res) => {
             ctx.fillStyle='#cdac6d';ctx.beginPath();ctx.ellipse(width*.7,height*.5,width*.2,height*.32,0,0,Math.PI*2);ctx.fill();
             return canvas.toDataURL('image/png');
         }));
-        const targets=[{x:.2,y:.3},{x:.2,y:.7},{x:.5,y:.5},{x:.75,y:.3},{x:.75,y:.7}];
+        const targets=[{x:1,y:.3},{x:.2,y:.7},{x:.5,y:.5},{x:.75,y:.3},{x:.75,y:.7}];
         const deck={format:'penina-knowledge-cards',version:1,title:'Picture study',cards:images.map((src,i)=>({id:String(i),question:'Identify the marked parts of the diagram.',answer:'Diagram parts',picture:{src,alt:'Two shapes in a diagram',target:targets[0],...(i<2?{targets}:{})}}))};
         studentHtml=makeStudentApp(deck);
         await page.goto(origin+'/student.html');
         const dialog=page.locator('#picture-dialog'),enlarged=page.locator('#enlarged-picture'),trigger=page.locator('#card-content .picture-button');
+        const fullSize=page.getByRole('button',{name:'Open full-size picture in a new tab'});
+        const [tab]=await Promise.all([page.waitForEvent('popup'),fullSize.click()]);
+        await tab.locator('img').evaluate(img=>img.decode());
+        assert.deepEqual(await tab.locator('img').evaluate(img=>[img.clientWidth,img.clientHeight]),[640,360]);
+        assert.equal(await tab.locator('.study-picture-target').count(),5);
+        assert.equal(await page.locator('#side-number').textContent(),'1 / 2');
+        await tab.close();
+        const ring=trigger.locator('.target-marker').first();
+        const letter=await ring.locator('.target-letter').boundingBox();
+        const circle=await ring.boundingBox(), group=await page.locator('#card-content .card-picture-group').boundingBox();
+        assert(letter.x >= circle.x+circle.width && letter.x+letter.width<=group.x+group.width);
         async function assertPopup(expectedCount,before,factor) {
             await enlarged.locator('img').evaluate(img=>img.decode());
             await dialog.evaluate(el=>Promise.all(el.getAnimations().map(animation=>animation.finished)));

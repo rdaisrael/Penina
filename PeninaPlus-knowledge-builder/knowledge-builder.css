@@ -31,9 +31,14 @@ dialog{border:1px solid var(--line);border-radius:14px;padding:20px;color:var(--
 .reuse-picture img{width:100%;height:96px;object-fit:contain;background:#fff;border-radius:4px}
 .reuse-picture span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
 
-.target-marker.labeled-target{display:grid;place-items:center;background:#fff;color:#b42318;font:700 17px/1 Arial,sans-serif;text-align:center}
-.target-marker.labeled-target::before,.target-marker.labeled-target::after{display:none}
-.paper-card .target-marker.labeled-target{font-size:12px}
+.target-letter{position:absolute;left:calc(100% + 6px);top:50%;transform:translateY(-50%);background:white;color:#b42318;font:700 12px/1 Arial,sans-serif}
+.paper-card .target-letter{font-size:10px}
+.card-picture-group{display:grid;grid-template-columns:minmax(0,1fr);width:100%;justify-items:center;align-content:center;min-width:0;max-width:100%;box-sizing:border-box;gap:4px}
+.card-picture-group.has-markers{padding:14px 30px}
+.picture-new-tab{font:600 12px/1.25 Arial,sans-serif;padding:4px 8px;min-height:24px;text-decoration:underline}
+#flashcard .card-picture-group .picture-button img{max-height:182px}
+@media print{.picture-new-tab{display:none}}
+
 .target-controls{flex-wrap:wrap;align-items:end}.target-controls label{margin:0;min-width:90px;font-size:13px}.target-controls select{display:block;margin-top:5px}
 .target-surface .selected-target{outline:3px solid #0056b3;outline-offset:3px;z-index:1}
 .arrow-handle{position:absolute;width:12px;height:12px;transform:translate(-50%,-50%);border:2px solid #0056b3;border-radius:50%;box-shadow:0 0 0 2px #fff;pointer-events:none;z-index:1}
@@ -75,3 +80,5 @@ dialog{border:1px solid var(--line);border-radius:14px;padding:20px;color:var(--
 .distractor-card h3 .card-text{font-size:inherit;unicode-bidi:plaintext}
 .distractor-card .rich-text-editor{min-height:calc(3em + 24px);margin-bottom:20px;padding:11px;border-color:var(--line);border-radius:5px;color:var(--ink)}
 @media(max-width:600px){.form-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.form-actions button{padding:10px 5px}}
+
+.target-surface:has(.target-marker,.picture-arrow){max-width:calc(100% - 60px)}

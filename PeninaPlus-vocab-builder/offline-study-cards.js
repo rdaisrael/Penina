@@ -1,6 +1,6 @@
 (function () {
     'use strict';
-    const {arrowMarkup, normalizeTextFormat, formattedTextHTML, hebrewPhraseRanges, protectHebrew, fitCardLines} = typeof module !== 'undefined' && module.exports ? require('../PeninaPlus-knowledge-builder/cards') : window.PeninaKnowledgeCards;
+    const {arrowMarkup, targetMarkup, pictureTargets, fullSizePictureButton, normalizeTextFormat, formattedTextHTML, hebrewPhraseRanges, protectHebrew, fitCardLines} = typeof module !== 'undefined' && module.exports ? require('../PeninaPlus-knowledge-builder/cards') : window.PeninaKnowledgeCards;
 
     const fullscreenControl = typeof module !== 'undefined' && module.exports ? require('./game-fullscreen') : window.mountGameFullscreen;
 
@@ -35,18 +35,17 @@
         const targets=(Array.isArray(picture.targets)?picture.targets:picture.target?[picture.target]:[]).slice(0,5).filter(target=>target&&[target.x,target.y].every(v=>Number.isFinite(v)&&v>=0&&v<=1));
         targets.forEach((target,i)=>{
             if(target.type==='arrow'){frame.insertAdjacentHTML('beforeend',arrowMarkup(target,targets.length>1?'ABCDE'[i]:''));return;}
-            const pin=doc.createElement('span');pin.textContent=targets.length>1?'ABCDE'[i]:'＋';pin.setAttribute('aria-label',targets.length>1?'Target '+'ABCDE'[i]:'Marked location');
-            pin.className='study-picture-target';
-            pin.style.cssText='position:absolute;transform:translate(-50%,-50%);font:900 22px/1 system-ui;color:#b42318;background:white;border:2px solid #b42318;border-radius:50%;pointer-events:none;display:grid;place-items:center;width:26px;height:26px;left:'+(target.x*100)+'%;top:'+(target.y*100)+'%';frame.append(pin);
+            frame.insertAdjacentHTML('beforeend',targetMarkup(target,targets.length>1?'ABCDE'[i]:''));
         });
+        if (targets.length) outer.style.padding='14px 30px';
         outer.append(frame);node.append(outer);
     }
 
     function pictureMarkup(picture, maxHeight = 160) {
         if (!picture || !/^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/.test(picture.src || '')) return '';
         const targets=(Array.isArray(picture.targets)?picture.targets:picture.target?[picture.target]:[]).slice(0,5).filter(target=>target&&[target.x,target.y].every(value=>Number.isFinite(value)&&value>=0&&value<=1));
-        const marker=targets.map((target,i)=>target.type==='arrow'?arrowMarkup(target,targets.length>1?'ABCDE'[i]:''):'<span class="study-picture-target" role="img" aria-label="'+(targets.length>1?'Target '+'ABCDE'[i]:'Marked location')+'" style="position:absolute;left:'+target.x*100+'%;top:'+target.y*100+'%;transform:translate(-50%,-50%);color:#b42318;background:white;border:2px solid #b42318;border-radius:50%;font:900 22px/1 system-ui;display:grid;place-items:center;width:26px;height:26px">'+(targets.length>1?'ABCDE'[i]:'＋')+'</span>').join('');
-        return '<span class="study-picture" style="display:block;margin:8px auto;text-align:center;line-height:0"><span style="display:inline-block;position:relative;max-width:100%;line-height:0"><img src="'+escapeHtml(picture.src)+'" alt="'+escapeHtml(picture.alt || 'Question picture')+'" style="display:block;max-width:100%;max-height:'+maxHeight+'px;width:auto;height:auto;margin:auto">'+marker+'</span></span>';
+        const marker=targets.map((target,i)=>target.type==='arrow'?arrowMarkup(target,targets.length>1?'ABCDE'[i]:''):targetMarkup(target,targets.length>1?'ABCDE'[i]:'')).join('');
+        return '<span class="study-picture" style="display:block;margin:8px auto;text-align:center;line-height:0;padding:'+(targets.length?'14px 30px':'0')+'"><span style="display:inline-block;position:relative;max-width:100%;line-height:0"><img src="'+escapeHtml(picture.src)+'" alt="'+escapeHtml(picture.alt || 'Question picture')+'" style="display:block;max-width:100%;max-height:'+maxHeight+'px;width:auto;height:auto;margin:auto">'+marker+'</span></span>';
     }
 
     // Keep the original knowledge fields alongside the shared study/game fields.
@@ -1615,6 +1614,7 @@ return ()=>{destroyed=true;flightResize?.disconnect();stop();abort.abort();docum
 <script>${fullscreenControl.toString()}
 ${mountGameReader.toString()}
 ${arrowMarkup.toString()}
+${targetMarkup.toString()}
 ${appendStudyPicture.toString()}
 ${normalizeTextFormat.toString()}
 ${formattedTextHTML.toString()}
@@ -1684,7 +1684,7 @@ button{border:1px solid var(--line);background:#fff;color:var(--ink);border-radi
 .card.knowledge-card{padding-top:64px}
 .knowledge-card .card-content{flex:none;height:225px!important;max-height:225px;align-items:safe center;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;touch-action:pan-y}
 .knowledge-main{font-size:clamp(28px,5vw,52px);font-weight:400;white-space:pre-wrap;line-height:1.4}
-.knowledge-main .knowledge-wording{display:block}.knowledge-main .study-picture img{max-height:120px!important}
+.knowledge-main .picture-new-tab{font:600 12px/1.25 Arial,sans-serif;padding:4px 8px;text-decoration:underline}.knowledge-main .knowledge-wording{display:block}.knowledge-main .study-picture img{max-height:120px!important}
 .knowledge-context .context-body{overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;touch-action:pan-y}
 .knowledge-context .context-text{font-size:17px;white-space:pre-wrap;text-align:start}
 .knowledge-context .context-en{font-size:inherit}
@@ -1735,8 +1735,11 @@ ${Object.keys(groups).length ? '<button id="gamify" class="gamify-button" type="
 <script id="peninaCardData" type="application/json">${cardData}</script>
 <script>
 ${arrowMarkup.toString()}
+${targetMarkup.toString()}
 ${normalizeTextFormat.toString()}
 ${formattedTextHTML.toString()}
+const pictureTargets=${pictureTargets.toString()};
+${fullSizePictureButton.toString()}
 const pictureMarkup=${pictureMarkup.toString()};
 const originalCards=${cardData};let cards=[...originalCards],index=0,sideIndex=0,termFirst=true,ratings={},animating=false,flipVersion=0;
 const byId=id=>document.getElementById(id);const esc=value=>String(value||'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
@@ -1798,6 +1801,7 @@ function render(){
         byId('mainText').style.fontSize='';byId('contextText').style.fontSize='';byId('contextText').style.setProperty('--text-scale',1);
         const field=side==='term'?'question':'answer';
         byId('mainText').innerHTML='<span class="knowledge-wording">'+formattedTextHTML(card[field],card.textFormatting?.[field])+'</span>'+(side==='term'?pictureMarkup(card.picture,320):'');
+        if(side==='term' && card.picture) byId('mainText').append(fullSizePictureButton(card.picture));
         setVisible('cardContext',side==='definition'&&!!card.additionalInformation);
         byId('contextQuote').textContent='';byId('hebrewContext').textContent='';
         byId('englishContext').innerHTML=formattedTextHTML(card.additionalInformation,card.textFormatting?.additionalInformation);byId('englishContext').dir='auto';

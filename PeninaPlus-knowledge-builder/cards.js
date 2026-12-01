@@ -256,6 +256,46 @@
         return `<svg class="picture-arrow" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" role="img" aria-label="Arrow${label ? ' ' + label : ' pointing to marked location'}" style="position:absolute;inset:0;overflow:visible;pointer-events:none"><defs><marker id="${id}" markerWidth="16" markerHeight="16" refX="12" refY="8" orient="auto" markerUnits="userSpaceOnUse"><path d="M3 3 L12 8 L3 13" fill="none" stroke="white" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 3 L12 8 L3 13" fill="none" stroke="#d92323" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></marker></defs><line ${line} stroke="white" stroke-width="7" stroke-linecap="round"/><line ${line} stroke="#d92323" stroke-width="3" stroke-linecap="round" marker-end="url(#${id})"/></svg>` +
             (label ? `<span class="arrow-label" aria-hidden="true" style="position:absolute;left:${target.tail.x * 100}%;top:${target.tail.y * 100}%;transform:translate(-50%,-50%);display:grid;place-items:center;width:24px;height:24px;border:2px solid #d92323;border-radius:50%;background:white;color:#b42318;font:700 16px/1 Arial,sans-serif;pointer-events:none">${label}</span>` : '');
     }
+    function targetMarkup(target, label = '', className = 'study-picture-target') {
+        if (![target?.x,target?.y].every(n => Number.isFinite(n) && n >= 0 && n <= 1)) return '';
+        label = /^[A-E]$/.test(label) ? label : '';
+        const cssClass = className === 'live-picture-target' ? className : 'study-picture-target';
+        const letter = label && `<span aria-hidden="true" style="position:absolute;left:calc(100% + 5px);top:50%;transform:translateY(-50%);background:white;color:#b42318;font:700 12px/1 Arial,sans-serif">${label}</span>`;
+        return `<span class="${cssClass}" role="img" aria-label="${label ? 'Target '+label : 'Marked location'}" style="position:absolute;box-sizing:border-box;left:${target.x*100}%;top:${target.y*100}%;transform:translate(-50%,-50%);color:#b42318;background:${label ? 'transparent' : 'white'};border:2px solid #b42318;border-radius:50%;box-shadow:0 0 0 1px white;font:900 22px/1 system-ui;display:grid;place-items:center;width:26px;height:26px;pointer-events:none">${letter || '＋'}</span>`;
+    }
+    function fullSizePictureButton(picture) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'picture-new-tab';
+        button.textContent = 'Open in new tab';
+        button.setAttribute('aria-label', 'Open full-size picture in a new tab');
+        button.addEventListener('click', event => {
+            event.stopPropagation();
+            const tab = window.open('about:blank', '_blank');
+            if (!tab) {window.alert('Allow pop-ups to open the full-size picture.'); return;}
+            tab.opener = null;
+            const doc = tab.document;
+            const viewport = doc.createElement('meta');
+            viewport.name = 'viewport';
+            viewport.content = 'width=device-width, initial-scale=1';
+            doc.head.append(viewport);
+            doc.title = picture.alt || 'Full-size card picture';
+            doc.body.style.cssText = 'margin:0;padding:28px 36px;width:max-content';
+            const frame = doc.createElement('div'), img = doc.createElement('img');
+            frame.style.cssText = 'position:relative;width:max-content;line-height:0';
+            img.style.display = 'block';
+            img.src = picture.src;
+            img.alt = picture.alt || 'Card picture';
+            frame.append(img);
+            const targets = pictureTargets(picture);
+            targets.forEach((target,i) => {
+                const label = targets.length > 1 ? 'ABCDE'[i] : '';
+                frame.insertAdjacentHTML('beforeend', target.type === 'arrow' ? arrowMarkup(target,label) : targetMarkup(target,label));
+            });
+            doc.body.append(frame);
+        });
+        return button;
+    }
     function drawPictureArrow(ctx, target, left, top, width, height, label = '', scale = 1) {
         const x = left + target.x * width, y = top + target.y * height;
         const tx = left + target.tail.x * width, ty = top + target.tail.y * height;
@@ -331,5 +371,5 @@
         }
         return pages;
     }
-    return {questionAutoDirection, normalizeTextFormat, formattedTextHTML, hebrewPhraseRanges, protectHebrew, fitCardLines, FORMAT, normalizeDeck, hasInformation, printSheets, choiceKey, validChoices, practiceCards, binaryDistractor, distractorSlots, planDistractors, answerLanguage, matchesAnswerWording, matchesDistractorLanguage, pictureTargets, validPictureTarget, copyPictureTarget, arrowMarkup, drawPictureArrow};
+    return {questionAutoDirection, normalizeTextFormat, formattedTextHTML, hebrewPhraseRanges, protectHebrew, fitCardLines, FORMAT, normalizeDeck, hasInformation, printSheets, choiceKey, validChoices, practiceCards, binaryDistractor, distractorSlots, planDistractors, answerLanguage, matchesAnswerWording, matchesDistractorLanguage, pictureTargets, validPictureTarget, copyPictureTarget, arrowMarkup, targetMarkup, fullSizePictureButton, drawPictureArrow};
 });

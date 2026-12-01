@@ -87,7 +87,8 @@
                 }
                 return;
             }
-            const marker = make('span', `target-marker${labeled ? ' labeled-target' : ''}${i === selected && labeled ? ' selected-target' : ''}`, labeled ? 'ABCDE'[i] : '');
+            const marker = make('span', `target-marker${labeled ? ' labeled-target' : ''}${i === selected && labeled ? ' selected-target' : ''}`);
+            if (labeled) marker.append(make('span','target-letter','ABCDE'[i]));
             marker.style.left = `${target.x * 100}%`;
             marker.style.top = `${target.y * 100}%`;
             marker.setAttribute('role', 'img');
@@ -282,7 +283,11 @@
                 holder.setAttribute('aria-label', 'Enlarge picture');
                 holder.addEventListener('click', event => {event.stopPropagation(); openPicture(card.picture, holder);});
             }
-            content.append(holder);
+            const group = make('div', 'card-picture-group');
+            group.classList.toggle('has-markers', pictureTargets(card.picture).length > 0);
+            group.append(holder);
+            if (!paper) group.append(window.PeninaKnowledgeCards.fullSizePictureButton(card.picture));
+            content.append(group);
         }
         const copy = make('p', 'card-text'), field = back ? 'answer' : 'question';
         copy.innerHTML = formattedTextHTML(card[field], card.textFormatting?.[field]);
@@ -307,7 +312,7 @@
         if (studentMode) {
             const main=make('div', `main student-card-main${!showingAnswer && card.picture ? ' has-picture' : ''}`);
             const copy=make('div','student-question-copy');copy.append(content.querySelector('.card-text'));
-            const picture=content.querySelector('.picture-button');if(picture)main.append(picture);
+            const picture=content.querySelector('.card-picture-group');if(picture)main.append(picture);
             main.append(copy);byId('card-content').replaceChildren(main);
         } else {
             byId('card-content').className = content.className;

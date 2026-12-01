@@ -146,7 +146,8 @@
                 if(card.picture) {
                     const image=images.get(card.picture.src);
                     if(!image)throw new Error('A question picture could not be loaded. Please try again.');
-                    const ratio=Math.min((columns[0]-16)/image.naturalWidth,200/image.naturalHeight);
+                    const margin=card.picture?.targets?.length || card.picture?.target ? 40 : 16;
+                    const ratio=Math.min((columns[0]-margin)/image.naturalWidth,200/image.naturalHeight);
                     question.push({image,picture:card.picture,width:image.naturalWidth*ratio,height:image.naturalHeight*ratio+10});
                 }
                 cells=[question,cell(knowledgeBlocks(card,'answer',size),columns[1])];
@@ -199,7 +200,7 @@
                                 ctx.beginPath();ctx.arc(cx,cy,7,0,Math.PI*2);ctx.fillStyle='#fff';ctx.fill();ctx.strokeStyle='#b42318';ctx.lineWidth=1.5;ctx.stroke();
                                 if(targets.length>1){
                                     const {font,textAlign,textBaseline,direction}=ctx;
-                                    ctx.font='bold 10px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.direction='ltr';ctx.fillStyle='#b42318';ctx.fillText('ABCDE'[i],cx,cy);
+                                    ctx.font='bold 8px Arial';ctx.textAlign='left';ctx.textBaseline='middle';ctx.direction='ltr';ctx.fillStyle='#b42318';ctx.fillText('ABCDE'[i],cx+10,cy);
                                     Object.assign(ctx,{font,textAlign,textBaseline,direction});
                                 }else{ctx.beginPath();ctx.moveTo(cx-4,cy);ctx.lineTo(cx+4,cy);ctx.moveTo(cx,cy-4);ctx.lineTo(cx,cy+4);ctx.stroke();}
                             });

@@ -11,7 +11,7 @@
             throw new Error('Keep the same letters and change only the vowel marks.');
         }
         const text=data.text.slice(0,token.index)+value+data.text.slice(token.index+token[0].length);
-        const result=review.manual ? repointResult(data.readerResult,text) : core.buildResult(review.dictaText,review.analysis,review.dictaTokens,text);
+        const result=(review.manual || review.preserveResult) ? repointResult(data.readerResult,text) : core.buildResult(review.dictaText,review.analysis,review.dictaTokens,text);
         if(data.readerResult.vowelChoices)result.vowelChoices=data.readerResult.vowelChoices;
         data.text=result.text;data.readerResult=result;item.selected=value;
         return data;
@@ -105,7 +105,7 @@
                     const meaning=review.analysis.words[item.wordIndex]?.translation;
                     if(meaning)field.append(node('p',`Current vocabulary meaning: ${meaning}`));
                     if(item.kind==='context') {
-                        field.append(node('p','Vowel choices cannot resolve this meaning or content issue. You can keep the draft, then use Edit Questions if needed.'));
+                        field.append(node('p',review.contextHelp || 'Vowel choices cannot resolve this meaning or content issue. You can keep the draft, then use Edit Questions if needed.'));
                         const label=node('label'),check=node('input');check.type='checkbox';check.checked=!!item.selected;
                         label.append(check,document.createTextNode('I have checked the meaning and want to keep this wording.'));
                         check.addEventListener('change',()=>{item.selected=check.checked;refresh();});field.append(label);

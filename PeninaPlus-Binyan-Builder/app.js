@@ -3,6 +3,7 @@
     const core=window.BinyanBuilder, $=id=>document.getElementById(id);
     const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     let vocabulary=null, pairs=[], uploadVersion=0, generationVersion=0, controller=null, busy=false, result=null, worksheetTitle='';
+    const reviewUI=window.ReaderVowelReview.create();
     const mode=()=>document.querySelector('input[name="mode"]:checked').value;
     const pairLabel=pair=>{const [group,tense]=pair.split('|');return `${core.groupLabel(group)} · ${core.tenseNames[core.tenses.indexOf(tense)]} / ${tense}`;};
     function status(id,message,error=false){$(id).textContent=message;$(id).classList.toggle('error',error);}
@@ -12,7 +13,7 @@
         return `The worksheet service returned an unreadable response (HTTP ${response.status}). Please try again.`;
     }
     function dirty(){
-        generationVersion++;controller?.abort();controller=null;busy=false;
+        generationVersion++;reviewUI.cancel();controller?.abort();controller=null;busy=false;
         if(result)$('preview-label').textContent='Previous worksheet';
         status('generation-status',result?'Settings changed. Build again to apply them; the previous worksheet is still available.':'Choose your patterns, then build a worksheet.');
         updateButton();
@@ -144,9 +145,30 @@
         window.BinyanPagination.paginate($('student-sheet'),footnotes);
         window.BinyanPagination.paginate($('answer-sheet'),footnotes);
     }
+    function reviewState(){
+        const pending=!!result?.sentenceReview?.vocalizationReview;
+        $('print').disabled=pending;
+        $('review-sentences').hidden=!pending;
+        document.body.classList.toggle('sentence-review-pending',pending);
+    }
+    async function reviewDraft(signal){
+        const version=generationVersion,draft=result,data=draft?.sentenceReview;if(!data?.vocalizationReview)return;
+        const apply=()=>{
+            if(result!==draft||version!==generationVersion)return;
+            const updated=window.BinyanSentenceReview.apply(draft,data.text);
+            Object.assign(draft,window.BinyanVocabulary.prepare(updated,draft.request));
+            renderWorksheet(draft,worksheetTitle);
+        };
+        const accepted=await reviewUI.open(data,{signal,onChange:apply});
+        if(result!==draft||version!==generationVersion)return;
+        apply();if(accepted)delete draft.sentenceReview;
+        reviewState();
+        status('generation-status',accepted?'Worksheet ready. Sentence review completed.':'Draft saved. Resume sentence review before printing, or rebuild if the wording needs changing.');
+    }
+    $('review-sentences').addEventListener('click',()=>reviewDraft().catch(error=>status('generation-status',error.message,true)));
     $('generate').addEventListener('click',async()=>{
         let input;try{input=request();}catch(error){status('generation-status',error.message,true);return;}
-        const version=++generationVersion;controller?.abort();const active=new AbortController();controller=active;busy=true;updateButton();
+        const version=++generationVersion;reviewUI.cancel();controller?.abort();const active=new AbortController();controller=active;busy=true;updateButton();
         const title=$('title').value.trim()||'Hebrew conjugation practice';
         status('generation-status','Building and checking your worksheet. This may take a few minutes.');
         const timeout=setTimeout(()=>active.abort(),285000);
@@ -162,7 +184,10 @@
             result=prepared;worksheetTitle=title;
             $('show-key').checked=false;$('answer-sheet').hidden=true;
             renderWorksheet(result,title);$('preview-label').textContent='Ready to review';
-            status('generation-status','Worksheet ready. Review the model forms and answer key, then print.');
+            reviewState();
+            clearTimeout(timeout);
+            if(result.sentenceReview)await reviewDraft(active.signal);
+            else status('generation-status','Worksheet ready. Review the model forms and answer key, then print.');
             if(window.innerWidth<801)$('preview-heading').scrollIntoView({behavior:'smooth'});
         }catch(error){if(version===generationVersion)status('generation-status',error.name==='AbortError'?'The request took too long. Please try again.':error.message,true);}
         finally{clearTimeout(timeout);if(version===generationVersion){busy=false;controller=null;updateButton();}}
@@ -177,6 +202,6 @@
     window.addEventListener('resize',()=>{for(const id of ['student-sheet','answer-sheet'])window.BinyanPagination.scale($(id));});
     document.body.dataset.print='student';
     $('print-target').addEventListener('change',()=>{document.body.dataset.print=$('print-target').value;});
-    $('print').addEventListener('click',()=>{document.body.dataset.print=$('print-target').value;window.print();});
+    $('print').addEventListener('click',()=>{if(result?.sentenceReview?.vocalizationReview)return;document.body.dataset.print=$('print-target').value;window.print();});
     updatePicker();renderPairs();
 })();

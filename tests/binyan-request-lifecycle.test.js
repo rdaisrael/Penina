@@ -10,7 +10,7 @@ function harness(){
     const elements={},timers=new Map(),requests=[],renders=[];let clock=0,nextTimer=0;
     const $=id=>elements[id]||=( {value:'test',addEventListener:(name,callback)=>elements[id][name]=callback} );
     const context={$,core,AbortController,request:()=>input,updateButton:()=>{},status:(id,message)=>$(id).textContent=message,
-        renderWorksheet:(result,title)=>renders.push({result,title}),serviceError:()=> 'Request failed',
+        reviewUI:{cancel(){}},reviewState:()=>{},renderWorksheet:(result,title)=>renders.push({result,title}),serviceError:()=> 'Request failed',
         window:{innerWidth:1200,BinyanVocabulary:vocabulary},document:{fonts:{ready:Promise.resolve()}},
         setTimeout:(callback,delay)=>{timers.set(++nextTimer,{callback,at:clock+delay});return nextTimer;},clearTimeout:id=>timers.delete(id),
         fetch:async(url,options)=>new Promise((resolve,reject)=>{

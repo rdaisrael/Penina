@@ -1,6 +1,8 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const core=require('../PeninaPlus-Binyan-Builder/core');
-const {generateWorksheet}=require('../lib/binyan-worksheet');
+const {generateWorksheet:generateWorksheetWithReview}=require('../lib/binyan-worksheet');
+// Isolate generation/vocabulary behavior; real sentence review is covered separately.
+const generateWorksheet=(input,generate,verify,options)=>generateWorksheetWithReview(input,generate,verify,{...options,review:async result=>result});
 const {generateReaderAnalysis}=require('../lib/reader-response');
 const pair='פיעל שלם|הווה',forms=['מְלַמֵּד','מְלַמֶּדֶת','מְלַמְּדִים','מְלַמְּדוֹת'];
 const input=(count=12,exercises=['choice','conjugate','sentence'])=>core.validateRequest({mode:'learn',pairs:[pair],count,exercises,

@@ -1,6 +1,8 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const core=require('../PeninaPlus-Binyan-Builder/core');
-const {generateWorksheet}=require('../lib/binyan-worksheet');
+const {generateWorksheet:generateWorksheetWithReview}=require('../lib/binyan-worksheet');
+// These fixtures isolate morphology repair, not the independent sentence review.
+const generateWorksheet=(input,generate,verify,options)=>generateWorksheetWithReview(input,generate,verify,{...options,review:async result=>result});
 const {verifyWorksheet,parseRows}=require('../lib/binyan-dicta');
 const {planRepair,mergeRepair}=require('../lib/binyan-repair');
 const recorded=require('./fixtures/binyan-dicta-repair.json');

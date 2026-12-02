@@ -3,7 +3,9 @@ const core=require('../PeninaPlus-Binyan-Builder/core');
 const reader=require('../PeninaPlus-Reader/reader-core');
 const {prepare}=require('../PeninaPlus-Binyan-Builder/vocabulary');
 const {render}=require('../PeninaPlus-Binyan-Builder/exercises');
-const {generateWorksheet}=require('../lib/binyan-worksheet');
+const {generateWorksheet:generateWorksheetWithReview}=require('../lib/binyan-worksheet');
+// Isolate generation/vocabulary behavior; real sentence review is covered separately.
+const generateWorksheet=(input,generate,verify,options)=>generateWorksheetWithReview(input,generate,verify,{...options,review:async result=>result});
 const input={mode:'practice',vocabulary:{verbs:['כתב'],binyanim:['פעל שלם|הווה']},pairs:['פעל שלם|הווה'],count:6,exercises:['sentence'],footnotes:'page'};
 const word=(word,match='',translation='supporting word',form='')=>({word,match,translation,form,mastered:true,prefix:'',isName:false});
 function question(sentence='הוּא ___ בַּמַּחְבֶּרֶת.',words=[word('הוּא','__pronoun__','he'),{...word('בַּמַּחְבֶּרֶת','מחברת','in the notebook'),prefix:'ב'}],phrases=[]){return {number:1,exercise:'sentence',pair:input.pairs[0],person:'masculine_singular',root:'כתב',meaning:'write',answer:'כּוֹתֵב',sentence,words,phrases};}

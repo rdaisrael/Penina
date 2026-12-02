@@ -104,3 +104,12 @@ Pagination measures questions and notes together at the existing Letter size, re
 ## Shared Reader infinitive rule
 
 The Reader imports the same vetted infinitive lookup in the browser and on the server. In root-based vocabulary modes, Regular Kal infinitive mastery requires a listed root and matching infinitive spelling (and matching vowels when pointed). Both workbook labels and checkbox labels with parenthetical model roots are recognized. Nonstandard forms become unmastered and receive ordinary footnotes, including when the provider incorrectly reports them as mastered. The check runs again after vocalization. Other separately learned categories, complete-word vocabulary and explicitly learned expressions retain their existing behavior.
+
+
+## Whole-sentence review (December 2)
+
+After catalogue and Dicta target-form verification, Binyan Builder sends every completed sentence and writing example through the Reader contextual vowel reviewer. The missing answer is temporarily inserted, with its required person, gender/number, tense, binyan and meaning supplied as context. Confident marks-only corrections update sentence words, phrase notes and print output. Verified target answers are locked; proposed changes to them become context warnings.
+
+Uncertain readings open the shared review dialog with the completed draft, occurrence-specific Dicta alternatives when available, and the per-letter vowel palette. Context problems require explicit teacher acknowledgment; problems requiring different letters must be rebuilt rather than disguised as vowel corrections. Teachers can pause and resume review. Printing (including browser print) is blocked while review is pending. Suggestions are not guarantees of correctness, and provider review failures do not return an unchecked worksheet. All calls remain inside the existing overall deadline.
+
+Validation includes unit coverage of full-sentence review, locked answers, phrase/word alignment and failed reviews; local mocked browser coverage of pause/resume, edits, context acknowledgment, mobile and print locking; and a direct OpenAI regression check of the reported PDF errors and subject agreement. No deployment or live-site check was performed.

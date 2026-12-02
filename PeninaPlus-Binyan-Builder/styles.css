@@ -99,3 +99,5 @@ main{max-width:1440px;margin:16px auto;display:grid;grid-template-columns:minmax
     .worksheet-page .writing-lines span{height:25px}
     .worksheet-page .answer-line{height:21px}
 }
+
+@media print { body.sentence-review-pending #output { display:none !important; } #vowel-review-dialog { display:none !important; } }

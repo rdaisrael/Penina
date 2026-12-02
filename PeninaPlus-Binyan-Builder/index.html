@@ -17,6 +17,9 @@
   <script defer src="vocabulary.js"></script>
   <script defer src="exercises.js"></script>
   <script defer src="pagination.js"></script>
+  <link rel="stylesheet" href="/PeninaPlus-Reader/vowel-review.css">
+  <script defer src="/PeninaPlus-Reader/vowel-review.js"></script>
+  <script defer src="sentence-review.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -68,6 +71,7 @@
         <p class="muted small">Sentences prioritize the student's familiar vocabulary in every mode. You can change note placement after building.</p>
         <div class="finish-fields"><label>Worksheet title<input id="title" type="text" maxlength="90" placeholder="Hebrew conjugation practice"></label><label>Questions<select id="count"><option>6</option><option selected>12</option><option>18</option><option>24</option><option>30</option></select></label></div>
         <button id="generate" class="primary" disabled type="button">Build worksheet</button>
+        <button id="review-sentences" type="button" hidden>Resume sentence review</button>
         <p id="generation-status" role="status" class="muted">Upload vocabulary and select a combination first.</p>
         <p class="small muted">When you build, your vocabulary lists and selected patterns are sent to the worksheet service. The original workbook stays in your browser.</p>
       </section>
@@ -90,5 +94,16 @@
     </section>
   </main>
   <footer>Penina · © 2026 David Israel</footer>
+    <dialog id="vowel-review-dialog" aria-labelledby="vowel-review-title" aria-describedby="vowel-review-help">
+        <h2 id="vowel-review-title">Review nikkud choices</h2>
+        <p id="vowel-review-help">Your completed draft is below. Choose a reading for each highlighted word. Changes appear immediately; only that occurrence changes. Dicta suggestions are alternatives, not guaranteed corrections.</p>
+        <pre id="vowel-review-preview" dir="rtl" lang="he"></pre>
+        <div id="vowel-review-fields"></div>
+        <p id="vowel-review-error" role="alert"></p>
+        <div class="vowel-review-actions">
+            <button id="vowel-review-accept" type="button">Use these choices and continue</button>
+            <button id="vowel-review-later" type="button">Keep draft and review later</button>
+        </div>
+    </dialog>
 </body>
 </html>

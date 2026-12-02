@@ -93,6 +93,12 @@ const readerResult=core.buildResult(text,core.validateAnalysis({text,words},prof
   release();gate=null;
   await page.locator('#story-audio-links').waitFor({state:'visible'});
   assert.equal(await page.locator('#story-audio-player').getAttribute('src'),audioUrl);
+  assert.equal(await page.locator('#story-audio-speed').isVisible(),true);
+  for (const speed of ['0.5','0.75','1','1.25','1.5','1.75','2']) {
+   await page.locator('#story-audio-speed').selectOption(speed);
+   assert.deepEqual(await page.locator('#story-audio-player').evaluate(a=>[a.playbackRate,a.preservesPitch]),[Number(speed),true]);
+  }
+  await page.locator('#story-audio-speed').selectOption('1');
   assert.equal(await page.locator('#create-story-audio').isVisible(),false);
   assert.equal(requests.length,3,'each selected generation requests audio once, plus one explicit retry');
   failStory=true;await page.locator('#generate-btn').click();
@@ -145,7 +151,11 @@ const readerResult=core.buildResult(text,core.validateAnalysis({text,words},prof
   await student.setViewportSize({width:390,height:844});await student.goto(origin+'/PeninaPlus-Reader/listen.html?id='+id);
   await student.locator('#listen-controls').waitFor({state:'visible'});assert.equal(await student.locator('#story-title').textContent(),metadata.title);
   await student.waitForFunction(()=>document.getElementById('story-recording').readyState>=1);
-  await student.locator('#listening-speed').selectOption('0.75');assert.equal(await student.locator('audio').evaluate(a=>a.playbackRate),0.75);
+  assert.equal(await student.locator('#listening-speed').isVisible(),true);
+  for (const speed of ['0.5','0.75','1','1.25','1.5','1.75','2']) {
+   await student.locator('#listening-speed').selectOption(speed);
+   assert.deepEqual(await student.locator('audio').evaluate(a=>[a.playbackRate,a.preservesPitch]),[Number(speed),true]);
+  }
   await student.screenshot({path:path.join(output,'student-mobile.png')});
   assert.equal(await student.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   notFound=true;await student.reload();await student.getByText('This recording could not be found.',{exact:true}).waitFor();

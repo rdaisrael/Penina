@@ -5,12 +5,14 @@ ReaderStoryAudio.createControls = function({getStory, isStoryPending, onChange, 
     const links = document.getElementById('story-audio-links'), listen = document.getElementById('story-audio-listen');
     const download = document.getElementById('story-audio-download');
     const panel = document.querySelector('.story-audio-tools');
+    const speedControl = document.getElementById('story-audio-speed-control');
+    api.bindPlaybackSpeed(player, document.getElementById('story-audio-speed'));
     let saved = null, run = 0, abort = null, busy = false;
     function sync() {
         button.disabled = busy || isStoryPending() || !getStory() || !!saved;
         button.hidden = busy || !!saved || !status.textContent;
         panel.hidden = !busy && !saved && !status.textContent;
-        player.hidden = links.hidden = !saved;
+        speedControl.hidden = player.hidden = links.hidden = !saved;
     }
     function reset() {
         run++; abort?.abort(); abort = null; busy = false; saved = null;

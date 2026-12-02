@@ -20,7 +20,7 @@
         }
     }
     player.addEventListener('error',() => {status.textContent = 'The audio could not be played. Please try again.';retry.hidden = false;});
-    document.getElementById('listening-speed').addEventListener('change',event => {player.playbackRate = Number(event.target.value);});
+    api.bindPlaybackSpeed(player, document.getElementById('listening-speed'));
     retry.addEventListener('click',load);
     load();
 })();

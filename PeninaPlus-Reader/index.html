@@ -978,7 +978,7 @@
                 <div id="story-audio-speed-control" hidden>
                     <label for="story-audio-speed">Playback speed</label>
                     <select id="story-audio-speed" style="width: auto;"></select>
-                    <small>Voice pitch stays the same.</small>
+                    <small>Recording loads first for natural-sounding speed changes.</small>
                 </div>
                 <div id="story-audio-links" hidden>
                     <a id="story-audio-listen" target="_blank" rel="noopener">Open Listening Page</a>
@@ -1044,6 +1044,8 @@
     <script src="vocabulary-upload.js"></script>
     <script src="reader-pagination.js"></script>
     <script src="../PeninaPlus-vocab-builder/flash-cards/live/qrcode.js"></script>
+    <script src="vendor/signalsmith-stretch/SignalsmithStretch.js"></script>
+    <script src="buffered-story-player.js"></script>
     <script src="story-audio.js"></script>
     <script src="story-audio-controls.js"></script>
     <script>

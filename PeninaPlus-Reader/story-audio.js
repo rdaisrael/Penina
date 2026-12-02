@@ -24,24 +24,8 @@
         catch (_) { return false; }
     }
     function bindPlaybackSpeed(player, select) {
-        const speeds = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
-        select.replaceChildren(...speeds.map(speed => {
-            const option = document.createElement('option');
-            option.value = String(speed);
-            option.textContent = `${speed}×${speed === 1 ? ' (normal)' : ''}`;
-            option.selected = speed === 1;
-            return option;
-        }));
-        function apply() {
-            player.preservesPitch = true;
-            if ('webkitPreservesPitch' in player) player.webkitPreservesPitch = true;
-            if ('mozPreservesPitch' in player) player.mozPreservesPitch = true;
-            player.defaultPlaybackRate = Number(select.value);
-            player.playbackRate = Number(select.value);
-        }
-        select.addEventListener('change', apply);
-        player.addEventListener('loadedmetadata', apply);
-        apply();
+        return ReaderBufferedPlayback.bind(player, select);
     }
+
     return {bindPlaybackSpeed, VOICE, narrator, MAX_TEXT, normalize, validId, validSaved, endpoint, listeningPath, validAudioUrl};
 });

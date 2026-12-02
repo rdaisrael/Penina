@@ -14,11 +14,14 @@ const readerResult=core.buildResult(text,core.validateAnalysis({text,words},prof
  const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_EXECUTABLE});
  try {
   const context=await browser.newContext({viewport:{width:1200,height:950}}),page=await context.newPage();
-  const errors=[],requests=[],generationRequests=[];let fail=false,failStory=false,notFound=false,gate=null,release;
+  const errors=[],requests=[],generationRequests=[];let fail=false,failStory=false,notFound=false,gate=null,release,downloadGate=null,releaseDownload,failDownload=false;
   page.on('pageerror',error=>errors.push(error.message));
   await context.route('**/*',async route=>{
    const url=new URL(route.request().url());
-   if(url.origin==='https://test.public.blob.vercel-storage.com')return route.fulfill({contentType:'audio/wav',body:wav});
+   if(url.origin==='https://test.public.blob.vercel-storage.com') {
+    if(downloadGate)await downloadGate;
+    return route.fulfill({status:failDownload?503:200,contentType:'audio/wav',headers:{'Access-Control-Allow-Origin':'*'},body:wav});
+   }
    if(url.origin!==origin)return route.abort();
    if(url.pathname==='/api/generate') {
     const request=route.request().postDataJSON();generationRequests.push(request);
@@ -91,14 +94,25 @@ const readerResult=core.buildResult(text,core.validateAnalysis({text,words},prof
   assert.equal(await page.locator('#story-viewport').isVisible(),false,'ready story waits for recording');
   assert.equal(await page.locator('#questions-viewport').isVisible(),false,'ready questions wait for recording');
   assert.equal(await page.locator('#generate-btn').textContent(),'Generating…','button stays generating until recording is ready');
+  downloadGate=new Promise(resolve=>releaseDownload=resolve);
   release();gate=null;
+  await page.getByText('Loading and preparing the full recording…',{exact:true}).waitFor();
+  assert.equal(await page.locator('#generate-btn').textContent(),'Generating…','generation waits for full download');
+  assert.equal(await page.locator('#questions-viewport').isVisible(),false,'preview waits for full download');
+  failDownload=true;releaseDownload();downloadGate=null;
+  await page.getByText('The recording could not be downloaded. Please retry.',{exact:true}).waitFor();
+  const synthesesBeforeDownloadRetry=requests.length;
+  failDownload=false;await page.locator('#create-story-audio').click();
   await page.locator('#story-audio-links').waitFor({state:'visible'});
+  assert.equal(requests.length,synthesesBeforeDownloadRetry,'download retry reuses the saved recording');
   assert.equal(await page.locator('#generate-btn').textContent(),'Generate Story, Questions, Audio Recording');
-  assert.equal(await page.locator('#story-audio-player').getAttribute('src'),audioUrl);
+  assert.match(await page.locator('#story-audio-player').getAttribute('src'),/^blob:/);
   assert.equal(await page.locator('#story-audio-speed').isVisible(),true);
-  for (const speed of ['0.5','0.75','1','1.25','1.5','1.75','2']) {
+  for (const speed of ['0.5','0.6','0.7','0.75','0.8','0.9','1','1.1','1.2','1.25','1.3','1.4','1.5','1.6','1.7','1.75','1.8','1.9','2']) {
    await page.locator('#story-audio-speed').selectOption(speed);
-   assert.deepEqual(await page.locator('#story-audio-player').evaluate(a=>[a.playbackRate,a.preservesPitch]),[Number(speed),true]);
+   await page.waitForFunction(speed=>document.getElementById('story-audio-player').dataset.preparedSpeed===speed && !document.getElementById('story-audio-player').hasAttribute('aria-busy'),speed);
+   assert.deepEqual(await page.locator('#story-audio-player').evaluate(a=>[a.playbackRate,a.preservesPitch]),[1,true]);
+   assert.ok(Math.abs(await page.locator('#story-audio-player').evaluate(a=>a.duration)-1/Number(speed))<0.01);
   }
   await page.locator('#story-audio-speed').selectOption('1');
   assert.equal(await page.locator('#create-story-audio').isVisible(),false);
@@ -154,9 +168,11 @@ const readerResult=core.buildResult(text,core.validateAnalysis({text,words},prof
   await student.locator('#listen-controls').waitFor({state:'visible'});assert.equal(await student.locator('#story-title').textContent(),metadata.title);
   await student.waitForFunction(()=>document.getElementById('story-recording').readyState>=1);
   assert.equal(await student.locator('#listening-speed').isVisible(),true);
-  for (const speed of ['0.5','0.75','1','1.25','1.5','1.75','2']) {
+  for (const speed of ['0.5','0.6','0.7','0.75','0.8','0.9','1','1.1','1.2','1.25','1.3','1.4','1.5','1.6','1.7','1.75','1.8','1.9','2']) {
    await student.locator('#listening-speed').selectOption(speed);
-   assert.deepEqual(await student.locator('audio').evaluate(a=>[a.playbackRate,a.preservesPitch]),[Number(speed),true]);
+   await student.waitForFunction(speed=>document.getElementById('story-recording').dataset.preparedSpeed===speed && !document.getElementById('story-recording').hasAttribute('aria-busy'),speed);
+   assert.deepEqual(await student.locator('audio').evaluate(a=>[a.playbackRate,a.preservesPitch]),[1,true]);
+   assert.ok(Math.abs(await student.locator('audio').evaluate(a=>a.duration)-1/Number(speed))<0.01);
   }
   await student.screenshot({path:path.join(output,'student-mobile.png')});
   assert.equal(await student.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);

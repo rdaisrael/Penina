@@ -28,7 +28,7 @@ function handler() {
             if (name === '../lib/openai-text') return {generateOpenAIText: async (_, options) => {
                 await wait(900, undefined, {signal:options.signal});
                 calls++;
-                if (options.textFormat?.name === 'reader_vocalization_review') return JSON.stringify({text,needsReview:false});
+                if (options.textFormat?.name === 'reader_vocalization_review') return JSON.stringify({text,needsReview:false,issues:[]});
                 return JSON.stringify(calls === 1 || mode === 'invalid' ? {...analysis,words:[]} : analysis);
             }};
             throw new Error(name);

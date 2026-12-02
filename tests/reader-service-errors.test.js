@@ -116,7 +116,7 @@ test('Hebrew worksheet generation analyzes the generated questions against the r
     }));
     const h = handler(async () => Response.json({data:[{str:text}]}), async (prompt, options) => {
         if (!options.textFormat) return text;
-        if (options.textFormat.name === 'reader_vocalization_review') return JSON.stringify({text,needsReview:false});
+        if (options.textFormat.name === 'reader_vocalization_review') return JSON.stringify({text,needsReview:false,issues:[]});
         assert.ok(prompt.includes(text));
         return JSON.stringify({text,words,phrases:[]});
     });
@@ -127,7 +127,7 @@ test('Hebrew worksheet generation analyzes the generated questions against the r
     assert.equal(res.body.readerResult.notes[0].translation,'why');
 });
 
-test('Reader returns reviewed vowels and matching notes, and blocks unresolved review', async () => {
+test('Reader returns reviewed vowels and matching notes, and returns unfinished review with the completed draft', async () => {
     const text = 'אריק\nאחרי האכל גרבים';
     const pointed = 'אָרִיק\nאַחֲרֵי הׇאֳכֵל גַּרְבִים';
     const corrected = 'אָרִיק\nאַחֲרֵי הָאֹכֶל גַּרְבַּיִם';
@@ -139,16 +139,18 @@ test('Reader returns reviewed vowels and matching notes, and blocks unresolved r
             if (options.textFormat.name === 'reader_vocalization_review') {
                 reviews++;
                 assert.ok(prompt.includes('meal context'));
-                return JSON.stringify({text:corrected, needsReview});
+                return JSON.stringify({text:corrected, needsReview,issues:needsReview?[{wordIndex:2,kind:'nikud',reason:'Choose the intended reading.'}]:[]});
             }
             return JSON.stringify({text,words,phrases:[]});
         });
         const res = await h.run({prompt:'Analyze story',readerVocabulary:profile});
         assert.equal(reviews,1);
-        assert.equal(res.code,needsReview ? 500 : 200);
+        assert.equal(res.code,200);
+        assert.deepEqual(res.body.readerResult.vowelChoices[2],['הׇאֳכֵל']);
         if (needsReview) {
-            assert.match(res.body.error,/needs review/);
-            assert.equal(res.body.text,undefined);
+            assert.equal(res.body.text,corrected);
+            assert.equal(res.body.vocalizationReview.items[0].wordIndex,2);
+            assert.deepEqual(res.body.vocalizationReview.items[0].choices,['הׇאֳכֵל']);
         } else {
             assert.equal(res.body.text,corrected);
             assert.equal(res.body.readerResult.notes.at(-1).word,'גַּרְבַּיִם');

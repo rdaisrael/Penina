@@ -150,7 +150,7 @@ test('structured reader endpoint validates analysis before Dicta and sends only 
                 if(name==='../lib/openai-text')return {generateOpenAIText:async (prompt,options)=>{
                     assert.equal(options.textFormat.type,'json_schema');
                     assert.equal(options.textFormat.strict,true);
-                    if (options.textFormat.name === 'reader_vocalization_review') return JSON.stringify({text:sample.text,needsReview:false});
+                    if (options.textFormat.name === 'reader_vocalization_review') return JSON.stringify({text:sample.text,needsReview:false,issues:[]});
                     assert.ok(prompt.includes('EVERY Hebrew word'));
                     return JSON.stringify(invalid?{...sample,text:'אחר\nלגמרי'}:sample);
                 }};
@@ -183,7 +183,7 @@ test('late worksheet response cannot attach to a newly requested story', async (
     field('length').value='one paragraph';field('reading-level').value='beginner';
     let finishWorksheet;
     const tracker=core.createRequestTracker();
-    const context=vm.createContext({AbortSignal,ReaderCore:core,requests:tracker,storyPending:false,lockQuestionOptions:()=>{},worksheetAbort:null,currentRawStory:sample.text,
+    const context=vm.createContext({AbortSignal,ReaderCore:core,requests:tracker,pendingVowelReview:null,vowelReviewUI:null,storyPending:false,lockQuestionOptions:()=>{},worksheetAbort:null,currentRawStory:sample.text,
         readerDictaOptions:{keepqq:true},storyAudio:{suspend(){},sync(){}},AbortController,console:{error(){}},alert(){},
         document:{getElementById:field,querySelector(){return {style:{}};}},
         toggleLayoutLock(){},clearLineNumbers(){},closeQuestionEditor(){},showWorksheetPrintControls(){throw new Error('Stale worksheet became printable');},

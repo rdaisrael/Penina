@@ -291,9 +291,9 @@ test('restoration reapplies saved controls, reading and worksheet and invalidate
         {id:'',name:'vocab-mode-a',type:'radio',value:'upload',checked:false}];
     const tracker=require('../PeninaPlus-Reader/reader-core').createRequestTracker();
     const old=tracker.beginStory();let aborted=false,rendered=false;
-    const context=vm.createContext({requests:tracker,worksheetAbort:{abort(){aborted=true;}},storyPending:true,
+    const context=vm.createContext({requests:tracker,pendingVowelReview:null,vowelReviewUI:null,worksheetAbort:{abort(){aborted=true;}},storyPending:true,
         uploadVersions:{A:1,B:1},Event:class {},uploadedVocabA:null,uploadedVocabB:null,currentWorksheet:null,
-        document:{querySelectorAll:()=>controls,getElementById:id=>fields[id] ||= {style:{}}},
+        document:{querySelectorAll:()=>controls,getElementById:id=>fields[id] ||= {style:{},addEventListener(){}}},
         showNounCategories(){},parseAndRenderOutput(data){assert.equal(data.text,backup.readerResult.text);},
         readerSettingControls:()=>controls,storyAudio:{restore(){}},
         showWorksheetPrintControls(){},syncUIColors(){},renderStoryToScreen(){rendered=true;},lockQuestionOptions(){}});

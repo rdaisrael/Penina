@@ -1,0 +1,32 @@
+#vowel-review-dialog {box-sizing:border-box;width:min(820px,96vw);max-height:92dvh;overflow:auto;padding:24px;border:1px solid #dcd3c6;border-radius:12px;background:#fffefb;color:#4a4238;}
+#vowel-review-dialog::backdrop {background:rgb(30 20 40 / 45%);}
+#vowel-review-dialog h2 {margin-top:0;}
+#vowel-review-dialog p {line-height:1.5;}
+#vowel-review-preview {white-space:pre-wrap;overflow-wrap:anywhere;font:24px/1.7 'David Libre',Arial,sans-serif;padding:16px;background:#f5f0e8;border-radius:8px;max-height:30vh;overflow:auto;}
+#vowel-review-fields fieldset {min-width:0;margin:18px 0;padding:14px;border:1px solid #dcd3c6;}
+#vowel-review-fields label {display:flex;align-items:center;gap:10px;padding:8px;margin:0;font-size:16px;cursor:pointer;}
+#vowel-review-fields input[type=radio],#vowel-review-fields input[type=checkbox] {width:20px;height:20px;flex-shrink:0;margin:0;}
+.vowel-review-context,.vowel-review-word {font:28px/1.7 'David Libre',Arial,sans-serif;}
+.vowel-review-context mark {background:#ffe8a1;}
+.vowel-review-options {display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));}
+#vowel-review-fields .vowel-review-custom {box-sizing:border-box;width:100%;font:28px/1.6 'David Libre',Arial,sans-serif;}
+#vowel-review-error {color:#a12d2d;}
+.vowel-review-actions {display:flex;flex-wrap:wrap;gap:12px;position:sticky;bottom:-24px;background:#fffefb;padding:14px 0;}
+.vowel-review-actions button {width:auto;margin:0;}
+#resume-vowel-review[hidden] {display:none;}
+@media print {#vowel-review-dialog,#resume-vowel-review {display:none!important;}}
+#vowel-review-accept,#resume-vowel-review {background:#287b38;color:#fff;}
+#vowel-review-later {background:#6a6258;color:#fff;}
+#vowel-review-dialog button:focus-visible,#resume-vowel-review:focus-visible {outline:3px solid #0056b3;outline-offset:3px;}
+.vowel-editable {cursor:pointer;}
+.vowel-editable:hover {outline:1px dashed #8673a5;outline-offset:2px;}
+.vowel-editable:focus-visible {outline:2px solid #0056b3;outline-offset:3px;}
+.vowel-edit-hint {font-size:14px;color:#62594f;text-align:center;}
+.vowel-letter-editor {margin-top:16px;padding-top:12px;border-top:1px solid #dcd3c6;}
+.vowel-letter-row {display:flex;flex-wrap:wrap;gap:8px;justify-content:center;}
+#vowel-review-dialog .vowel-letter {font:32px/1.5 'David Libre',Arial,sans-serif;min-width:46px;padding:4px 10px;background:#fff;color:#222;border:1px solid #aaa;}
+#vowel-review-dialog .vowel-letter[aria-pressed=true] {background:#ffe8a1;border:2px solid #8e6800;}
+.vowel-palette {display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;}
+#vowel-review-dialog .vowel-palette button {min-height:44px;padding:8px 12px;background:#eee8f6;color:#352448;border:1px solid #b6a6cb;}
+#vowel-review-dialog .vowel-palette button:disabled {background:#eee!important;color:#777;}
+@media print {.vowel-edit-hint {display:none!important;}.vowel-editable {outline:none!important;cursor:default;}}

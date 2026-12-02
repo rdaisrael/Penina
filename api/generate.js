@@ -108,11 +108,14 @@ module.exports = async function (req, res) {
                 result.readerResult = reader.buildResult(result.text, analysis, dictaData.data);
                 stage = 'vocalization-review';
                 output.progress(stage);
-                const {reviewVocalization} = require('../lib/reader-vocalization');
-                const reviewedText = await reviewVocalization(result.text, analysis, generateOpenAIText, {
+                const {reviewVocalization, createChoiceReview, wordChoices} = require('../lib/reader-vocalization');
+                const review = await reviewVocalization(result.text, analysis, generateOpenAIText, {
                     signal:output.signal, storyContext, genre:genreToUse
                 });
-                result.readerResult = reader.buildResult(result.text, analysis, dictaData.data, reviewedText);
+                result.readerResult = reader.buildResult(result.text, analysis, dictaData.data, review.text);
+                result.readerResult.vowelChoices = wordChoices(review.text, result.text, dictaData.data);
+                const choices = createChoiceReview(review, analysis, result.text, dictaData.data);
+                if (choices) result.vocalizationReview = choices;
                 result.text = result.readerResult.text;
             }
             return output.send(200, result);

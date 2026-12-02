@@ -11,16 +11,17 @@ const cases = [
     {name:'question interpreted using the story', text:'אֵילוּ בְּגָדִים אָרִיק לָבַשׁ אַחֲרֵי הׇאֳכֵל?', storyContext:story, expected:['הָאֹכֶל','אָרִיק']},
     {name:'valid eating participle is preserved', text:'הַיֶּלֶד הָאֹכֵל תַּפּוּחַ יוֹשֵׁב לְיַד הַשֻּׁלְחָן.', expected:['הָאֹכֵל']},
     {name:'contextual verb beyond the two reported examples', text:'הַיֶּלֶד סֵפֶר לְאִמּוֹ עַל הַטִּיּוּל.', expected:['סִפֵּר']},
-    {name:'unsupported question premise is blocked', text:'מַדּוּעַ אָרִיק לָבַשׁ מְעִיל אָדֹם?', storyContext:story, blocked:true}
+    {name:'unsupported question premise is flagged for user review', text:'מַדּוּעַ אָרִיק לָבַשׁ מְעִיל אָדֹם?', storyContext:story, pending:true}
 ];
 (async () => {
     assert.ok(process.env.OPENAI_API_KEY,'OPENAI_API_KEY must be loaded securely before this test.');
     for (const sample of cases) {
         const analysis = {words:core.words(sample.text).map(([word]) => ({word, translation:'',isName:withoutMarks(word)==='אריק'}))};
         const run = () => reviewVocalization(sample.text, analysis, generateOpenAIText, {storyContext:sample.storyContext});
-        if (sample.blocked) await assert.rejects(run, /needs review/);
+        if (sample.pending) { const result = await run(); assert.ok(result.issues.some(issue=>issue.kind==='context')); }
         else {
-            const result = await run();
+            const review = await run();
+            const result = review.text;
             assert.equal(withoutMarks(result),withoutMarks(sample.text));
             for (const word of sample.expected) assert.ok(canonical(result).includes(canonical(word)), `${sample.name}: expected ${word}; received ${result}`);
             console.log('Reviewed:',result);

@@ -248,6 +248,7 @@
             if (typeof text !== 'string' || !text.trim() || text.length > 2000) throw new Error(`Enter 1–2000 characters for Question ${question.number}.`);
             if (text === question.text) return {...question};
             const updated = {...question, text};
+            delete updated.vowelChoices;
             // Notes belong to analyzed Hebrew occurrences. Never attach an old
             // translation to a newly typed word, including an ambiguous phrase.
             if (question.noteIds) {
@@ -282,17 +283,19 @@
         });
         let index = 0;
         const apply = text => {
-            const noteIds = [];
+            const noteIds = [], vowelChoices = [];
             const value = text.replace(new RegExp(wordPattern.source, 'g'), () => {
-                const word = result.words[index++];
+                const word = result.words[index];
+                vowelChoices.push(result.vowelChoices?.[index] || []);
+                index++;
                 noteIds.push(word.noteId);
                 return word.word;
             });
-            return {text:value, noteIds};
+            return {text:value, noteIds, ...(result.vowelChoices ? {vowelChoices} : {})};
         };
         const title = apply(saved.worksheet.title);
         const questions = saved.worksheet.questions.map(question => ({...question, ...apply(question.text)}));
-        const updated = {...saved, worksheet:{...saved.worksheet, title:title.text, titleNoteIds:title.noteIds, questions, notes:result.notes}};
+        const updated = {...saved, worksheet:{...saved.worksheet, title:title.text, titleNoteIds:title.noteIds, ...(title.vowelChoices ? {titleVowelChoices:title.vowelChoices} : {}), questions, notes:result.notes}};
         if (worksheetAnalysisText(updated) !== result.text) fail();
         return updated;
     }

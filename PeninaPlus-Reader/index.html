@@ -9,6 +9,7 @@
     <title>Penina Hebrew Reader</title>
     <link rel="icon" type="image/png" href="/Penina-favicon.png">
     <link rel="stylesheet" href="story-audio.css">
+    <link rel="stylesheet" href="vowel-review.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
     <style>
         /* --- EMBEDDED DYSLEXIC FONT --- */
@@ -810,6 +811,7 @@
 
             <div class="button-group story-generate-controls" style="margin-bottom: 35px; margin-top: 20px;">
                 <p id="reader-status" role="status" aria-live="polite"></p>
+                <button id="resume-vowel-review" type="button" hidden>Review nikkud choices</button>
                 <!-- Temporarily hidden until audio quality is ready; remove display:none to restore. -->
                 <label class="story-audio-option" for="include-story-audio" style="display: none;"><input type="checkbox" id="include-story-audio"> F. Generate Audio Recording</label>
                 <button id="generate-btn" style="background-color: #0056b3; font-size: 18px; padding: 15px 40px; width: 100%; max-width: 400px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">Generate Story</button>
@@ -977,6 +979,7 @@
     </div> 
     
     <div class="paper-viewport" id="story-viewport" style="display: none;">
+        <p class="vowel-edit-hint">Click a Hebrew word to review its nikkud or edit individual vowel marks.</p>
         <div id="story-output" dir="rtl"></div>
     </div>
 
@@ -1009,8 +1012,20 @@
         </form>
     </dialog>
 
+    <dialog id="vowel-review-dialog" aria-labelledby="vowel-review-title" aria-describedby="vowel-review-help">
+        <h2 id="vowel-review-title">Review nikkud choices</h2>
+        <p id="vowel-review-help">Your completed draft is below. Choose a reading for each highlighted word. Changes appear immediately; only that occurrence changes. Dicta suggestions are alternatives, not guaranteed corrections.</p>
+        <pre id="vowel-review-preview" dir="rtl" lang="he"></pre>
+        <div id="vowel-review-fields"></div>
+        <p id="vowel-review-error" role="alert"></p>
+        <div class="vowel-review-actions">
+            <button id="vowel-review-accept" type="button">Use these choices and continue</button>
+            <button id="vowel-review-later" type="button">Keep draft and review later</button>
+        </div>
+    </dialog>
     <script src="../PeninaPlus-Binyan-Builder/core.js"></script>
     <script src="reader-core.js"></script>
+    <script src="vowel-review.js"></script>
     <script src="vendor/exceljs-4.4.0.min.js"></script>
     <script src="vendor/xlsx-0.20.3.full.min.js"></script>
     <script src="vocabulary-upload.js"></script>
@@ -1035,6 +1050,7 @@
         let currentFootnotes = "";
         let currentResult = null;
         let currentWorksheet = null;
+        let pendingVowelReview = null, vowelReviewUI = null;
         let editingWorksheet = null;
         let questionEditAbort = null;
         let questionEditRun = 0;
@@ -1379,7 +1395,9 @@
             toggleLayoutLock(false);
             clearLineNumbers();
 
+            const previousVowelReview = pendingVowelReview;
             const requestId = requests.beginStory();
+            clearVowelReview();
             closeQuestionEditor();
             storyPending = true;
             storyAudio.suspend();
@@ -1433,7 +1451,12 @@
                     const data = await readApiResponse(response, 'reading', onProgress);
 
                     if (!requests.isStory(requestId)) return;
-                    parseAndRenderOutput(data);
+                    const accepted = await resolveVowelReview(data, parseAndRenderOutput,
+                        () => requests.isStory(requestId), () => {
+                            if (includeWorksheet) document.getElementById('generate-questions-btn').click();
+                            if (includeAudio) storyAudio.create();
+                        }, undefined, 'reading');
+                    if (!accepted) return;
                     status.textContent = 'Reading ready. Vocabulary edits apply when you Generate again.' + (data.readerResult.spellingChanges.length ? ` Dicta used standard pointed spelling in ${data.readerResult.spellingChanges.length} word(s), adjusting vowel letters.` : '');
                 } else {
                     // Pathway A Original Story
@@ -1474,13 +1497,21 @@
                     const data = await readApiResponse(response, 'reading', onProgress);
 
                     if (!requests.isStory(requestId)) return;
-                    parseAndRenderOutput(data);
+                    const accepted = await resolveVowelReview(data, parseAndRenderOutput,
+                        () => requests.isStory(requestId), () => {
+                            if (includeWorksheet) document.getElementById('generate-questions-btn').click();
+                            if (includeAudio) storyAudio.create();
+                        }, undefined, 'reading');
+                    if (!accepted) return;
                     status.textContent = 'Reading ready. Vocabulary edits apply when you Generate again.' + (data.readerResult.spellingChanges.length ? ` Dicta used standard pointed spelling in ${data.readerResult.spellingChanges.length} word(s), adjusting vowel letters.` : '');
                 }
                 readingReady = true;
             } catch (error) {
                 console.error(error);
-                if (requests.isStory(requestId)) status.textContent = 'Error: ' + error.message;
+                if (requests.isStory(requestId)) {
+                    previousVowelReview?.restore(() => requests.isStory(requestId));
+                    status.textContent = 'Error: ' + error.message + (previousVowelReview ? ' Your previous draft and review choices are kept.' : '');
+                }
             } finally {
                 if (requests.isStory(requestId)) {
                     storyPending = false;
@@ -1489,7 +1520,7 @@
                     lockQuestionOptions(false);
                     syncGenerateButtonLabel();
                     btn.disabled = false;
-                    document.getElementById('generate-questions-btn').disabled = !currentRawStory;
+                    document.getElementById('generate-questions-btn').disabled = !currentRawStory || pendingVowelReview?.kind === 'reading';
                     if (readingReady && includeWorksheet) document.getElementById('generate-questions-btn').click();
                     if (readingReady && includeAudio) storyAudio.create();
                 }
@@ -1503,6 +1534,108 @@
             document.getElementById('generate-btn').textContent = audio
                 ? 'Generate Story, ' + (questions ? 'Questions, ' : '') + 'Audio Recording'
                 : questions ? 'Generate Story and Questions' : 'Generate Story';
+        }
+
+        async function editWordNikkud(target) {
+            if (pendingVowelReview) {document.getElementById('resume-vowel-review').click();return;}
+            if (storyPending || questionEditAbort || document.getElementById('generate-questions-btn').disabled || !currentResult) return;
+            const scope = target.dataset.vowelScope;
+            const original = scope === 'story' ? currentResult : currentWorksheet;
+            if (!original || (scope !== 'story' && original.lang !== 'Hebrew')) return;
+            const result = scope === 'story' ? original : ReaderVowelReview.worksheetResult(original);
+            let index = Number(target.dataset.vowelIndex);
+            if (scope !== 'story' && target.dataset.vowelPart !== 'title') {
+                const position = original.worksheet.questions.findIndex(question => question.number === Number(target.dataset.vowelPart));
+                if (position < 0) return;
+                index += ReaderCore.words(original.worksheet.title).length + original.worksheet.questions.slice(0,position).reduce((sum,q)=>sum+ReaderCore.words(q.text).length,0);
+            }
+            const selector = `[data-vowel-scope="${scope}"][data-vowel-index="${target.dataset.vowelIndex}"]` + (scope === 'story' ? '' : `[data-vowel-part="${target.dataset.vowelPart}"]`);
+            const status = document.getElementById('reader-status');
+            try {
+                const data = ReaderVowelReview.manualData(result,index);
+                vowelReviewUI ||= ReaderVowelReview.create();
+                const accepted = await vowelReviewUI.open(data);
+                if (!accepted || original !== (scope === 'story' ? currentResult : currentWorksheet)) return;
+                if (scope === 'story') {
+                    const changed = data.text !== currentRawStory;
+                    currentResult = data.readerResult;
+                    currentRawStory = data.text;
+                    currentFootnotes = currentResult.notes.map(note => `${note.id}. ${note.word} — ${note.translation}`).join('\n');
+                    if (changed) storyAudio.reset();
+                    if (currentWorksheet?.placement === 'sections') currentWorksheet = {...currentWorksheet,sections:ReaderCore.readingSections(currentRawStory)};
+                } else {
+                    currentWorksheet = ReaderCore.applyWorksheetAnalysis(original,data.readerResult);
+                }
+                renderStoryToScreen();
+                status.textContent = 'Nikkud saved for this occurrence. Printing and JSON backup use the updated text.';
+            } catch(error) {status.textContent = error.message;}
+            finally {document.querySelector(selector)?.focus({preventScroll:true});}
+        }
+        for (const id of ['story-output','questions-output']) {
+            const output = document.getElementById(id);
+            output.addEventListener('click',event=>{
+                if (event.target.closest('.footnote-marker') || window.getSelection()?.toString()) return;
+                const word = event.target.closest('[data-vowel-scope]');
+                if (word) editWordNikkud(word);
+            });
+            output.addEventListener('keydown',event=>{
+                if (!['Enter',' '].includes(event.key)) return;
+                const word = event.target.closest('[data-vowel-scope]');
+                if (word) {event.preventDefault();editWordNikkud(word);}
+            });
+        }
+
+        function clearVowelReview() {
+            pendingVowelReview = null;
+            vowelReviewUI?.cancel();
+            document.getElementById('resume-vowel-review').hidden = true;
+        }
+
+        async function resolveVowelReview(data, render, isCurrent, onResume = () => {}, signal, kind = 'worksheet') {
+            if (!isCurrent()) return false;
+            clearVowelReview();
+            render(data);
+            if (!data.vocalizationReview?.items?.length) return true;
+            const task = {kind, isCurrent};
+            pendingVowelReview = task;
+            const button = document.getElementById('resume-vowel-review');
+            const status = document.getElementById('reader-status');
+            const lockExports = () => {
+                document.getElementById('download-pdf-btn').disabled = true;
+                document.getElementById('save-json-btn').disabled = true;
+            };
+            lockExports();
+            task.resume = async (resumed = false) => {
+                if (!task.isCurrent() || pendingVowelReview !== task) return false;
+                button.hidden = true;
+                status.textContent = 'Draft ready. Choose the nikkud for the flagged words.';
+                vowelReviewUI ||= ReaderVowelReview.create();
+                const accepted = await vowelReviewUI.open(data, {signal, onChange: draft => {
+                    if (task.isCurrent() && pendingVowelReview === task) {render(draft); lockExports();}
+                }});
+                if (!task.isCurrent() || pendingVowelReview !== task) return false;
+                if (accepted) {
+                    pendingVowelReview = null;
+                    document.getElementById('download-pdf-btn').disabled = false;
+                    document.getElementById('save-json-btn').disabled = false;
+                    document.getElementById('generate-questions-btn').disabled = storyPending || !currentRawStory;
+                    status.textContent = kind === 'reading' ? 'Reading ready. Your nikkud choices have been applied.' : 'Worksheet ready. Your review choices have been applied.';
+                    if (resumed) onResume();
+                } else {
+                    button.hidden = false;
+                    status.textContent = 'Draft kept. Review nikkud choices before exporting or continuing.';
+                }
+                return accepted;
+            };
+            const bindResume = () => {button.onclick = () => task.resume(true).catch(error => {status.textContent = error.message; button.hidden = false;});};
+            task.restore = current => {
+                task.isCurrent = current;
+                pendingVowelReview = task;
+                button.hidden = false;
+                bindResume(); lockExports();
+            };
+            bindResume();
+            return task.resume();
         }
 
         function parseAndRenderOutput(data) {
@@ -1613,6 +1746,7 @@
 
         function printReading() {
             if (!currentResult) return;
+            if (pendingVowelReview) { document.getElementById('resume-vowel-review').click(); return; }
             if (storyAudio.isBusy()) { alert('Please wait for the recording to finish before printing its QR code.'); return; }
             printWithMode(currentWorksheet ? (currentWorksheet.placement === 'sections' ? 'worksheet-only' : 'story-worksheet') : 'story-only');
         }
@@ -1620,6 +1754,7 @@
         document.getElementById('download-pdf-btn').addEventListener('click', printReading);
         function restoreReaderBackup(backup) {
             requests.beginStory();
+            clearVowelReview();
             if (worksheetAbort) worksheetAbort.abort();
             storyPending = false;
             document.getElementById('include-story-audio').disabled = false;
@@ -1665,6 +1800,7 @@
         }
 
         document.getElementById('save-json-btn').addEventListener('click', () => {
+            if (pendingVowelReview) return;
             if (!currentResult) return;
             const settings = readerSettingControls().map(control => ({
                 id: control.id, name: control.name, type: control.type, value: control.value,
@@ -1904,7 +2040,7 @@
                     html += ReaderCore.escapeHtml(part.slice(offset, token.index)).replace(/\n+/g, '<span class="paragraph-break"></span>');
                     const item = targetWords[analysisIndex++];
                     const mastered = item && typeof item === 'object' ? item.mastered : targetWords.some(w => typeof w === 'string' && ReaderCore.normalizeWord(w) === ReaderCore.normalizeWord(token[0]));
-                    html += '<span class="reader-token">' + processTextChunk(token[0], mastered ? [token[0]] : [], isTitle);
+                    html += '<span class="reader-token vowel-editable" role="button" tabindex="0" data-vowel-scope="story" data-vowel-index="' + (analysisIndex - 1) + '" aria-label="Edit nikkud: ' + ReaderCore.escapeHtml(token[0]) + '">' + processTextChunk(token[0], mastered ? [token[0]] : [], isTitle);
                     if (item && typeof item === 'object' && item.noteId) html += footnoteMarker(item.noteId);
                     html += '</span>';
                     offset = token.index + token[0].length;
@@ -2002,7 +2138,7 @@
 
         function readerSettingControls() {
             return Array.from(document.querySelectorAll('input:not([type="file"]), select, textarea'))
-                .filter(control => !control.closest('#question-editor'));
+                .filter(control => !control.closest('#question-editor, #vowel-review-dialog'));
         }
 
         function closeQuestionEditor() {
@@ -2107,6 +2243,16 @@
                     });
                     if (run !== questionEditRun || !requests.isWorksheet(requestId) || currentWorksheet !== original || storyPending) return;
                     if (data.text !== data.readerResult?.text) throw new Error('The Hebrew check returned an incomplete result. Your edits are still here; please try saving again.');
+                    if (data.vocalizationReview?.items?.length) {
+                        const editedDraft = updated;
+                        closeQuestionEditor();
+                        const accepted = await resolveVowelReview(data, draft => {
+                            currentWorksheet = ReaderCore.applyWorksheetAnalysis(editedDraft, draft.readerResult);
+                            renderStoryToScreen();
+                        }, () => requests.isWorksheet(requestId) && !storyPending);
+                        document.getElementById('question-edit-status').textContent = accepted ? 'Questions saved with your nikkud choices.' : 'Question draft kept; nikkud review is pending.';
+                        return;
+                    }
                     updated = ReaderCore.applyWorksheetAnalysis(updated, data.readerResult);
                 }
                 currentWorksheet = updated;
@@ -2131,14 +2277,16 @@
         document.getElementById('question-save-with-nikud').addEventListener('click', () => saveQuestionEdits(true));
         document.getElementById('question-save-as-typed').addEventListener('click', () => saveQuestionEdits(false));
 
-        function renderQuestionText(text, noteIds) {
-            if (!noteIds) return ReaderCore.escapeHtml(text);
+        function renderQuestionText(text, noteIds, part) {
+            if (!noteIds && part === undefined) return ReaderCore.escapeHtml(text);
             let html = '', offset = 0;
             ReaderCore.words(text).forEach((token, index) => {
                 const [word] = token;
                 const start = token.index;
                 html += ReaderCore.escapeHtml(text.slice(offset, start));
-                html += noteIds[index] ? '<span class="reader-token">' + ReaderCore.escapeHtml(word) + footnoteMarker(noteIds[index]) + '</span>' : ReaderCore.escapeHtml(word);
+                const editable = part !== undefined;
+                const attributes = editable ? ` class="reader-token vowel-editable" role="button" tabindex="0" data-vowel-scope="worksheet" data-vowel-part="${ReaderCore.escapeHtml(String(part))}" data-vowel-index="${index}" aria-label="Edit nikkud: ${ReaderCore.escapeHtml(word)}"` : ' class="reader-token"';
+                html += !editable && !noteIds?.[index] ? ReaderCore.escapeHtml(word) : '<span' + attributes + '>' + ReaderCore.escapeHtml(word) + (noteIds?.[index] ? footnoteMarker(noteIds[index]) : '') + '</span>';
                 offset = start + word.length;
             });
             return html + ReaderCore.escapeHtml(text.slice(offset));
@@ -2174,7 +2322,7 @@
             output.classList.remove('paginated');
             const direction = lang === 'English' ? 'ltr' : 'rtl';
             const font = document.getElementById(lang === 'English' ? 'en-font-choice' : 'font-choice').value;
-            const renderQuestions = questions => questions.length ? `<div class="section-questions" dir="${direction}" style="text-align:${direction === 'ltr' ? 'left' : 'right'};font-family:${ReaderCore.escapeHtml(font)}">` + questions.map(q => `<div class="worksheet-question"><span class="worksheet-question-text">${Number(q.number) + '. ' + renderQuestionText(q.text, q.noteIds)}</span><br>` + '<div class="write-in-line"></div>'.repeat(q.lines) + '</div><div class="worksheet-question-gap"></div>').join('') + '</div>' : '';
+            const renderQuestions = questions => questions.length ? `<div class="section-questions" dir="${direction}" style="text-align:${direction === 'ltr' ? 'left' : 'right'};font-family:${ReaderCore.escapeHtml(font)}">` + questions.map(q => `<div class="worksheet-question"><span class="worksheet-question-text">${Number(q.number) + '. ' + renderQuestionText(q.text, q.noteIds, lang === 'Hebrew' ? q.number : undefined)}</span><br>` + '<div class="write-in-line"></div>'.repeat(q.lines) + '</div><div class="worksheet-question-gap"></div>').join('') + '</div>' : '';
             const integrated = placement === 'sections';
             document.body.classList.toggle('integrated-worksheet', integrated);
             output.dir = direction;
@@ -2189,7 +2337,7 @@
                     node.style.lineHeight = document.getElementById('line-spacing').value;
                 });
             } else {
-                output.innerHTML = `<h2 class="worksheet-title" style="text-align:center">${renderQuestionText(worksheet.title, worksheet.titleNoteIds)}</h2><div class="worksheet-body">${renderQuestions(worksheet.questions)}</div>`;
+                output.innerHTML = `<h2 class="worksheet-title" style="text-align:center">${renderQuestionText(worksheet.title, worksheet.titleNoteIds, lang === 'Hebrew' ? 'title' : undefined)}</h2><div class="worksheet-body">${renderQuestions(worksheet.questions)}</div>`;
             }
             const notes = numberWorksheetNotes(output, currentResult.notes, worksheet.notes || []);
             const recordingQr = storyAudio.qrBlock();
@@ -2210,13 +2358,15 @@
             const qOutput = document.getElementById('questions-output');
             const qViewport = document.getElementById('questions-viewport');
             
-            if (storyPending) return;
+            if (storyPending || pendingVowelReview?.kind === 'reading') return;
             if (!currentRawStory) {
                 alert("Please generate a story first!");
                 return;
             }
 
+            const previousVowelReview = pendingVowelReview;
             const requestId = requests.beginWorksheet();
+            clearVowelReview();
             worksheetAbort = new AbortController();
             const storyText = currentRawStory;
             const plan = ReaderCore.worksheetPlan(storyText, questionCount);
@@ -2269,31 +2419,42 @@
                 });
                 
                 if (!requests.isWorksheet(requestId) || storyPending) return;
-                const worksheet = ReaderCore.validateWorksheet(data.text, questionCount, placement === 'sections' ? plan.targets : undefined);
-                if (lang === 'Hebrew') {
-                    const analysis = data.readerResult;
-                    if (!analysis || analysis.text !== data.text || !Array.isArray(analysis.notes) || !Array.isArray(analysis.words)) throw new Error('Hebrew question vocabulary is missing. Please regenerate the questions.');
-                    let index = 0;
-                    const noteIds = text => ReaderCore.words(text).map(([word]) => {
-                        const item = analysis.words[index++];
-                        if (item?.word !== word) throw new Error('Hebrew question vocabulary does not match the worksheet.');
-                        return item.noteId;
-                    });
-                    worksheet.titleNoteIds = noteIds(worksheet.title);
-                    for (const question of worksheet.questions) question.noteIds = noteIds(question.text);
-                    if (index !== analysis.words.length) throw new Error('Hebrew question vocabulary does not match the worksheet.');
-                    worksheet.notes = analysis.notes;
-                }
-                currentWorksheet = {worksheet, lang, placement, ...(placement === 'sections' ? {sections:plan.sections} : {})};
-                closeQuestionEditor();
-                document.getElementById('question-edit-status').textContent = '';
-                renderStoryToScreen();
-                status.textContent = 'Worksheet ready.';
+                const showWorksheet = data => {
+                    const worksheet = ReaderCore.validateWorksheet(data.text, questionCount, placement === 'sections' ? plan.targets : undefined);
+                    if (lang === 'Hebrew') {
+                        const analysis = data.readerResult;
+                        if (!analysis || analysis.text !== data.text || !Array.isArray(analysis.notes) || !Array.isArray(analysis.words)) throw new Error('Hebrew question vocabulary is missing. Please regenerate the questions.');
+                        let index = 0;
+                        const noteIds = text => ReaderCore.words(text).map(([word]) => {
+                            const item = analysis.words[index++];
+                            if (item?.word !== word) throw new Error('Hebrew question vocabulary does not match the worksheet.');
+                            return item.noteId;
+                        });
+                        worksheet.titleVowelChoices = analysis.vowelChoices?.slice(0, ReaderCore.words(worksheet.title).length);
+                        worksheet.titleNoteIds = noteIds(worksheet.title);
+                        for (const question of worksheet.questions) {
+                            question.vowelChoices = analysis.vowelChoices?.slice(index,index + ReaderCore.words(question.text).length);
+                            question.noteIds = noteIds(question.text);
+                        }
+                        if (index !== analysis.words.length) throw new Error('Hebrew question vocabulary does not match the worksheet.');
+                        worksheet.notes = analysis.notes;
+                    }
+                    currentWorksheet = {worksheet, lang, placement, ...(placement === 'sections' ? {sections:plan.sections} : {})};
+                    closeQuestionEditor();
+                    document.getElementById('question-edit-status').textContent = '';
+                    renderStoryToScreen();
+                };
+                const accepted = await resolveVowelReview(data, showWorksheet,
+                    () => requests.isWorksheet(requestId) && !storyPending, undefined, worksheetAbort.signal);
+                if (accepted) status.textContent = 'Worksheet ready.';
                 qViewport.scrollIntoView({ behavior: 'smooth' });
 
             } catch (error) {
                 console.error(error);
-                if (requests.isWorksheet(requestId) && error.name !== 'AbortError') status.textContent = 'Worksheet error: ' + error.message;
+                if (requests.isWorksheet(requestId) && error.name !== 'AbortError') {
+                    previousVowelReview?.restore(() => requests.isWorksheet(requestId) && !storyPending);
+                    status.textContent = 'Worksheet error: ' + error.message;
+                }
             } finally {
                 if (requests.isWorksheet(requestId)) {
                     btn.disabled = storyPending;

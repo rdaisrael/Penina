@@ -90,8 +90,10 @@ const readerResult=core.buildResult(text,core.validateAnalysis({text,words},prof
   await page.locator('#generate-btn').click();await page.getByText('Worksheet ready.',{exact:true}).waitFor();
   assert.equal(await page.locator('#story-viewport').isVisible(),false,'ready story waits for recording');
   assert.equal(await page.locator('#questions-viewport').isVisible(),false,'ready questions wait for recording');
+  assert.equal(await page.locator('#generate-btn').textContent(),'Generating…','button stays generating until recording is ready');
   release();gate=null;
   await page.locator('#story-audio-links').waitFor({state:'visible'});
+  assert.equal(await page.locator('#generate-btn').textContent(),'Generate Story, Questions, Audio Recording');
   assert.equal(await page.locator('#story-audio-player').getAttribute('src'),audioUrl);
   assert.equal(await page.locator('#story-audio-speed').isVisible(),true);
   for (const speed of ['0.5','0.75','1','1.25','1.5','1.75','2']) {

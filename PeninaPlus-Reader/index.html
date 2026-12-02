@@ -1076,6 +1076,7 @@
                 (previewRequirements.audio && !storyAudio.getSaved())
             ));
             document.body.classList.toggle('preview-pending', !!waiting);
+            syncGenerateButtonLabel();
         }
         const storyAudio = ReaderStoryAudio.createControls({getStory:() => currentRawStory,
             isStoryPending:() => storyPending, onChange:renderStoryToScreen, readStream:readReaderStream});
@@ -1444,7 +1445,7 @@
                 const vocabData = getVocabularyPromptInstructions(isPathwayA);
 
                 if (!isPathwayA) {
-                    btn.innerText = "Analyzing Supplied Text... (Please Wait)";
+                    btn.innerText = 'Generating…';
                     document.querySelector('.paper-viewport').style.display = 'block';
 
                     const suppliedTextFull = suppliedTitle + "\n" + rawSuppliedText;
@@ -1488,7 +1489,7 @@
                     // Pathway A Original Story
                     const readingLevel = document.getElementById('reading-level').value;
 
-                    btn.innerText = "Writing Story... (Wait)";
+                    btn.innerText = 'Generating…';
                     document.querySelector('.paper-viewport').style.display = 'block';
 
                     let levelInstruction = "";
@@ -1556,7 +1557,10 @@
         });
 
         function syncGenerateButtonLabel() {
-            if (storyPending) return;
+            if (document.body.classList.contains('preview-pending')) {
+                document.getElementById('generate-btn').textContent = 'Generating…';
+                return;
+            }
             const questions = document.getElementById('include-worksheet').checked;
             const audio = document.getElementById('include-story-audio').checked;
             document.getElementById('generate-btn').textContent = audio

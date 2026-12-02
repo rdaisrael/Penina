@@ -64,14 +64,17 @@ const repo=path.resolve(__dirname,'..');
    assert.equal(await page.locator(selector).first().isDisabled(),true,'question options locked while reading is generated');
   }
   assert.equal(await page.locator('#story-viewport').isVisible(),false);
+  assert.equal(await page.locator('#generate-btn').textContent(),'Generating…');
   releaseStory();
   await page.waitForFunction(()=>document.getElementById('reader-status').textContent==='Generating and checking your worksheet…');
   assert.equal(await page.locator('#include-worksheet').isDisabled(),true,'locked during questions too');
   assert.equal(await page.locator('#story-viewport').isVisible(),false,'reading stays hidden while questions are pending');
   assert.equal(await page.locator('#questions-viewport').isVisible(),false);
+  assert.equal(await page.locator('#generate-btn').textContent(),'Generating…','button stays generating while questions are pending');
   releaseQuestions();
   await page.waitForFunction(()=>document.getElementById('reader-status').textContent==='Worksheet ready.');
   assert.equal(calls.length,2);
+  assert.equal(await page.locator('#generate-btn').textContent(),'Generate Story and Questions');
   assert.equal(await page.locator('#story-viewport').isVisible(),false,'integrated worksheet replaces story-only preview');
   assert.equal(await page.locator('#questions-viewport').isVisible(),true);
   assert.equal(await page.locator('#include-worksheet').isEnabled(),true);

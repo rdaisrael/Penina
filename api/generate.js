@@ -13,6 +13,10 @@ module.exports = async function (req, res) {
     const targetGenre = dictaGenre === "biblical" ? "poetry" : dictaGenre;
     const validGenres = ["modern", "rabbinic", "poetry"];
     const genreToUse = validGenres.includes(targetGenre) ? targetGenre : "modern";
+    const {storyContext} = req.body || {};
+    if (storyContext !== undefined && (typeof storyContext !== 'string' || storyContext.length > 20000)) {
+        return res.status(400).json({error:'Invalid story context.'});
+    }
 
     if (suppliedText && suppliedText.length > 10000) {
         return res.status(413).json({ error: 'Payload too large' });
@@ -100,7 +104,15 @@ module.exports = async function (req, res) {
             });
             if (analysis) {
                 stage = 'validation';
+                // Validate Dicta's spelling changes before permitting marks-only review.
                 result.readerResult = reader.buildResult(result.text, analysis, dictaData.data);
+                stage = 'vocalization-review';
+                output.progress(stage);
+                const {reviewVocalization} = require('../lib/reader-vocalization');
+                const reviewedText = await reviewVocalization(result.text, analysis, generateOpenAIText, {
+                    signal:output.signal, storyContext, genre:genreToUse
+                });
+                result.readerResult = reader.buildResult(result.text, analysis, dictaData.data, reviewedText);
                 result.text = result.readerResult.text;
             }
             return output.send(200, result);

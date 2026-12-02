@@ -99,8 +99,8 @@
         });
         return {text: sourceText === undefined ? text : sourceText.trim(), words: analysis, phrases: validatedPhrases, vocabulary: normalized};
     }
-    function buildResult(text, analysis, dictaTokens = []) {
-        const vocalized = words(text);
+    function buildResult(text, analysis, dictaTokens = [], reviewedText) {
+        let vocalized = words(text);
         if (!analysis || vocalized.length !== analysis.words.length) throw new Error('Vocalization changed the source word count. Please try again.');
         const nativePairs = dictaTokens.flatMap(token => {
             const original = words(token.str || '');
@@ -120,6 +120,19 @@
             return !permitted;
         });
         if (mismatch !== -1) throw new Error(`Vocalization changed the source word “${analysis.words[mismatch].word}” to “${vocalized[mismatch][0]}”. Please try again.`);
+        if (reviewedText !== undefined) {
+            const reviewed = words(reviewedText);
+            if (reviewed.length !== vocalized.length || reviewed.some((word, i) => normalizeWord(word[0]) !== normalizeWord(vocalized[i][0]))) {
+                throw new Error('The Hebrew vowel review changed the source words. Please try again.');
+            }
+            spellingChanges.length = 0;
+            reviewed.forEach((word, i) => {
+                if (normalizeWord(analysis.words[i].word) !== normalizeWord(word[0])) {
+                    spellingChanges.push({source:analysis.words[i].word, pointed:word[0]});
+                }
+            });
+            vocalized = reviewed;
+        }
         // Dicta may normalize whitespace/punctuation. Retain the source layout verbatim
         // and accept only vocalization of the same Hebrew consonants in the same order.
         let wordIndex = 0;

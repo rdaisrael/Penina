@@ -49,6 +49,7 @@ function handler(fetchImpl, generate = async () => 'ספר\nהילד קורא ס
             if (name === '../lib/openai-text') return {generateOpenAIText: generate};
             if (name === '../lib/reader-response') return require('../lib/reader-response');
             if (name === '../lib/reader-stream') return require('../lib/reader-stream');
+            if (name === '../lib/reader-vocalization') return require('../lib/reader-vocalization');
             if (name === '../lib/dicta-nikkud') return require('../lib/dicta-nikkud');
             throw new Error(name);
         },
@@ -115,6 +116,7 @@ test('Hebrew worksheet generation analyzes the generated questions against the r
     }));
     const h = handler(async () => Response.json({data:[{str:text}]}), async (prompt, options) => {
         if (!options.textFormat) return text;
+        if (options.textFormat.name === 'reader_vocalization_review') return JSON.stringify({text,needsReview:false});
         assert.ok(prompt.includes(text));
         return JSON.stringify({text,words,phrases:[]});
     });
@@ -123,4 +125,33 @@ test('Hebrew worksheet generation analyzes the generated questions against the r
     assert.equal(res.body.text,text);
     assert.deepEqual(res.body.readerResult.words.map(w=>w.noteId),[null,1,null]);
     assert.equal(res.body.readerResult.notes[0].translation,'why');
+});
+
+test('Reader returns reviewed vowels and matching notes, and blocks unresolved review', async () => {
+    const text = 'אריק\nאחרי האכל גרבים';
+    const pointed = 'אָרִיק\nאַחֲרֵי הׇאֳכֵל גַּרְבִים';
+    const corrected = 'אָרִיק\nאַחֲרֵי הָאֹכֶל גַּרְבַּיִם';
+    const profile = {mode:'complete',words:[],verbs:[],nouns:[],adjs:[],forms:[]};
+    const words = text.split(/\s+/).map(word => ({word,mastered:false,translation:'meaning',match:'',form:''}));
+    for (const needsReview of [false,true]) {
+        let reviews = 0;
+        const h = handler(async () => Response.json({data:[{str:text,nakdan:{options:[{w:pointed}]}}]}), async (prompt, options) => {
+            if (options.textFormat.name === 'reader_vocalization_review') {
+                reviews++;
+                assert.ok(prompt.includes('meal context'));
+                return JSON.stringify({text:corrected, needsReview});
+            }
+            return JSON.stringify({text,words,phrases:[]});
+        });
+        const res = await h.run({prompt:'Analyze story',readerVocabulary:profile});
+        assert.equal(reviews,1);
+        assert.equal(res.code,needsReview ? 500 : 200);
+        if (needsReview) {
+            assert.match(res.body.error,/needs review/);
+            assert.equal(res.body.text,undefined);
+        } else {
+            assert.equal(res.body.text,corrected);
+            assert.equal(res.body.readerResult.notes.at(-1).word,'גַּרְבַּיִם');
+        }
+    }
 });

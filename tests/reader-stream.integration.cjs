@@ -23,10 +23,12 @@ function handler() {
         require(name) {
             if (name === '../lib/reader-stream') return {createReaderResponse:(req,res)=>createReaderResponse(req,res,{heartbeatMs:100})};
             if (name === '../lib/reader-response') return require('../lib/reader-response');
+            if (name === '../lib/reader-vocalization') return require('../lib/reader-vocalization');
             if (name === '../lib/dicta-nikkud') return require('../lib/dicta-nikkud');
             if (name === '../lib/openai-text') return {generateOpenAIText: async (_, options) => {
                 await wait(900, undefined, {signal:options.signal});
                 calls++;
+                if (options.textFormat?.name === 'reader_vocalization_review') return JSON.stringify({text,needsReview:false});
                 return JSON.stringify(calls === 1 || mode === 'invalid' ? {...analysis,words:[]} : analysis);
             }};
             throw new Error(name);
@@ -92,8 +94,8 @@ const close = server => new Promise(resolve=>{server.close(resolve);server.close
             body:JSON.stringify({prompt:'Analyze',readerVocabulary:profile})});
         assert.equal(silent.status,524);
         assert.match(await silent.text(),/Proxy timed out/);
-        await wait(700);
-        assert.deepEqual(completed[0],{calls:2,mode:'repair',status:200});
+        await wait(1700);
+        assert.deepEqual(completed[0],{calls:3,mode:'repair',status:200});
 
         browser = await chromium.launch({headless:true,executablePath:process.env.CHROME_EXECUTABLE});
         const page = await browser.newPage({viewport:{width:1200,height:1000}});
@@ -114,7 +116,7 @@ const close = server => new Promise(resolve=>{server.close(resolve);server.close
         await page.waitForFunction(()=>document.getElementById('reader-status').textContent.startsWith('Reading ready.'));
         assert.ok(Date.now()-started>1250,'successful delivery crosses the proxy idle cutoff');
         assert.equal(await page.evaluate(()=>currentRawStory),text);
-        assert.equal(completed.at(-1).calls,2);
+        assert.equal(completed.at(-1).calls,3);
 
         for(const [mode,message] of [['invalid','Word analysis does not match'],['dicta-failure','Hebrew vowel service is temporarily unavailable']]) {
             scenario = mode;

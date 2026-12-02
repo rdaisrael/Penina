@@ -145,10 +145,12 @@ test('structured reader endpoint validates analysis before Dicta and sends only 
             require(name) {
                 if(name==='../lib/reader-response')return require('../lib/reader-response');
                 if(name==='../lib/reader-stream')return require('../lib/reader-stream');
+                if(name==='../lib/reader-vocalization')return require('../lib/reader-vocalization');
                 if(name==='../lib/dicta-nikkud')return require('../lib/dicta-nikkud');
                 if(name==='../lib/openai-text')return {generateOpenAIText:async (prompt,options)=>{
                     assert.equal(options.textFormat.type,'json_schema');
                     assert.equal(options.textFormat.strict,true);
+                    if (options.textFormat.name === 'reader_vocalization_review') return JSON.stringify({text:sample.text,needsReview:false});
                     assert.ok(prompt.includes('EVERY Hebrew word'));
                     return JSON.stringify(invalid?{...sample,text:'אחר\nלגמרי'}:sample);
                 }};

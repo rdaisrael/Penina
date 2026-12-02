@@ -63,12 +63,17 @@ const repo=path.resolve(__dirname,'..');
   for(const selector of ['#include-worksheet','#questions-lang','#question-count','input[name="question-placement"]']) {
    assert.equal(await page.locator(selector).first().isDisabled(),true,'question options locked while reading is generated');
   }
+  assert.equal(await page.locator('#story-viewport').isVisible(),false);
   releaseStory();
   await page.waitForFunction(()=>document.getElementById('reader-status').textContent==='Generating and checking your worksheet…');
   assert.equal(await page.locator('#include-worksheet').isDisabled(),true,'locked during questions too');
+  assert.equal(await page.locator('#story-viewport').isVisible(),false,'reading stays hidden while questions are pending');
+  assert.equal(await page.locator('#questions-viewport').isVisible(),false);
   releaseQuestions();
   await page.waitForFunction(()=>document.getElementById('reader-status').textContent==='Worksheet ready.');
   assert.equal(calls.length,2);
+  assert.equal(await page.locator('#story-viewport').isVisible(),false,'integrated worksheet replaces story-only preview');
+  assert.equal(await page.locator('#questions-viewport').isVisible(),true);
   assert.equal(await page.locator('#include-worksheet').isEnabled(),true);
   assert.match(await page.locator('label[for="include-worksheet"]').innerText(),/Generate Questions/);
   assert.match(calls[1].prompt,/in English with exactly 2 questions/);
@@ -82,7 +87,7 @@ const repo=path.resolve(__dirname,'..');
   assert.equal(await page.locator('#story-output').evaluate(el=>el.style.fontSize),'16pt');
   assert.equal(await page.locator('#story-output').evaluate(el=>el.style.letterSpacing),'1px');
   assert.equal(await page.locator('#story-output .story-body').first().evaluate(el=>getComputedStyle(el).lineHeight),'32px');
-  assert.equal(await page.locator('#story-output .paragraph-break').first().evaluate(el=>Math.round(el.getBoundingClientRect().height)),43);
+  assert.equal(await page.locator('#questions-output .paragraph-break').first().evaluate(el=>Math.round(el.getBoundingClientRect().height)),43);
   const downloadPromise=page.waitForEvent('download');
   await page.locator('#save-json-btn').click();
   const download=await downloadPromise;

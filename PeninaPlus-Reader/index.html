@@ -335,6 +335,14 @@
         #cancel-question-edits { background: #6a6258; }
         #question-editor-error { color: #a12d2d; }
         .worksheet-reading-section { margin: 0 0 var(--paragraph-spacing, 2em); }
+        /* Keep drafts measurable for pagination, but hidden until all requested parts are ready. */
+        body.preview-pending .paper-viewport,
+        body.preview-pending #print-controls-container,
+        body.preview-pending #story-audio-player,
+        body.preview-pending #story-audio-links { visibility: hidden !important; }
+        @media screen {
+            body.integrated-worksheet #story-viewport { display: none !important; }
+        }
         @media print {
             .question-toolbar, #question-editor { display: none !important; }
             body.integrated-worksheet:not(.print-story-only) #story-viewport { display: none !important; }
@@ -1054,6 +1062,15 @@
         let questionEditAbort = null;
         let questionEditRun = 0;
         let storyPending = false;
+        let previewRequirements = null;
+        function syncPreviewReadiness() {
+            const waiting = storyPending || (previewRequirements && (
+                !currentResult || pendingVowelReview ||
+                (previewRequirements.questions && !currentWorksheet) ||
+                (previewRequirements.audio && !storyAudio.getSaved())
+            ));
+            document.body.classList.toggle('preview-pending', !!waiting);
+        }
         const storyAudio = ReaderStoryAudio.createControls({getStory:() => currentRawStory,
             isStoryPending:() => storyPending, onChange:renderStoryToScreen, readStream:readReaderStream});
         const requests = ReaderCore.createRequestTracker();
@@ -1398,7 +1415,11 @@
             const requestId = requests.beginStory();
             clearVowelReview();
             closeQuestionEditor();
+            const previousPreviewRequirements = previewRequirements;
+            previewRequirements = {questions:document.getElementById('include-worksheet').checked,
+                audio:document.getElementById('include-story-audio').checked};
             storyPending = true;
+            syncPreviewReadiness();
             storyAudio.suspend();
             lockQuestionOptions(true);
             if (worksheetAbort) worksheetAbort.abort();
@@ -1508,6 +1529,7 @@
             } catch (error) {
                 console.error(error);
                 if (requests.isStory(requestId)) {
+                    previewRequirements = previousPreviewRequirements;
                     previousVowelReview?.restore(() => requests.isStory(requestId));
                     status.textContent = 'Error: ' + error.message + (previousVowelReview ? ' Your previous draft and review choices are kept.' : '');
                 }
@@ -1522,6 +1544,7 @@
                     document.getElementById('generate-questions-btn').disabled = !currentRawStory || pendingVowelReview?.kind === 'reading';
                     if (readingReady && includeWorksheet) document.getElementById('generate-questions-btn').click();
                     if (readingReady && includeAudio) storyAudio.create();
+                    syncPreviewReadiness();
                 }
             }
         });
@@ -1597,6 +1620,7 @@
             if (!data.vocalizationReview?.items?.length) return true;
             const task = {kind, isCurrent};
             pendingVowelReview = task;
+            syncPreviewReadiness();
             const button = document.getElementById('resume-vowel-review');
             const status = document.getElementById('reader-status');
             const lockExports = () => {
@@ -1620,6 +1644,7 @@
                     document.getElementById('generate-questions-btn').disabled = storyPending || !currentRawStory;
                     status.textContent = kind === 'reading' ? 'Reading ready. Your nikkud choices have been applied.' : 'Worksheet ready. Your review choices have been applied.';
                     if (resumed) onResume();
+                    syncPreviewReadiness();
                 } else {
                     button.hidden = false;
                     status.textContent = 'Draft kept. Review nikkud choices before exporting or continuing.';
@@ -1752,6 +1777,8 @@
 
         document.getElementById('download-pdf-btn').addEventListener('click', printReading);
         function restoreReaderBackup(backup) {
+            previewRequirements = {questions:!!backup.worksheet, audio:!!backup.storyAudio};
+            document.body.classList.add('preview-pending');
             requests.beginStory();
             clearVowelReview();
             if (worksheetAbort) worksheetAbort.abort();
@@ -1886,6 +1913,7 @@
                 if (currentWorksheet?.placement === 'sections' || worksheetNotes.length) ReaderPagination.paginate(document.getElementById('questions-output'), worksheetNotes, document.getElementById('en-font-choice').value);
                 if (document.getElementById('toggle-line-numbers').checked) applyLineNumbers();
             }
+            syncPreviewReadiness();
         }
 
         function processTextChunk(textSegment, targetWords, isTitle) {

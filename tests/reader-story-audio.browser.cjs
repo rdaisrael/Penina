@@ -1,11 +1,11 @@
-// Local assets with simulated Azure/storage responses. No external calls.
+// Local assets with simulated Phonikud/storage responses. No external calls.
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const path=require('node:path'),fs=require('node:fs'),assert=require('node:assert/strict'),crypto=require('node:crypto');
 const core=require('../PeninaPlus-Reader/reader-core');
 const repo=path.resolve(__dirname,'..'),output=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'reader-audio-'));
 const origin='https://reader.test',id='a'.repeat(64),audioUrl='https://test.public.blob.vercel-storage.com/story.mp3';
 const text='הַסֵּפֶר\nהַיֶּלֶד קוֹרֵא סֵפֶר בַּבַּיִת.\nהוּא אוֹהֵב אֶת הַסֵּפֶר.';
-const metadata={id,voice:'en-US-BrianMultilingualNeural',title:'הַסֵּפֶר',audioUrl,sourceHash:crypto.createHash('sha256').update(text).digest('hex'),durationMs:1000};
+const metadata={id,voice:'phonikud-piper-v1',title:'הַסֵּפֶר',audioUrl,sourceHash:crypto.createHash('sha256').update(text).digest('hex'),durationMs:1000};
 const wav=Buffer.from(require('../Penina-Quizzes/question-audio').encode(new Float32Array(16000)));
 const profile={mode:'upload',words:[],verbs:[],nouns:['ספר'],adjs:[],forms:[]};
 const words=core.words(text).map(([word])=>({word,mastered:false,translation:'meaning',match:'',form:''}));
@@ -33,7 +33,7 @@ const readerResult=core.buildResult(text,core.validateAnalysis({text,words},prof
      const request=route.request().postDataJSON();requests.push(request);assert.deepEqual(request,{text});
      assert.equal(route.request().headers().accept,'text/event-stream');
      if(gate)await gate;
-     return route.fulfill({contentType:'text/event-stream',body:'data: '+JSON.stringify({type:'progress',stage:'recording'})+'\n\n: keep-alive\n\ndata: '+JSON.stringify({type:'result',status:fail?503:200,data:fail?{error:'Azure Speech has reached its usage limit. Please try again later.'}:metadata})+'\n\n'});
+     return route.fulfill({contentType:'text/event-stream',body:'data: '+JSON.stringify({type:'progress',stage:'recording'})+'\n\n: keep-alive\n\ndata: '+JSON.stringify({type:'result',status:fail?503:200,data:fail?{error:'Phonikud is busy. Please try again later.'}:metadata})+'\n\n'});
     }
     return route.fulfill({status:notFound?404:200,json:notFound?{error:'This recording could not be found.'}:metadata});
    }
@@ -75,7 +75,7 @@ const readerResult=core.buildResult(text,core.validateAnalysis({text,words},prof
   await page.locator('#include-worksheet').uncheck();await page.locator('#include-story-audio').check();
   assert.equal(await page.locator('#generate-btn').textContent(),'Generate Story, Audio Recording');
   fail=true;await page.locator('#generate-btn').click();
-  await page.getByText('Azure Speech has reached its usage limit. Please try again later.',{exact:true}).waitFor();
+  await page.getByText('Phonikud is busy. Please try again later.',{exact:true}).waitFor();
   assert.equal(await page.locator('#questions-viewport').isVisible(),false);
   assert.equal(await page.locator('.story-listening-qr').count(),0);assert(await page.locator('#create-story-audio').isEnabled());
   const generatedBeforeRetry=generationRequests.length;
@@ -129,7 +129,7 @@ const readerResult=core.buildResult(text,core.validateAnalysis({text,words},prof
   assert.equal(await page.locator('#generate-btn').textContent(),'Generate Story, Questions, Audio Recording');
   assert.equal(await page.locator('.story-listening-qr').count(),1);
   await seed();gate=new Promise(resolve=>release=resolve);await page.locator('#generate-btn').click();
-  await page.getByText('Creating and saving Brian’s recording…',{exact:true}).waitFor();
+  await page.getByText('Creating and saving the Phonikud recording…',{exact:true}).waitFor();
   await page.evaluate(()=>parseAndRenderOutput({text:currentResult.text,readerResult:currentResult}));
   release();gate=null;await page.waitForLoadState('networkidle');assert.equal(await page.locator('.story-listening-qr').count(),0);
   assert.equal(await page.locator('.story-audio-tools').isVisible(),false);

@@ -42,7 +42,7 @@ ReaderStoryAudio.createControls = function({getStory, isStoryPending, onChange, 
         if (busy || isStoryPending() || !getStory() || saved) return;
         const text = api.normalize(getStory()), request = ++run;
         busy = true; abort = new AbortController(); sync();
-        status.textContent = 'Creating and saving Brian’s recording…';
+        status.textContent = 'Creating and saving the Phonikud recording…';
         try {
             const response = await fetch(api.endpoint(),{method:'POST',credentials:'same-origin',
                 headers:{'Content-Type':'application/json','Accept':'text/event-stream'},body:JSON.stringify({text}),

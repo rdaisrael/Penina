@@ -1,31 +1,15 @@
 # Saved Hebrew story recordings
 
-The main Reader (`PeninaPlus-Reader/index.html`) offers an **Audio Recording** checkbox immediately above Generate. When selected, Generate automatically creates audio after the new story is ready; with questions also selected, the button reads **Generate Story, Questions, Audio Recording**. It sends the title and pointed story text only, without question text, footnote numbers, translations, or HTML. The recording uses Azure's `en-US-BrianMultilingualNeural` voice. Leaving the checkbox unchecked does not call Azure. A failed recording can be retried without regenerating the story or questions.
-
-After the complete MP3 and its metadata have been saved, the Reader offers playback, download, and a listening-page link. It prints a QR code on the first question page, including integrated worksheets and PDF output. The existing QR generator is bundled locally. JSON backups retain the recording reference; restoration checks the saved story hash before adding the QR. Replacing the story clears its recording from the current preview without deleting any previously shared recording.
+Selecting **Audio Recording** before Generate creates a recording of the title and story. PP Reader sends the Hebrew text to Phonikud, including its nikud. Pointed text uses the service's diacritics mode. For a chunk without vowels, Phonikud supplies the pointing. Question text, footnotes, and translations are excluded.
 
 ## Server configuration
 
-Configure these server environment variables before using real speech generation:
+PP Reader uses the public [Phonikud TTS Space](https://huggingface.co/spaces/Phonikud/phonikud-tts) by default. Set the optional server variable `PHONIKUD_GENERATE_URL` to the full `/generate` URL of a compatible hosted instance to use that instead. The [Phonikud TTS repository](https://github.com/phonikud/phonikud-tts) identifies its license as noncommercial.
 
-- `AZURE_SPEECH_KEY`: a key from an Azure Speech resource.
-- `AZURE_SPEECH_REGION`: that same resource's region, for example `eastus`.
-- `BLOB_READ_WRITE_TOKEN`: the existing Penina Blob storage token.
+The server converts the returned PCM WAV to MP3 using the [LAME JavaScript encoder](https://github.com/zhuker/lamejs). The existing `BLOB_READ_WRITE_TOKEN` provides recording storage. Previously shared Brian and Avri recordings continue to use their saved MP3s.
 
-Keep the key server-side. No Azure key is accepted from or sent to the browser. The [Azure REST documentation](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/rest-text-to-speech) describes the regional endpoint, SSML body, authentication, and output formats. An Azure Free F0 Speech resource can be used; select its pricing tier in Azure. This code does not create an Azure account, resource, or paid plan.
+## Storage and playback
 
-## Storage and student access
+The existing reader-audio endpoint requires teacher access to generate a recording. It stores MP3s and metadata under `reader-story-audio/v1/`. The recording ID is derived from the teacher, voice, and exact story text. Anyone with the listening link or printed QR code can play the saved audio. The speech service only receives requests when creating audio. JSON backups retain the recording reference and restoration checks the saved story hash.
 
-The existing `api/game-scores` function handles `game=reader-audio`; no extra serverless function is added. POST requires a same-origin request and registered teacher access to the Reader. GET accepts only an opaque 64-character recording ID and supplies listening metadata without a login, so a student can scan the printed sheet.
-
-MP3s and metadata use the existing Blob store under `reader-story-audio/v1/`. The IDs are keyed hashes of the teacher, voice, and exact normalized text. The files are shareable: anyone with a listening link or QR can hear that story. There is no public recording index and the listening page requests no indexing. Recordings have no automatic expiry; keep the files for as long as printed QR codes must work. Storage and playback use the existing hosting/storage service, while Azure is used only to synthesize new audio.
-
-The quiz attachment implementation supplies the established Blob storage pattern. Story audio deliberately uses shareable MP3s rather than the quiz system's encrypted, authenticated five-minute WAV attachments, because printed worksheets must work without a student quiz session.
-
-## Reliability and limits
-
-Stories up to 30,000 characters are split at word boundaries into requests of at most 1,800 characters, well below Azure's ten-minute audio limit. Requests preserve nikud and escape SSML markup. Returned MP3 frames are validated and joined without per-chunk ID3/seek tables, producing one downloadable recording. Each completed part is saved so a retry after failure reuses it. The same teacher and story reuse the completed recording; simultaneous requests within one server instance share the in-flight operation. Separate server instances can still synthesize the same missing part concurrently before either saves it.
-
-The existing Reader streaming-response helper keeps the browser connection alive while audio is generated and saved. Azure calls have 45-second timeouts; generation has a 240-second budget and the browser a 270-second timeout. A disconnected browser does not discard already saved parts. No success link or printable QR is returned until the final MP3 and metadata are stored.
-
-Local checks use simulated Azure and storage responses. Actual pronunciation, Azure credentials, and hosted playback require a configured service and an explicitly authorized live check. Local implementation does not deploy or activate the feature.
+Stories up to 30,000 characters are split at word boundaries. Each finished MP3 part is saved so a retry can resume. Provider requests time out after 90 seconds, with an overall generation budget of 240 seconds. The Reader issues a printable QR code only after the recording and metadata are saved.

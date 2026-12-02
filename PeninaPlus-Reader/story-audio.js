@@ -3,9 +3,10 @@
     if (typeof module === 'object' && module.exports) module.exports = api;
     else root.ReaderStoryAudio = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function() {
-    const VOICE = 'en-US-BrianMultilingualNeural';
+    const VOICE = 'phonikud-piper-v1';
     function narrator(voice) {
-        if (voice === VOICE) return 'Brian';
+        if (voice === VOICE) return 'Phonikud';
+        if (voice === 'en-US-BrianMultilingualNeural') return 'Brian';
         if (voice === 'he-IL-AvriNeural') return 'Avri';
         return '';
     }

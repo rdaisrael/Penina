@@ -1,6 +1,6 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const crypto = require('node:crypto'), fs = require('node:fs'), vm = require('node:vm');
-const speech = require('../lib/azure-story-speech');
+const speech = require('../lib/phonikud-story-speech');
 const audio = require('../PeninaPlus-Reader/story-audio');
 const {createService} = require('../lib/reader-story-audio');
 function mp3(count = 20) {
@@ -8,32 +8,36 @@ function mp3(count = 20) {
     return Buffer.concat(Array.from({length:count},() => frame));
 }
 function config(t) {
-    for (const [key,value] of Object.entries({AZURE_SPEECH_KEY:'test-secret',AZURE_SPEECH_REGION:'eastus',BLOB_READ_WRITE_TOKEN:'test-store'})) {
+    for (const [key,value] of Object.entries({BLOB_READ_WRITE_TOKEN:'test-store'})) {
         const previous = process.env[key]; process.env[key] = value;
         t.after(() => previous === undefined ? delete process.env[key] : process.env[key] = previous);
     }
 }
-test('Azure request uses Brian in Hebrew, escaped pointed text, server credentials, and the specified MP3 encoding', async t => {
-    config(t); let request;
-    const result = await speech.synthesize('סֵפֶר & <voice> "שלום"',{fetchImpl:async (url,options) => {
-        request = {url,...options}; return new Response(mp3(),{headers:{'Content-Type':'audio/mpeg'}});
-    }});
-    assert.equal(request.url,'https://eastus.tts.speech.microsoft.com/cognitiveservices/v1');
-    assert.equal(request.headers['Ocp-Apim-Subscription-Key'],'test-secret');
-    assert.equal(request.headers['X-Microsoft-OutputFormat'],'audio-24khz-48kbitrate-mono-mp3');
-    assert.match(request.body,/name="en-US-BrianMultilingualNeural"><lang xml:lang="he-IL">/); assert.match(request.body,/סֵפֶר &amp; &lt;voice&gt; &quot;שלום&quot;/);
-    assert(request.signal instanceof AbortSignal); assert.equal(result.durationMs,480);
-    for (const [status,pattern] of [[401,/key and region/],[429,/usage limit/],[500,/temporarily unavailable/]]) {
-        await assert.rejects(speech.synthesize('ספר',{fetchImpl:async () => new Response('private upstream detail',{status})}),pattern);
+test('Phonikud receives the original nikud and its WAV audio becomes playable MP3 frames', async () => {
+    const samples = Float32Array.from({length:22050},(_,i) => Math.sin(i*0.05)*0.5);
+    const wav = Buffer.from(require('../Penina-Quizzes/question-audio').encode(samples));
+    wav.writeUInt32LE(22050,24);
+    wav.writeUInt32LE(44100,28);
+    const text = 'סֵפֶר & סָפַר';
+    for (const [input,mode] of [[text,'diacritics'],['ספר','text']]) {
+        const part = await speech.synthesize(input,{fetchImpl:async (url,request) => {
+            assert.equal(url,process.env.PHONIKUD_GENERATE_URL || 'https://phonikud-phonikud-tts.hf.space/generate');
+            assert.equal(request.body.get('mode'),mode);
+            assert.equal(request.body.get('text'),input);
+            return Response.json({audio:'data:audio/wav;base64,'+wav.toString('base64')});
+        }});
+        assert(part.durationMs >= 1000 && part.durationMs < 1200);
+        assert.deepEqual(speech.mp3Frames(part.bytes),part);
     }
-    await assert.rejects(speech.synthesize('ספר',{fetchImpl:async () => {throw Object.assign(Error('private'),{name:'TimeoutError'});}}),/too long/);
-    delete process.env.AZURE_SPEECH_KEY;
-    await assert.rejects(speech.synthesize('ספר'),/awaiting Azure Speech setup/);
+    for (const [status,pattern] of [[429,/busy/],[503,/temporarily unavailable/]]) {
+        await assert.rejects(speech.synthesize(text,{fetchImpl:async () => new Response('',{status})}),pattern);
+    }
+    await assert.rejects(speech.synthesize(text,{fetchImpl:async () => Response.json({audio:'data:audio/wav;base64,YWJj'})}),/invalid WAV/);
 });
 test('long stories keep every word and nikud; joining removes per-file tags and seek tables', () => {
     const text = 'כּוֹתֶרֶת\n' + 'יוֹם טוֹב.\n'.repeat(1000);
     const pieces = speech.chunks(text);
-    assert(pieces.length > 1); assert(pieces.every(part => part.length <= 1800));
+    assert(pieces.length > 1); assert(pieces.every(part => part.length <= 500));
     assert.equal(pieces.join(' ').replace(/\s+/g,' '),text.trim().replace(/\s+/g,' '));
     const tag = Buffer.from([73,68,51,4,0,0,0,0,0,3,1,2,3]), seek = mp3(1);
     seek.write('Info',13);
@@ -60,7 +64,7 @@ function harness() {
         return new Response(file?.body,{status:file?200:404});
     },synthesize:async () => {
         const part = calls++;
-        if (part === failPart) throw Object.assign(Error('Azure busy'),{status:503});
+        if (part === failPart) throw Object.assign(Error('Phonikud busy'),{status:503});
         return speech.mp3Frames(mp3());
     }});
     return {service,files,calls:() => calls,failPart:value => failPart = value,failManifest:value => failManifest = value};
@@ -77,7 +81,7 @@ test('saved audio survives reload and is reused; different text and teachers rec
     await assert.rejects(h.service.load('../other'),{status:404});
     for (const input of [null,'English only','ספר\x00','ס'.repeat(audio.MAX_TEXT+1)]) await assert.rejects(h.service.create('7',input),{status:400});
 });
-test('saved Avri links and backups still resolve after switching to Brian', async t => {
+test('saved Avri links and backups still resolve after switching to Phonikud', async t => {
     config(t);
     const h = harness(), text = 'סֵפֶר', id = 'a'.repeat(64);
     const current = await h.service.create('7',text);
@@ -87,10 +91,11 @@ test('saved Avri links and backups still resolve after switching to Brian', asyn
     assert.deepEqual(await h.service.load(id),legacy);
     assert(audio.validSaved({...legacy,sourceText:text},text));
     assert.equal(audio.narrator(legacy.voice),'Avri');
+    assert(audio.validSaved({...legacy,sourceText:text,voice:'en-US-BrianMultilingualNeural'},text));
 });
 test('retry resumes saved parts after provider or storage failure without billing completed parts again', async t => {
     config(t); const h = harness(), text = 'ספר\n'+'שָׁלוֹם '.repeat(500), count = speech.chunks(text).length;
-    h.failPart(1); await assert.rejects(h.service.create('7',text),/Azure busy/);
+    h.failPart(1); await assert.rejects(h.service.create('7',text),/Phonikud busy/);
     assert.equal(h.calls(),2); assert(![...h.files.keys()].some(key => key.endsWith('/recording.json')));
     h.failPart(-1); h.failManifest(true); await assert.rejects(h.service.create('7',text),/Storage unavailable/);
     const calls = h.calls(); assert.equal(calls,count+1);

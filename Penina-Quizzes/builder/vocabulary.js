@@ -152,7 +152,9 @@ function refreshVocabularyCoverage(){
     $('vocabularyWordCoverage').innerHTML=c?'<ul>'+c.words.map(w=>'<li><bdi>'+esc(w.word)+'</bdi>: '+(w.existingQuestions.length?'already in question'+(w.existingQuestions.length===1?' ':'s ')+w.existingQuestions.join(', ')+(w.existingQuestions.length>1?' — repeated in the existing draft':''):w.newQuestions.length?'planned for question '+w.newQuestions.join(', '):'not tested')+'</li>').join('')+'</ul>':'';
     vocabularyButtons();
 }
-$('vocabularyGenerate').onclick=()=>vocabularyRun(async()=>{
+$('vocabularyGenerate').onclick=async()=>{
+    let firstGeneratedIndex=null;
+    await vocabularyRun(async()=>{
     const context=vocabularyGenerationContext();
     const config={...structuredClone(vocabularySource()),existingQuestions:structuredClone(context.existingQuestions)};
     if(!Number.isInteger(config.count)||config.count<1||config.count>100)throw Error('Choose 1–100 questions.');
@@ -179,8 +181,16 @@ $('vocabularyGenerate').onclick=()=>vocabularyRun(async()=>{
     changed();render();
     vocabularyMessage(generated.length+' questions '+(context.replaced?'replaced the previous generated set':'added to your draft')+'. Each newly tested word is used once. Review the questions and answer keys, then save.');
     status('Generated '+generated.length+' editable questions. Review and save your draft before publishing.');
-    $('title').focus();
-});
+    firstGeneratedIndex=context.existing.length;
+    });
+    // Wait for run() to re-enable the editor before focusing the new questions.
+    // Like draft loading, explicitly scroll so completion is visible.
+    if(firstGeneratedIndex!==null){
+        const question=$('questions').querySelector('[data-index="'+firstGeneratedIndex+'"]');
+        question?.querySelector('textarea')?.focus({preventScroll:true});
+        question?.scrollIntoView({block:'start'});
+    }
+};
 
 renderVocabulary();
 

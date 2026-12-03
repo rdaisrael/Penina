@@ -6,7 +6,7 @@ const code=fs.readFileSync(path.join(__dirname,'../Penina-Quizzes/builder/vocabu
 function source(){return {rows:Array.from({length:15},(_,i)=>({word:'word'+i,definition:'definition'+i,definitionDistractors:['old definition'+i],wordDistractors:['old word'+i]})),count:15,types:['choice'],wordBank:true,direction:'ltr'};}
 function harness(api){
  const elements=new Map(),types=['text','choice','multi','match','gaps','order'].map(value=>({value,checked:false}));
- const $=id=>{if(!elements.has(id))elements.set(id,{value:'',textContent:'',innerHTML:'',checked:false,disabled:false,hidden:false,listeners:{},addEventListener(name,fn){this.listeners[name]=fn;},querySelectorAll(selector){return id==='vocabularyPanel'&&selector==='input,textarea,select,button'?[...elements.values()]:id==='vocabularyTypes'?types.filter(t=>selector==='input:checked'?t.checked:true):[];},focus(){this.focused=true;}});return elements.get(id);};
+ const $=id=>{if(!elements.has(id))elements.set(id,{value:'',textContent:'',innerHTML:'',checked:false,disabled:false,hidden:false,listeners:{},querySelector(){return null;},addEventListener(name,fn){this.listeners[name]=fn;},querySelectorAll(selector){return id==='vocabularyPanel'&&selector==='input,textarea,select,button'?[...elements.values()]:id==='vocabularyTypes'?types.filter(t=>selector==='input:checked'?t.checked:true):[];},focus(){this.focused=true;}});return elements.get(id);};
  const state={changes:0,confirmed:[],status:'',error:null};
  const ctx={$,QuizVocabularyPlan:planner,quiz:{title:'My original quiz',questions:[{type:'text',prompt:'Existing question'}],vocabulary:source()},busy:false,connected:true,structuredClone,console,
   esc:v=>String(v).replaceAll('<','&lt;'),changed:()=>{state.changes++;ctx.refreshVocabularyCoverage();},status:message=>state.status=message,confirm:message=>{state.confirmed.push(message);return state.confirm!==false;},api:async(action,body)=>action==='vocabulary-coverage'?{coverage:state.coverage??planner.analyze(body,body.existingQuestions)}:api(action,body),
@@ -156,3 +156,15 @@ test('Combined import limit preserves existing materials and pasted input',async
  assert.match(h.state.error,/50 source items/);
  assert.equal(JSON.stringify(h.ctx.quiz),before);assert.equal(h.$('vocabularyPaste').value,'keep this');
 });
+
+ test('Successful generation reveals new questions only after the editor is enabled',async()=>{
+ const h=harness(async()=>({questions:[{type:'text',prompt:'Generated'}]}));
+ const actions=[];
+ h.$('questions').querySelector=selector=>{
+   assert.equal(h.ctx.busy,false);
+   assert.equal(selector,'[data-index="1"]');
+   return {querySelector:()=>({focus:()=>actions.push('focus')}),scrollIntoView:()=>actions.push('scroll')};
+ };
+ await h.$('vocabularyGenerate').onclick();
+ assert.deepEqual(actions,['focus','scroll']);
+ });

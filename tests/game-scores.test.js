@@ -54,3 +54,14 @@ test('Identity changes do not refresh an older session over the new sign-in',asy
  }
  assert.deepEqual(touched,['activity']);
 });
+test('Extension grade reads require access to the Quizzes app',async()=>{
+ const ctx={module:{exports:{}},require:name=>{
+  if(name==='../lib/teacher-apps')return {requireApps:async(req,apps)=>{assert.deepEqual(Array.from(apps),['quizzes']);throw Object.assign(Error('App denied'),{status:403});}};
+  return ()=>{throw Error('Must not dispatch a denied extension request');};
+ }};
+ vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../api/game-scores.js'),'utf8'),ctx);
+ for(const action of ['extension-assignments','extension-grades']){
+  const res={setHeader(){},status(code){this.code=code;return this;},json(){}};
+  await ctx.module.exports({method:'POST',query:{game:'quiz-account'},body:{action}},res);assert.equal(res.code,403);
+ }
+});

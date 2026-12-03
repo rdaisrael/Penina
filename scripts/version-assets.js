@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {createHash} = require('node:crypto');
 const {versionReferences} = require('../lib/asset-urls');
-const excluded = new Set(['node_modules', 'api', 'lib', 'tests', 'scripts', 'docs', 'cloudflare', 'archive']);
+const excluded = new Set(['node_modules', 'api', 'lib', 'tests', 'scripts', 'docs', 'cloudflare', 'archive', 'extensions']);
 function publicFiles(root, relative = '') {
     return fs.readdirSync(path.join(root, relative), {withFileTypes:true}).flatMap(entry => {
         if (entry.name.startsWith('.') || excluded.has(entry.name.toLowerCase())) return [];

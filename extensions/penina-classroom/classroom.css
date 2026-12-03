@@ -1,0 +1,3 @@
+#penina-grade-panel{position:fixed;bottom:16px;right:20px;z-index:1000;background:#fff;color:#20343c;border:1px solid #809b9d;border-radius:10px;padding:12px 16px;box-shadow:0 2px 12px #0002;font:14px/1.4 system-ui;max-width:340px}
+#penina-grade-panel p{margin:8px 0}#penina-grade-panel button{border:1px solid #2d6668;border-radius:6px;background:#eaf5f3;color:#164d50;padding:7px 10px;cursor:pointer;margin-right:8px}#penina-grade-panel a{display:inline-block;color:#175f74;margin-top:7px}
+.penina-grade-detail{display:block;white-space:normal;font:11px/1.35 system-ui;color:#17575b;padding:4px 3px;min-width:85px;pointer-events:none}

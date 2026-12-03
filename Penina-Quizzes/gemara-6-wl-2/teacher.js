@@ -34,7 +34,7 @@ document.getElementById('chooseClass').addEventListener('submit',async event=>{
     }catch(error){connectionStatus.textContent=error.message;}finally{button.disabled=false;}
 });
 function scoreText(g) {
-    const score=g.pending ? `${g.pending} question${g.pending===1?'':'s'} awaiting correction` : `Final: ${g.total}/${g.baseMax}`;
+    const score=g.pending ? `${g.pending} question${g.pending===1?'':'s'} awaiting correction` : `Final: ${g.total}/${g.baseMax}${g.extraMax && Number.isFinite(g.baseScore)?` · Base: ${g.baseScore}/${g.baseMax} · Extra credit: +${g.extraScore}`:""}`;
     const lms=g.lmsSentAt ? 'Sent to LMS' : '';
     const student=g.studentSentAt ? 'Emailed to Student' : '';
     return [score,lms,student].filter(Boolean).join('\u2003\u2003');

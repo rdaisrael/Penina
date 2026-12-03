@@ -110,3 +110,9 @@ test('Function file-inclusion settings stay within Vercel limits and retain requ
         }
     }
 });
+test('Chrome extension scripts keep their manifest-relative paths during website builds', t => {
+    const dir=fixture(t,{'extensions/penina-classroom/popup.html':'<script src="popup.js"></script>','extensions/penina-classroom/popup.js':'const value=1;','app.js':'const app=1;'});
+    build(dir);
+    assert.equal(fs.readFileSync(path.join(dir,'extensions/penina-classroom/popup.html'),'utf8'),'<script src="popup.js"></script>');
+    assert(!publicFiles(dir).some(file=>file.startsWith('extensions/')));
+});

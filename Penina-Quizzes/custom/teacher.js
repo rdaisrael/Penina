@@ -66,7 +66,7 @@ function ungradedQuestion(q,i,answers){
 }
 function scoreText(g) {
     if(g.gradingMode==='ungraded')return 'No grade quiz'+(g.studentSentAt?' · Feedback emailed to student':'')+(g.classroomReturnedAt?' · Returned in Classroom':g.studentSentAt?' · Classroom return pending':'');
-    const score=g.pending ? `${g.pending} question${g.pending===1?'':'s'} awaiting correction` : `Final: ${g.total}/${g.baseMax}`;
+    const score=g.pending ? `${g.pending} question${g.pending===1?'':'s'} awaiting correction` : `Final: ${g.total}/${g.baseMax}${g.extraMax && Number.isFinite(g.baseScore)?` · Base: ${g.baseScore}/${g.baseMax} · Extra credit: +${g.extraScore}`:""}`;
     const lms=g.lmsSentAt ? 'Sent to LMS' : '';
     const student=g.studentSentAt ? 'Emailed to Student' : '';
     return [score,g.pointsChanged?'Potential points changed — review and resend grades':'',lms,student].filter(Boolean).join('\u2003\u2003');
@@ -153,7 +153,7 @@ function renderResultsGrid() {
     students.sort(QuizCorrection.compareStudents);
     document.getElementById('resultsRows').innerHTML=students.map(student=>{
         const record=student.record,g=record?.grading;
-        const grade=!g?'Not submitted':g.pending?`${g.pending} awaiting correction`:`${g.total} / ${g.baseMax}`;
+        const grade=!g?'Not submitted':g.pending?`${g.pending} awaiting correction`:`${g.total} / ${g.baseMax}${g.extraMax && Number.isFinite(g.baseScore)?` · Base: ${g.baseScore} · Extra: +${g.extraScore}`:""}`;
         const items=new Map(g?[...g.automatic,...g.manual].map(item=>[item.index,item]):[]);
         const name=record?`<a href="#submission-${esc(record.id)}" data-submission="${esc(record.id)}">${esc(student.name)}</a>`:esc(student.name);
         return `<tr><th scope="row">${name}</th><td>${esc(grade)}</td>`+questions.map((q,index)=>{

@@ -19,7 +19,7 @@
         // Classroom also exposes the numeric score on its Edit grade button,
         // with the possible points in the assignment column header.
         const grades=labels.map(s=>s.match(/^\s*(\d+(?:\.\d+)?)\s+Edit grade for\s+/)?.[1]).filter(Boolean);
-        const maxima=[...headerText.matchAll(/\bout\s+of\s+(\d+(?:\.\d+)?)/g)];
+        const maxima=[...headerText.matchAll(/out\s+of\s+(\d+(?:\.\d+)?)/g)];
         if(grades.length===1 && maxima.length===1)return grades[0]+' out of '+maxima[0][1];
         return fallback;
     }

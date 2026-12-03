@@ -27,6 +27,7 @@ test('matching requires numeric decoded identities, correct origin and course',(
 test('Classroom edit-grade labels match column maxima without guessing missing grades',()=>{
  const score={status:'graded',base:18,extra:3,total:21,max:19};
  assert.equal(M.label(score,M.gradeText(['21 Edit grade for Student'],'Quiz title out of 19')),'Base: 18/19 · Extra: +3');
+ assert.equal(M.label(score,M.gradeText(['21 Edit grade for Student'],'No due dateQuizmore_vertEditDeleteGrade allMark as completeReturn allout of 19')),'Base: 18/19 · Extra: +3');
  assert.match(M.label(score,M.gradeText(['20 Edit grade for Student'],'Quiz title out of 19')),/differs/);
  assert.equal(M.gradeText(['Add grade for Student'],'Quiz title out of 19'),'');
  assert.equal(M.gradeText(['21 Edit grade for Student'],'Quiz title'),'');

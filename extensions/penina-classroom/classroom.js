@@ -98,7 +98,9 @@
                     const id=assignments[i],score=email && rowCounts.get(studentId)===1 && counts.get(id)===1 && cells.length===assignments.length?scores.get(id)?.get(email):null;
                     const copy=cell.cloneNode(true);copy.querySelectorAll('.penina-grade-detail').forEach(e=>e.remove());
                     const labels=[copy.getAttribute('aria-label') || '',...[...copy.querySelectorAll('[aria-label]')].map(e=>e.getAttribute('aria-label'))];
-                    const gradeLabel=M.gradeText(labels,cols[i]?.textContent || '',copy.textContent);
+                    const header=cols[i];
+                    const points=header?.querySelector('[id$="-denominator"]');
+                    const gradeLabel=M.gradeText(labels,points?.textContent || header?.textContent || '',copy.textContent);
                     const text=score?M.label(score,gradeLabel):null;
                     if(!text){note?.remove();continue;}
                     if(!note){note=document.createElement('span');note.className='penina-grade-detail';cell.append(note);}

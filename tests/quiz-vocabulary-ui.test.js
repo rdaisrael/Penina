@@ -91,7 +91,7 @@ test('Generate missing targets only empty rows and preserves reviewed distractor
  await h.$('vocabularyMissing').onclick();
  assert.equal(h.state.confirmed.length,0);assert.deepEqual(Array.from(h.ctx.quiz.vocabulary.rows[0].definitionDistractors),['old definition0']);assert.deepEqual(Array.from(h.ctx.quiz.vocabulary.rows[1].definitionDistractors),['new']);
 });
-test('Saved-list conflicts block replacement until resolved; import preserves choices and questions',async()=>{
+test('Saved-list conflicts block addition until resolved; import preserves choices and questions',async()=>{
  const h=harness(async action=>{assert.equal(action,'import-vocabulary-library');return {rows:[{word:'שלום',definition:'peace',definitionDistractors:['chair'],wordDistractors:[]}],conflicts:[{index:0,word:'שלום',definitions:['peace','hello']}],warnings:[]};});
  h.$('vocabularyLibrary').querySelectorAll=()=>[{value:'my-list'}];
  const select={value:'',dataset:{vocabConflict:'0'}};
@@ -99,7 +99,7 @@ test('Saved-list conflicts block replacement until resolved; import preserves ch
  await h.$('vocabularyLibraryImport').onclick();
  await h.$('vocabularyLibraryApply').onclick();assert.match(h.state.error,/every conflicting/);assert.equal(h.ctx.quiz.vocabulary.rows.length,15);
  select.value='1';await h.$('vocabularyLibraryApply').onclick();
- assert.equal(h.ctx.quiz.vocabulary.rows[0].definition,'hello');assert.deepEqual(Array.from(h.ctx.quiz.vocabulary.rows[0].definitionDistractors),['chair']);assert.equal(h.ctx.quiz.questions.length,1);
+ assert.equal(h.ctx.quiz.vocabulary.rows[15].definition,'hello');assert.deepEqual(Array.from(h.ctx.quiz.vocabulary.rows[15].definitionDistractors),['chair']);assert.equal(h.ctx.quiz.questions.length,1);
 });
 
 function useRealVocabulary(h,n=15){
@@ -134,4 +134,25 @@ test('Cancelled or failed replacement leaves original questions and checkpoint i
  const before=JSON.stringify(h.ctx.quiz);h.state.confirm=false;await h.$('vocabularyGenerate').onclick();assert.equal(JSON.stringify(h.ctx.quiz),before);
  h.state.confirm=true;fail=true;await h.$('vocabularyGenerate').onclick();assert.equal(h.state.error,'Batch failed');assert.equal(JSON.stringify(h.ctx.quiz),before);
  fail=false;await h.$('vocabularyGenerate').onclick();assert.equal(h.ctx.quiz.forwardOnlyFrom,null);
+});
+
+for(const standalone of [true,false])test('Pasted terms work '+(standalone?'alone':'with existing flashcards'),async()=>{
+ const row={word:'extra',definition:'added',definitionDistractors:[],wordDistractors:[]};
+ const h=harness(async()=>({rows:[row]}));
+ if(standalone)delete h.ctx.quiz.vocabulary;
+ const before=structuredClone(h.ctx.quiz.vocabulary?.rows||[]);
+ h.$('vocabularyPaste').value='extra,added';
+ await h.$('vocabularyImport').onclick();
+ assert.equal(h.state.error,null);
+ assert.equal(JSON.stringify(h.ctx.quiz.vocabulary.rows),JSON.stringify([...before,row]));
+ assert.equal(h.state.confirmed.length,0);assert.equal(h.$('vocabularyPaste').value,'');
+});
+test('Combined import limit preserves existing materials and pasted input',async()=>{
+ const h=harness(async()=>({rows:source().rows}));
+ h.ctx.quiz.vocabulary.rows=Array(40).fill(source().rows[0]);
+ h.$('vocabularyPaste').value='keep this';
+ const before=JSON.stringify(h.ctx.quiz);
+ await h.$('vocabularyImport').onclick();
+ assert.match(h.state.error,/50 source items/);
+ assert.equal(JSON.stringify(h.ctx.quiz),before);assert.equal(h.$('vocabularyPaste').value,'keep this');
 });

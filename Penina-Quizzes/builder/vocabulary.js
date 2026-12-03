@@ -44,14 +44,19 @@ $('vocabularyFile').addEventListener('change',async event=>{
     await vocabularyRun(async()=>{
         const text=await file.text();
         $('vocabularyPaste').value=text;
-        vocabularyMessage('File loaded. Choose Load vocabulary table to review it.');
+        vocabularyMessage('File loaded. Choose Add words to review table to review it.');
     });
 });
+function appendVocabularyRows(rows){
+    const source=vocabularySource();
+    if(source.rows.length+rows.length>50)throw Error('Use up to 50 source items in total. Remove some rows before adding these materials.');
+    quiz.vocabulary={...source,rows:[...source.rows,...rows]};
+}
 $('vocabularyImport').onclick=()=>vocabularyRun(async()=>{
     const {rows}=await api('import-vocabulary',{text:$('vocabularyPaste').value});
-    if(vocabularySource().rows.length && !confirm('Replace the current vocabulary table and its distractors? Existing quiz questions will stay as they are.'))return;
-    quiz.vocabulary={...vocabularySource(),rows};changed();renderVocabulary();
-    vocabularyMessage(rows.length+' words loaded. Generate distractors, or enter your own in the table.');
+    appendVocabularyRows(rows);changed();renderVocabulary();
+    $('vocabularyPaste').value='';$('vocabularyFile').value='';
+    vocabularyMessage(rows.length+' words added. Generate distractors, or enter your own in the table.');
 });
 $('vocabularyRows').addEventListener('input',event=>{
     if(busy || quiz.published)return;
@@ -207,7 +212,6 @@ $('vocabularyLibraryApply').onclick=()=>vocabularyRun(async()=>{
         const conflict=pendingVocabularyImport.conflicts.find(c=>c.index===Number(select.dataset.vocabConflict));
         rows[conflict.index].definition=conflict.definitions[Number(select.value)];
     }
-    if(vocabularySource().rows.length && !confirm('Replace the current vocabulary table and its distractors with the reviewed lists? Existing quiz questions will stay as they are.'))return;
-    quiz.vocabulary={...vocabularySource(),rows};clearVocabularyImport();changed();renderVocabulary();
-    vocabularyMessage(rows.length+' items loaded with saved pictures and distractors. Review the table and use Generate missing distractors for empty cells. Save draft to keep your changes.');
+    appendVocabularyRows(rows);clearVocabularyImport();changed();renderVocabulary();
+    vocabularyMessage(rows.length+' items added with saved pictures and distractors. Review the table and use Generate missing distractors for empty cells. Save draft to keep your changes.');
 });

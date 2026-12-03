@@ -20,13 +20,14 @@
 <div id="vocabularyConflicts" hidden></div>
 <button id="vocabularyLibraryApply" class="secondary" type="button" hidden>Load reviewed lists</button>
 </div>
-<h3>Or upload or paste a two-column list</h3>
+<h3>And/or upload or paste a two-column list</h3>
+<p>Use this on its own or together with your flashcard sets. Load your reviewed sets and add uploaded or pasted words in either order; each adds to the review table below. Up to 50 source items total.</p>
 <p><a href="quiz-vocabulary-template.csv" download>Download quiz vocabulary template (CSV)</a></p>
 <p class="hint">Fill in Word and Definition, one pair per row. Replace the example rows. This is a simpler template than the Vocab Builder workbook. For an Excel workbook, copy its two relevant columns and paste below, or export them as CSV.</p>
 <label>Upload a word list<input id="vocabularyFile" type="file" accept=".csv,.tsv,.txt,.md,text/csv,text/tab-separated-values,text/plain,text/markdown"></label>
 <p class="hint">Use one word–definition pair per line. Separate the two columns with a comma (שלום,peace) or a tab (copy two columns from Excel or Google Sheets). A two-column Markdown table also works. In CSV, put definitions containing commas in quotation marks: שלום,&quot;peace, hello&quot;. Semicolons and dashes are not column separators. Excel workbook uploads are not supported here.</p>
 <label>Paste words and definitions<textarea id="vocabularyPaste" maxlength="100000" placeholder="word&#9;definition&#10;שלום&#9;peace&#10;אור&#9;light"></textarea></label>
-<button id="vocabularyImport" class="secondary" type="button">Load vocabulary table</button>
+<button id="vocabularyImport" class="secondary" type="button">Add words to review table</button>
 </section>
 <section id="vocabularyReview" hidden><h2>2. Review questions and distractors</h2>
 <p>For Hebrew terms, enter English translations and distractors. For English terms, enter Hebrew translations and distractors. Knowledge questions keep their original wording and correct answer; choose either saved distractor language for each question. Edit any cell; put one distractor on each line. Generated questions use only the distractors in that term’s row. Matching includes paired terms and definitions, plus distractors.</p>

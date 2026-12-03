@@ -26,7 +26,7 @@ function fixture(req){
    if(httpFailure)return route.fulfill(httpFailure);
    const data=fixture(req);
    for(const q of data.questions){q.words=reader.words(q.sentence).map(([word])=>({word,mastered:true,translation:reader.normalizeWord(word)==='במחברת'?'in the notebook':'subject',match:reader.normalizeWord(word)==='במחברת'?'מחברת':'__pronoun__',form:'',prefix:reader.normalizeWord(word)==='במחברת'?'ב':'',isName:false}));q.phrases=[];}
-   return route.fulfill({status:fail?502:200,contentType:'application/json',body:JSON.stringify(fail?{error:'Test service unavailable'}:data)}).catch(()=>{});
+   return route.fulfill({status:fail?502:200,contentType:fail?'application/json':'text/event-stream',body:fail?JSON.stringify({error:'Test service unavailable'}):'data: '+JSON.stringify({type:'progress',stage:'generation'})+'\n\n: keep-alive\n\ndata: '+JSON.stringify({type:'result',status:200,data})+'\n\n'}).catch(()=>{});
   }
   const file=path.join(repo,decodeURIComponent(url.pathname),url.pathname.endsWith('/')?'index.html':'');
   try{await route.fulfill({path:file});}catch{await route.abort();}
@@ -112,7 +112,7 @@ function fixture(req){
   assert.equal(await page.locator('#student-sheet').innerHTML(),before,'specific validation/service failures preserve the previous worksheet');
   assert.equal(await page.locator('#generate').isEnabled(),true);
  }
- for(const [status,message] of [[502,'gateway error (HTTP 502)'],[504,'timed out on the server (HTTP 504)'],[200,'unreadable response (HTTP 200)']]){
+ for(const [status,message] of [[520,'gateway error (HTTP 520)'],[502,'gateway error (HTTP 502)'],[504,'timed out on the server (HTTP 504)'],[200,'unreadable response (HTTP 200)']]){
   httpFailure={status,contentType:'text/html',body:'<!doctype html><title>Gateway response</title><p>Upstream response</p>'};
   await page.locator('#generate').click();
   await page.waitForFunction(message=>document.getElementById('generation-status').textContent.includes(message),message);

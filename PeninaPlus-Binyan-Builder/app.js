@@ -9,9 +9,43 @@
     function status(id,message,error=false){$(id).textContent=message;$(id).classList.toggle('error',error);}
     function serviceError(response){
         if([408,504].includes(response.status))return `The worksheet request timed out on the server (HTTP ${response.status}). Please try again.`;
-        if(response.status===502)return 'The worksheet server returned a gateway error (HTTP 502). Please try again; your workbook and selections are still available.';
+        if([502,520].includes(response.status))return `The worksheet server returned a gateway error (HTTP ${response.status}). Please try again; your workbook and selections are still available.`;
         return `The worksheet service returned an unreadable response (HTTP ${response.status}). Please try again.`;
     }
+    // Use Reader’s event framing; only a final checked result can become a worksheet.
+    async function readWorksheetStream(response) {
+        const interrupted = () => new Error(`The worksheet connection ended before the result arrived. Please try again; your workbook and selections are still available.`);
+        const reader = response.body?.getReader();
+        if (!reader) throw interrupted();
+        const decoder = new TextDecoder();
+        let buffer = '', dataLines = [];
+        try {
+            while (true) {
+                let chunk;
+                try {chunk = await reader.read();}
+                catch (error) {if (error.name === 'AbortError') throw error; throw interrupted();}
+                if (chunk.done) throw interrupted();
+                buffer += decoder.decode(chunk.value, {stream:true});
+                let newline;
+                while ((newline = buffer.indexOf('\n')) !== -1) {
+                    const line = buffer.slice(0, newline).replace(/\r$/, '');
+                    buffer = buffer.slice(newline + 1);
+                    if (line.startsWith('data:')) dataLines.push(line.slice(5).trimStart());
+                    else if (line === '' && dataLines.length) {
+                        let event;
+                        try {event = JSON.parse(dataLines.join('\n'));} catch {throw interrupted();}
+                        dataLines = [];
+                        if (event?.type === 'result' && Number.isInteger(event.status) && event.status >= 200 && event.status < 600) return event;
+                        if (event?.type !== 'progress' || typeof event.stage !== 'string') throw interrupted();
+                    }
+                }
+            }
+        } finally {
+            await reader.cancel().catch(() => {});
+            reader.releaseLock();
+        }
+    }
+
     function dirty(){
         generationVersion++;reviewUI.cancel();controller?.abort();controller=null;busy=false;
         if(result)$('preview-label').textContent='Previous worksheet';
@@ -173,9 +207,12 @@
         status('generation-status','Building and checking your worksheet. This may take a few minutes.');
         const timeout=setTimeout(()=>active.abort(),285000);
         try{
-            const response=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...input,action:'binyan-worksheet'}),signal:active.signal});
-            let data;try{data=await response.json();}catch(error){if(error.name==='AbortError')throw error;throw new Error(serviceError(response));}
-            if(!response.ok)throw new Error(typeof data?.error==='string'?data.error:serviceError(response));
+            const response=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json','Accept':'text/event-stream'},body:JSON.stringify({...input,action:'binyan-worksheet'}),signal:active.signal});
+            let data,responseStatus=response.status;
+            if(response.ok&&response.headers?.get('content-type')?.split(';')[0].trim()==='text/event-stream'){
+                const event=await readWorksheetStream(response);data=event.data;responseStatus=event.status;
+            }else try{data=await response.json();}catch(error){if(error.name==='AbortError')throw error;throw new Error(serviceError(response));}
+            if(!response.ok||responseStatus>=400||data?.error)throw new Error(typeof data?.error==='string'?data.error:serviceError(response));
             core.validateResult(data,input);
             if(version!==generationVersion)return;
             const prepared={...window.BinyanVocabulary.prepare(data,input),request:input};

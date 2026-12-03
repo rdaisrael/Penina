@@ -35,3 +35,13 @@ test('the browser still aborts stalled work and preserves the preceding workshee
     assert.doesNotMatch(h.elements['generation-status'].textContent,/fewer questions/);
     assert.equal(h.timers.size,0);
 });
+
+const streamContext=vm.createContext({TextDecoder});
+vm.runInContext(source.slice(source.indexOf('    async function readWorksheetStream'),source.indexOf('    function dirty()')),streamContext);
+test('worksheet stream handles split Hebrew bytes and rejects interrupted results',async()=>{
+    const payload=': keep-alive\n\ndata: '+JSON.stringify({type:'progress',stage:'generation'})+'\r\n\r\ndata: '+JSON.stringify({type:'result',status:200,data:{answer:'לִכְתּוֹב'}})+'\n\n';
+    const stream=new ReadableStream({start(controller){for(const byte of new TextEncoder().encode(payload))controller.enqueue(Uint8Array.of(byte));controller.close();}});
+    const result=await streamContext.readWorksheetStream(new Response(stream));
+    assert.equal(result.data.answer,'לִכְתּוֹב');
+    await assert.rejects(streamContext.readWorksheetStream(new Response('data: {"type":"progress","stage":"generation"}\n\n')),/connection ended/);
+});

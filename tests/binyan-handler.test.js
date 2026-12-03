@@ -11,6 +11,7 @@ const candidate={lessons:[],questions:core.plan(core.validateRequest(input)).map
 }))};
 function handler(generate,verify){
     const messages=[],generationMessages=[],context={module:{exports:{}},console:{error:(...args)=>messages.push(args),info:(...args)=>generationMessages.push(args)},require(name){
+        if(name==='./reader-stream')return require('../lib/reader-stream');
         if(name==='./openai-text')return {generateOpenAIText:generate};
         if(name==='./binyan-worksheet')return {generateWorksheet:(input,generate,unused,options)=>generateWorksheet(input,generate,verify,options)};
         if(name==='../PeninaPlus-Binyan-Builder/core')return core;
@@ -51,4 +52,23 @@ test('successful worksheet and invalid request handling remain unchanged',async(
     assert.doesNotMatch(JSON.stringify(generationMessages),/כתב|כָּ|write|answer|root/);
     await run({method:'POST',body:{...input,pairs:['פיעל שלם|הווה']}},res);
     assert.equal(res.code,400);assert.match(res.body.error,/marked X/);assert.equal(messages.length,0);
+});
+
+test('streamed worksheet sends progress before generation and returns checked output or a specific error',async()=>{
+    const {EventEmitter}=require('node:events');
+    for(const fail of [false,true]){
+        const res=Object.assign(new EventEmitter(),response(),{chunks:[],write(chunk){this.chunks.push(chunk);},end(chunk){this.write(chunk);}});
+        const {run}=handler(async()=>{
+            assert.match(res.chunks.join(''),/"type":"progress"/);
+            assert.doesNotMatch(res.chunks.join(''),/"type":"result"/);
+            if(fail)throw new Error('Provider unavailable');
+            return JSON.stringify(candidate);
+        },async()=>{});
+        await run({method:'POST',headers:{accept:'text/event-stream'},body:input},res);
+        const event=JSON.parse(res.chunks.at(-1).slice(6));
+        assert.equal(event.type,'result');assert.equal(event.status,fail?503:200);
+        if(fail)assert.equal(event.data.error,'Provider unavailable');
+        else assert.equal(event.data.questions.length,6);
+        assert.equal(res.listenerCount('close'),0);
+    }
 });

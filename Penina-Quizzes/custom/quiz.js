@@ -116,7 +116,7 @@ function showReceipt() {
     document.getElementById('answerFeedback').innerHTML=questions.map((q,i)=>{
         if(q.type==='section')return sectionContent(q);
         number++;
-        const result=q.type==='text' || q.type==='recording' || q.type==='gaps' && q.wordBank===false?null:automatic.get(i);
+        const result=automatic.get(i);
         const key=result?.correctAnswers;
         const review=key && !result.correct?`<div class="response-review">${['match','gaps','order'].includes(q.type)?key.map((expected,j)=>{
             const actual=submission.answers[i][j] || '',right=actual===expected;

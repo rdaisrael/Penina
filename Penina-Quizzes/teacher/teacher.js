@@ -54,7 +54,7 @@ function pointsAnswerKey(q){
     const heading=document.createElement('h3');heading.textContent=['text','recording'].includes(q.type)?'Model answer':'Correct answers';panel.append(heading);
     const summary=document.createElement('p');summary.className='points-answer-count';panel.append(summary);
     if(q.type==='text' || q.type==='recording'){
-        summary.textContent=(q.type==='recording'?'Recorded answer':'Written response')+' · teacher graded';
+        summary.textContent=(q.type==='recording'?'Recorded answer':'Written response')+(q.type==='text' && q.correctionMode==='computer'?' · computer corrected':' · teacher graded');
         const answer=document.createElement('p');answer.className='points-answer-text';answer.dir='auto';answer.textContent=q.answer || 'No model answer provided.';panel.append(answer);return panel;
     }
     const answers=Array.isArray(q.answer)?q.answer:[];

@@ -43,3 +43,16 @@ fieldset{border:0;padding:0;margin:0}select{max-width:100%;padding:10px;border:1
 
 .section-paragraph{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8}
 .section-content .prompt{white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* Keep physical key order LTR even when the answer is Hebrew. */
+.written-control{margin-bottom:20px;min-width:0}
+.hebrew-keyboard{max-width:680px;margin-top:12px;padding:12px;border:1px solid #aac5b9;border-radius:12px;background:#f0f5f1;direction:ltr}
+.hebrew-keyboard p{margin:0 0 10px;font-size:14px}
+.hebrew-keyboard-row{display:flex;justify-content:flex-start;gap:4px;margin:5px 0;direction:ltr}
+.hebrew-keyboard-row button{flex:0 1 48px;min-width:0;min-height:44px;padding:4px 0;font:24px David,system-ui,sans-serif;touch-action:manipulation}
+.hebrew-keyboard-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:10px}
+.hebrew-keyboard-actions button{padding:8px 12px;min-height:44px;touch-action:manipulation}
+@media(max-width:420px){.hebrew-keyboard{padding:6px}.hebrew-keyboard-row{gap:3px}.hebrew-keyboard-row button{font-size:21px}}
+
+.hebrew-keyboard-row:nth-of-type(3){padding-left:2%}
+.hebrew-keyboard-row:nth-of-type(4){padding-left:5%}

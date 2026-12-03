@@ -64,9 +64,9 @@ const QuizPicture = (() => {
     }
     function removeMarker(q,index){
         if(q.pictureGroup || !q.image?.markers || !Number.isInteger(index) || index<0 || index>=q.image.markers.length)throw Error('Choose a marker in this picture question.');
-        q.image.markers.splice(index,1);q.pictureAnswers?.splice(index,1);
+        q.image.markers.splice(index,1);q.pictureAnswers?.splice(index,1);q.pictureAlternateAnswers?.splice(index,1);
         if(q.markerIndex===index)delete q.markerIndex;else if(q.markerIndex>index)q.markerIndex--;
-        if(!q.image.markers.length){delete q.image.markers;delete q.pictureAnswers;q.image.marker=null;}
+        if(!q.image.markers.length){delete q.image.markers;delete q.pictureAnswers;delete q.pictureAlternateAnswers;q.image.marker=null;}
     }
     function setMarker(questions,q,marker,index=q.markerIndex ?? 0){
         if(q.image.targets){q.image.targets[index]={...q.image.targets[index],...structuredClone(marker)};q.image.marker=q.image.targets[0];return;}

@@ -1,0 +1,43 @@
+const test=require('node:test'),assert=require('node:assert/strict');
+const model=require('../lib/quiz-builder-model'),scoring=require('../Penina-Quizzes/custom/scoring');
+const question={type:'text',prompt:'Translate peace',points:2,answer:'שלום',alternateAnswers:['peace']};
+const quiz=q=>({title:'Written answers',questions:[q]});
+test('written correction defaults to teacher and computer keys survive validation without leaking to students',()=>{
+ const manual=model.validateQuiz(quiz(question),true);
+ assert.equal(manual.questions[0].correctionMode,'teacher');
+ assert.equal(model.grade(manual,[['שלום']]).pending,1);
+ const automatic=model.validateQuiz(quiz({...question,correctionMode:'computer'}),true);
+ assert.equal(model.grade(automatic,[['שלום']]).total,2);
+ assert.equal(model.grade(automatic,[[' PEACE ']]).total,2);
+ assert.equal(model.grade(automatic,[['wrong']]).total,0);
+ assert.equal(model.grade(automatic,[['']]).total,0);
+ assert.equal(model.grade(automatic,[['שלום']],{overrides:{0:1}}).total,1);
+ const safe=model.publicQuestions(automatic)[0];
+ assert.equal(safe.correctionMode,'computer');assert.equal(safe.answer,undefined);assert.equal(safe.alternateAnswers,undefined);
+ assert.equal(scoring.feedback(automatic.questions,[['PEACE']],true)[0].correct,true);
+ assert.deepEqual(scoring.feedback(automatic.questions,[['wrong']],true)[0].correctAnswers,['שלום']);
+ assert.equal(model.validAnswers(automatic,[['שלום']]),true);
+ assert.equal(model.validAnswers(automatic,[['peace']]),true);
+});
+test('computer correction validates keys while drafts, manual and no grade quizzes allow empty answers',()=>{
+ const q={...question,correctionMode:'computer',answer:''};
+ assert.throws(()=>model.validateQuiz(quiz(q),true),/enter a correct answer/);
+ assert.doesNotThrow(()=>model.validateQuiz(quiz(q)));
+ assert.doesNotThrow(()=>model.validateQuiz(quiz({...q,correctionMode:'teacher'}),true));
+ const ungraded=model.validateQuiz({...quiz(q),gradingMode:'ungraded'},true);
+ assert.equal(model.grade(ungraded,[['anything']]).total,null);
+ assert.throws(()=>model.validateQuiz(quiz({...question,correctionMode:'invalid'})),/choose teacher or computer/);
+ assert.throws(()=>model.validateQuiz(quiz({...question,alternateAnswers:[42]})),/alternate answers/);
+});
+test('computer correction handles marker-specific alternatives and per-response points',()=>{
+ const q={...question,correctionMode:'computer',pictureQuestion:true,pictureResponseMode:'markers',pictureAnswers:['שלום','ספר'],pictureAlternateAnswers:[['peace'],['book']],image:{src:'data:image/png;base64,AAAA',alt:'Objects',markers:[{x:.2,y:.2},{x:.8,y:.8}]},scoringMode:'response'};
+ const validated=model.validateQuiz(quiz(q),true);
+ assert.equal(model.grade(validated,[['PEACE','ספר']]).total,4);
+ assert.equal(model.grade(validated,[['peace','peace']]).total,2);
+ assert.equal(scoring.feedback(validated.questions,[['peace','wrong']])[0].partial,true);
+ assert.equal(model.publicQuestions(validated)[0].pictureAlternateAnswers,undefined);
+ assert.equal(scoring.score({...q,scoringMode:'total'},['peace','wrong']),0);
+ assert.equal(scoring.score({...q,scoringMode:'total'},['שלום','book']),2);
+ const picture=require('../Penina-Quizzes/picture');picture.removeMarker(q,0);
+ assert.deepEqual(q.pictureAlternateAnswers,[['book']]);
+});

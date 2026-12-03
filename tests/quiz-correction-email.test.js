@@ -32,3 +32,21 @@ test('Ungraded feedback uses the existing saved-recipient delivery, timeout, and
  assert.notEqual(h.calls[0].options.headers['Idempotency-Key'],h.calls[2].options.headers['Idempotency-Key']);
  await assert.rejects(harness(false).send(data),/did not accept/);
 });
+const paperFixture=()=>({...fixture(),grading:{paper:true,pending:0,baseScore:16,extraScore:3,total:19,baseMax:20,extraMax:4,automatic:[],manual:[],feedback:'Well done <student>!'}});
+test('Paper email shows base then extra credit then total, without fabricated question corrections',()=>{
+ const data=paperFixture(),result=correctedTest(data);assert.equal(result.subject,'Paper Quiz Scores: Hebrew quiz');
+ for(const content of [result.text,result.html]){
+  assert(content.indexOf('Base points: 16/20')<content.indexOf('Extra credit: +3'));
+  assert(content.indexOf('Extra credit: +3')<content.indexOf('Total: 19/20'));
+  assert.doesNotMatch(content,/Explain the rule|SECRET KEY|Teacher override|Your answer/);
+ }
+ assert.match(result.html,/Well done &lt;student&gt;!/);
+ for(const [baseScore,extraScore,total] of [[0,0,0],[20,3,23]])assert.match(correctedTest({...data,grading:{...data.grading,baseScore,extraScore,total}}).text,new RegExp('Total: '+total+'/20'));
+ assert.throws(()=>correctedTest({...data,grading:{...data.grading,total:99}}),/valid paper quiz scores/);
+});
+test('Paper emails reuse saved recipient, stable retry keys, and provider failure handling',async()=>{
+ const h=harness(),data=paperFixture();await h.send(data);await h.send(data);
+ assert.deepEqual(JSON.parse(h.calls[0].options.body).to,['student@school.org']);assert.equal(h.calls[0].options.headers['Idempotency-Key'],h.calls[1].options.headers['Idempotency-Key']);
+ data.grading.extraScore=4;data.grading.total=20;await h.send(data);assert.notEqual(h.calls[0].options.headers['Idempotency-Key'],h.calls[2].options.headers['Idempotency-Key']);
+ await assert.rejects(harness(false).send(data),/did not accept/);
+});

@@ -326,7 +326,7 @@ QuizQuestionAudio.bind(document,async record=>{
 });
 
 function paperFields(g={},email='') {
-    return `<label>School email<input name="email" type="email" maxlength="254" readonly autocomplete="off" placeholder="Filled from the class roster" value="${esc(email)}"><span class="muted">Filled automatically from Google Classroom.</span></label><div class="paper-points"><label>Base points earned<input name="baseScore" type="number" min="0" max="1000000" step="0.01" required value="${g.baseScore ?? ''}"></label><label>Extra-credit points earned<input name="extraScore" type="number" min="0" max="1000000" step="0.01" required value="${g.extraScore ?? 0}"></label></div><label>Teacher feedback<textarea name="feedback" maxlength="2000">${esc(g.feedback || '')}</textarea></label><button type="submit">Save paper scores</button> <button type="submit" name="sendToClassroom">Save and send draft to Classroom</button>`;
+    return `<label>School email<input name="email" type="email" maxlength="254" readonly autocomplete="off" placeholder="Filled from the class roster" value="${esc(email)}"><span class="muted">Filled automatically from Google Classroom.</span></label><div class="paper-points"><label>Base points earned<input name="baseScore" type="number" min="0" max="1000000" step="0.01" required value="${g.baseScore ?? ''}"></label><label>Extra-credit points earned<input name="extraScore" type="number" min="0" max="1000000" step="0.01" required value="${g.extraScore ?? 0}"></label></div><label>Teacher feedback<textarea name="feedback" maxlength="2000">${esc(g.feedback || '')}</textarea></label><button type="submit">Save paper scores</button> <button type="submit" name="sendToClassroom">Save and send draft to Classroom</button> <button type="submit" name="emailStudent">Save and email scores</button><p class="muted">Email shows base points, extra credit, then the total, followed by your feedback.</p>`;
 }
 function renderPaperEntry(){
     const panel=document.getElementById('paperEntry');
@@ -350,8 +350,8 @@ document.addEventListener('submit',async event=>{
     event.preventDefault();if(!entry.reportValidity())return;
     const record=records.find(r=>r.id===entry.dataset.id),message=entry.querySelector('.saveStatus');
     const body={action:'paper-save',courseId:record?.courseId || document.getElementById('reportClass').value,studentId:record?.sub || entry.elements.studentId.value,
-        pointsRevision:record?.grading.pointsRevision ?? pointsRevision,baseScore:Number(entry.elements.baseScore.value),extraScore:Number(entry.elements.extraScore.value),feedback:entry.elements.feedback.value,sendToClassroom:event.submitter?.name==='sendToClassroom'};
-    const controls=[...entry.querySelectorAll('input,textarea,select,button')];controls.forEach(el=>el.disabled=true);message.textContent='Saving paper scores…';
+        pointsRevision:record?.grading.pointsRevision ?? pointsRevision,baseScore:Number(entry.elements.baseScore.value),extraScore:Number(entry.elements.extraScore.value),feedback:entry.elements.feedback.value,emailStudent:event.submitter?.name==='emailStudent',sendToClassroom:event.submitter?.name==='sendToClassroom'};
+    const controls=[...entry.querySelectorAll('input,textarea,select,button')];controls.forEach(el=>el.disabled=true);message.textContent=body.emailStudent?'Saving and emailing paper scores…':'Saving paper scores…';
     try{
         const response=await fetch(SUBMISSIONS_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
         const result=await response.json();if(!response.ok)throw Error(result.error || 'Paper scores could not be saved.');
@@ -359,7 +359,7 @@ document.addEventListener('submit',async event=>{
         const card=document.getElementById('submission-'+result.id);
         const target=card?.querySelector('.saveStatus') || status;
         if(card){card.open=true;card.scrollIntoView({block:'nearest'});}
-        target.textContent='Paper scores saved. '+(result.classroomError?'Classroom: '+result.classroomError:result.classroom?'Draft grade saved to Classroom: '+result.classroom.score+'/'+result.classroom.maxPoints+'.':'');
+        target.textContent='Paper scores saved. '+(result.emailError?'Email not sent: '+result.emailError+' Your scores are saved; retry Save and email scores.':result.email?'Score email accepted for delivery to '+result.email.to+'. ':'')+(result.classroomError?'Classroom: '+result.classroomError:result.classroom?'Draft grade saved to Classroom: '+result.classroom.score+'/'+result.classroom.maxPoints+'.':'');
     }catch(error){message.textContent=error.message+' Your entries remain in the fields.';}
     finally{controls.forEach(el=>el.disabled=false);}
 });

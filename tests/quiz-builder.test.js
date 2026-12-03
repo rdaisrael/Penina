@@ -1089,3 +1089,16 @@ test('Missing roster email prompts reconnection without trusting a typed email o
  assert.equal(result.code,409);assert.match(result.data.error,/Reconnect Google Classroom/);
  assert.equal([...h.blobs.keys()].filter(p=>p.startsWith('quiz-attempts/')).length,0);
 });
+test('Paper score emails save first, use roster email, retain failures for retry, and invalidate sent status on edits',async()=>{
+ const h=harness(),link=await assigned(h),body={...link,action:'paper-save',courseId:'course',studentId:'student',email:'spoofed@elsewhere.test',baseScore:5,extraScore:2,feedback:'Nice work',pointsRevision:0,emailStudent:true};
+ h.state.emailFailure=true;let result=await h.call(h.submissions,h.req(body));assert.equal(result.code,200);assert(result.data.emailError);assert.equal(result.data.grading.total,7);assert.equal(result.data.grading.studentSentAt,null);assert.equal(h.state.grade,null);
+ assert.equal(h.state.emailed.record.email,'student@school.org');assert.equal(h.state.emailed.grading.paper,true);
+ let report=(await h.call(h.submissions,h.req({...link,action:'report'}))).data;assert.equal(report.submissions[0].grading.total,7);
+ h.state.emailFailure=false;result=await h.call(h.submissions,h.req(body));assert.equal(result.code,200);assert(result.data.email);assert(result.data.grading.studentSentAt);assert.equal(h.state.grade,null,'email does not update Classroom');
+ report=(await h.call(h.submissions,h.req({...link,action:'report'}))).data;assert(report.submissions[0].grading.studentSentAt);
+ result=await h.call(h.submissions,h.req({...body,emailStudent:false}));assert(result.data.grading.studentSentAt,'unchanged save preserves email status');
+ result=await h.call(h.submissions,h.req({...body,emailStudent:false,feedback:'Revised'}));assert.equal(result.data.grading.studentSentAt,null);
+ result=await h.call(h.submissions,h.req({...body,baseScore:6}));assert(result.data.grading.studentSentAt);
+ result=await h.call(h.submissions,h.req({...body,emailStudent:false,baseScore:4}));assert.equal(result.data.grading.studentSentAt,null);
+ const calls=h.state.emailCalls;assert.equal((await h.call(h.submissions,h.req({...body,sendToClassroom:true}))).code,400);assert.equal(h.state.emailCalls,calls);
+});

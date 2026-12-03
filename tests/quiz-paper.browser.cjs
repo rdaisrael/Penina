@@ -20,7 +20,7 @@ const server=http.createServer(async(req,res)=>{
    else if(action==='paper-save'){
     assert.equal(body.studentId,'paper');assert.equal(body.courseId,'course');saved.push(body);
     let record=records.find(r=>r.paper);if(!record){record={id:'d'.repeat(32),paper:true,courseId:'course',classId,className:'Test class',sub:'paper',name:'Paper Student',answers:[[],[]],submittedAt:new Date().toISOString()};records.push(record);}
-    record.email=students.find(s=>s.id===body.studentId).email;record.grading=paper.grade(quiz,{...body,savedAt:new Date().toISOString(),classroomDraft:body.sendToClassroom,lmsSentAt:body.sendToClassroom?new Date().toISOString():null});result={id:record.id,grading:record.grading,...(body.sendToClassroom?{classroom:{score:record.grading.total,maxPoints:10}}:{})};
+    record.email=students.find(s=>s.id===body.studentId).email;record.grading=paper.grade(quiz,{...body,savedAt:new Date().toISOString(),studentSentAt:body.emailStudent?new Date().toISOString():null,classroomDraft:body.sendToClassroom,lmsSentAt:body.sendToClassroom?new Date().toISOString():null});result={id:record.id,grading:record.grading,...(body.emailStudent?{email:{to:record.email,status:'accepted'}}:{}),...(body.sendToClassroom?{classroom:{score:record.grading.total,maxPoints:10}}:{})};
    }else throw Error('Unexpected action '+action);
    res.setHeader('Content-Type','application/json');return res.end(JSON.stringify(result));
   }
@@ -56,6 +56,9 @@ const server=http.createServer(async(req,res)=>{
  assert.equal(saved[2].courseId,'course','all-class edits keep their original assignment');
  await page.screenshot({path:'/tmp/penina-paper-desktop.png',fullPage:true});
  await page.setViewportSize({width:390,height:844});await page.screenshot({path:'/tmp/penina-paper-mobile.png',fullPage:true});
+ await card.getByRole('button',{name:'Save and email scores',exact:true}).click();
+ await page.waitForFunction(()=>document.querySelector('#submission-'+ 'd'.repeat(32)+' .saveStatus')?.textContent.includes('Score email accepted for delivery'));
+ assert.equal(saved[3].emailStudent,true);assert.equal(saved[3].sendToClassroom,false);assert.match(await card.locator('summary').textContent(),/Emailed to Student/);
  noGrade=true;await page.reload();await page.waitForFunction(()=>document.getElementById('reportHeading').textContent==='Review responses in Penina');assert.equal(await page.locator('#paperEntry').isVisible(),false);
- assert.deepEqual(errors,[]);console.log('Paper quiz browser checks passed: mixed roster, totals, badges, editing, Classroom request, aligned CSV, all-class editing, no grade exclusion.');
+ assert.deepEqual(errors,[]);console.log('Paper quiz browser checks passed: mixed roster, totals, badges, editing, Classroom request, aligned CSV, all-class editing, paper email action and sent indicator, no grade exclusion.');
  }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}})().catch(error=>{console.error(error);process.exitCode=1;});

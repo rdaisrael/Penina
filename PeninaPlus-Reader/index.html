@@ -166,6 +166,11 @@
 
         .button-group { display: flex; justify-content: center; margin-top: 20px; }
         button { padding: 12px 25px; font-size: 16px; cursor: pointer; border: none; border-radius: 5px; font-weight: bold; color: white; transition: opacity 0.2s; }
+        .print-actions button { background-color: #287b38; margin: 0; }
+        #teacher-story-recordings button { background-color: #0056b3; margin: 6px 8px 6px 0; }
+        #teacher-story-recordings button[data-recording-stop] { background-color: #a12d2d; }
+        #teacher-story-recordings #save-teacher-recordings { background-color: #287b38; }
+        #print-controls-container { scroll-margin-top: 24px; }
         button:hover { opacity: 0.9; }
         button:disabled { background-color: #6c757d !important; cursor: not-allowed; } 
         
@@ -1095,9 +1100,11 @@
                 (previewRequirements.questions && !currentWorksheet) ||
                 (previewRequirements.audio && !storyAudio.getSaved())
             ));
+            const wasWaiting = document.body.classList.contains('preview-pending');
             document.body.classList.toggle('preview-pending', !!waiting);
             syncGenerateButtonLabel();
             teacherRecording.sync(!waiting);
+            if (wasWaiting && !waiting && currentResult) document.getElementById('print-controls-container').scrollIntoView({behavior:'smooth', block:'start'});
         }
         const storyAudio = ReaderStoryAudio.createControls({getStory:() => currentRawStory,
             isStoryPending:() => storyPending, onChange:renderStoryToScreen, readStream:readReaderStream});
@@ -2510,7 +2517,6 @@
                 const accepted = await resolveVowelReview(data, showWorksheet,
                     () => requests.isWorksheet(requestId) && !storyPending, undefined, worksheetAbort.signal);
                 if (accepted) status.textContent = 'Worksheet ready.';
-                qViewport.scrollIntoView({ behavior: 'smooth' });
 
             } catch (error) {
                 console.error(error);

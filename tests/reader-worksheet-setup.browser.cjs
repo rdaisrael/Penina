@@ -86,6 +86,17 @@ const repo=path.resolve(__dirname,'..');
   assert.equal(await page.locator('#story-output .section-questions').count(),0);
   assert.equal(await page.locator('#print-btn').textContent(),'Print story and questions');
   assert.equal(await page.locator('.print-actions button').count(),3);
+  for (const selector of ['#print-story-only-btn','#print-questions-only-btn','#teacher-story-recording-slots button:first-of-type']) {
+   const button=page.locator(selector).first();
+   assert.equal(await button.isEnabled(),true);
+   const background=await button.evaluate(node=>getComputedStyle(node).backgroundColor);
+   assert.equal(background,selector.includes('print-')?'rgb(40, 123, 56)':'rgb(0, 86, 179)');
+  }
+  await page.waitForFunction(()=>{
+   const top=document.getElementById('print-controls-container').getBoundingClientRect().top;
+   return top>=0 && top<100;
+  });
+  await page.screenshot({path:'/private/tmp/reader-ready-controls.png'});
   assert.equal(await page.locator('label[for="include-story-audio"]').isVisible(),false);
   assert.equal(await page.locator('#teacher-story-recording-slots section').count(),3);
   await page.locator('[name="teacher-recording-mode"][value="entire"]').check();

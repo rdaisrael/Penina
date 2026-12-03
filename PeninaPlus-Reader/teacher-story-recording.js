@@ -30,7 +30,7 @@ const TeacherStoryRecording = {
                 passage.style.whiteSpace = 'pre-line';
                 const record = document.createElement('button'); record.type = 'button';
                 record.textContent = take ? 'Record again' : 'Record audio'; record.disabled = !!capture || !ready;
-                const stop = document.createElement('button'); stop.type = 'button'; stop.textContent = 'Stop recording'; stop.hidden = true;
+                const stop = document.createElement('button'); stop.type = 'button'; stop.textContent = 'Stop recording'; stop.dataset.recordingStop = ''; stop.hidden = true;
                 const status = document.createElement('p'); status.setAttribute('role', 'status');
                 record.addEventListener('click', () => recordTake(key, record, stop, status));
                 stop.addEventListener('click', () => capture?.stop());

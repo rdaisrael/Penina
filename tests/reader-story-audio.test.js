@@ -47,7 +47,7 @@ test('long stories keep every word and nikud; joining removes per-file tags and 
     assert.equal(joined.durationMs,720); assert.equal(joined.bytes.length,30*144);
     for (const bytes of [Buffer.from('<html>Error</html>'),mp3().subarray(0,-1),Buffer.from('ID3'),mp3(25000)]) assert.throws(() => speech.mp3Frames(bytes));
 });
-function harness() {
+function harness(teacherAudio) {
     const files = new Map(); let calls = 0, failPart = -1, failManifest = false;
     const store = {
         list:async ({prefix}) => ({blobs:[...files.values()].filter(file => file.pathname.startsWith(prefix))}),
@@ -59,7 +59,7 @@ function harness() {
             files.set(pathname,file); return file;
         }
     };
-    const service = createService({store,fetchImpl:async url => {
+    const service = createService({store,teacherAudio,fetchImpl:async url => {
         const file = [...files.values()].find(file => file.url === url);
         return new Response(file?.body,{status:file?200:404});
     },synthesize:async () => {
@@ -122,4 +122,33 @@ test('backup references cannot inject links or attach audio to a different story
     assert(!audio.validSaved({...saved,id:'javascript:alert(1)'},'סֵפֶר'));
     assert(!audio.validAudioUrl('https://evil.test/file.mp3'));
     assert(!audio.validAudioUrl('https://a.public.blob.vercel-storage.com.evil.test/file.mp3'));
+});
+
+test('teacher listening pages require every owned recording, preserve paragraph order, and survive reload', async t => {
+    config(t);
+    const settings = require('../Penina-Quizzes/question-audio');
+    const bytes = Buffer.from(settings.encode(new Float32Array(16000)));
+    const recordingId = crypto.createHash('sha256').update(bytes).digest('hex');
+    const h = harness({load:async (owner,id,part) => {
+        assert.equal(owner,'7'); assert.equal(id,recordingId); assert.equal(part,0);
+        return {totalBytes:bytes.length,audio:bytes.toString('base64')};
+    }});
+    const text = 'ספר\nפסקה ראשונה\nפסקה שניה', body = {text,mode:'paragraph',recordings:[recordingId,recordingId]};
+    const result = await h.service.createTeacher('7',body);
+    assert.equal(result.voice,'teacher-v1');
+    assert.deepEqual(result.clips.map(clip => clip.label),['Paragraph 1','Paragraph 2']);
+    assert.equal(result.durationMs,2000);
+    assert.deepEqual(await h.service.load(result.id),result);
+    assert.deepEqual(await h.service.createTeacher('7',body),result);
+    assert(audio.validSaved({id:result.id,voice:result.voice,sourceText:text},text));
+    const entire = await h.service.createTeacher('7',{text,mode:'entire',recordings:[recordingId]});
+    assert.equal(entire.clips.length,1); assert.notEqual(entire.id,result.id);
+    await assert.rejects(h.service.createTeacher('7',{...body,recordings:[recordingId]}),{status:400});
+    await assert.rejects(h.service.createTeacher('7',{...body,mode:'invalid'}),{status:400});
+    const denied = harness({load:async () => {throw Object.assign(Error('Not owned'),{status:400});}});
+    await assert.rejects(denied.service.createTeacher('other',body),{status:400});
+    assert.equal(denied.files.size,0);
+    const corrupt = harness({load:async () => ({totalBytes:bytes.length,audio:Buffer.alloc(bytes.length).toString('base64')})});
+    await assert.rejects(corrupt.service.createTeacher('7',body),{status:400});
+    assert.equal(corrupt.files.size,0);
 });

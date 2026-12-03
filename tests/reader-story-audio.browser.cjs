@@ -45,8 +45,9 @@ const readerResult=core.buildResult(text,core.validateAnalysis({text,words},prof
   await page.goto(origin+'/PeninaPlus-Reader/index.html');
   assert.equal(await page.locator('.story-audio-tools').isVisible(),false);
   assert.equal(await page.locator('#include-story-audio').isChecked(),false);
-  const option=await page.locator('.story-audio-option').boundingBox(),generate=await page.locator('#generate-btn').boundingBox();
-  assert.ok(option.y+option.height<=generate.y,'recording checkbox is above Generate');
+  assert.equal(await page.locator('.story-audio-option').isVisible(),false);
+  // Keep exercising legacy generated-audio support while its option is hidden in the product.
+  await page.locator('.story-audio-option').evaluate(node=>node.style.display='');
   await page.locator('#theme').fill('A boy reading a book');
   await page.locator('#question-count').selectOption('2');
   await page.locator('#questions-lang').selectOption('English');

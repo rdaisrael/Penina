@@ -1,0 +1,160 @@
+/* Teacher microphone capture follows the quiz builder's MediaRecorder flow. */
+const TeacherStoryRecording = {
+    create({getStory, onSaved, onChanged}) {
+        const panel = document.getElementById('teacher-story-recordings');
+        const slots = document.getElementById('teacher-story-recording-slots');
+        const choices = [...document.querySelectorAll('[name="teacher-recording-mode"]')];
+        const save = document.getElementById('save-teacher-recordings'), saveStatus = document.getElementById('teacher-recording-save-status');
+        let saving = false;
+        let story = '', ready = false, capture = null, revision = 0;
+        const takes = new Map();
+        const mode = () => choices.find(choice => choice.checked).value;
+        const parts = () => mode() === 'entire' ? [story] : story.split('\n').slice(1).map(p => p.trim()).filter(Boolean);
+        function syncSave() { save.disabled = saving || !!capture || !ready || !story || !parts().length || parts().some((_,i) => !takes.has(`${mode()}-${i}`)); }
+        function clear() {
+            revision++;
+            capture?.stop();
+            for (const take of takes.values()) URL.revokeObjectURL(take.url);
+            takes.clear();
+        }
+        function render() {
+            slots.replaceChildren();
+            if (!story) return;
+            parts().forEach((text, index) => {
+                const key = `${mode()}-${index}`, take = takes.get(key);
+                const box = document.createElement('section');
+                box.style.cssText = 'border:1px solid #dcd3c6;padding:16px;margin:12px 0;border-radius:8px';
+                const heading = document.createElement('h4');
+                heading.textContent = mode() === 'entire' ? 'Entire story' : `Paragraph ${index + 1}`;
+                const passage = document.createElement('p'); passage.dir = 'rtl'; passage.textContent = text;
+                passage.style.whiteSpace = 'pre-line';
+                const record = document.createElement('button'); record.type = 'button';
+                record.textContent = take ? 'Record again' : 'Record audio'; record.disabled = !!capture || !ready;
+                const stop = document.createElement('button'); stop.type = 'button'; stop.textContent = 'Stop recording'; stop.hidden = true;
+                const status = document.createElement('p'); status.setAttribute('role', 'status');
+                record.addEventListener('click', () => recordTake(key, record, stop, status));
+                stop.addEventListener('click', () => capture?.stop());
+                box.append(heading, passage, record, stop, status);
+                if (take) {
+                    const audio = document.createElement('audio'); audio.controls = true; audio.src = take.url;
+                    audio.setAttribute('aria-label', `${heading.textContent} recording`);
+                    const download = document.createElement('a'); download.href = take.url;
+                    download.download = `Penina-${key}.${take.extension}`; download.textContent = 'Download recording';
+                    box.append(audio, download);
+                }
+                slots.append(box);
+            });
+            syncSave();
+        }
+        async function recordTake(key, button, stopButton, status) {
+            if (capture || saving || !ready) return;
+            if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+                status.textContent = 'Microphone recording is not supported in this browser.'; return;
+            }
+            const version = revision;
+            let stream, recorder, timer;
+            capture = {stop:() => {}}; syncSave();
+            choices.forEach(choice => choice.disabled = true);
+            slots.querySelectorAll('button').forEach(node => node.disabled = true);
+            try {
+                document.querySelectorAll('audio').forEach(audio => audio.pause());
+                status.textContent = 'Allow microphone access to begin recording…';
+                stream = await navigator.mediaDevices.getUserMedia({audio:true});
+                if (version !== revision || !ready) return;
+                const mime = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus'].find(type => MediaRecorder.isTypeSupported(type));
+                recorder = new MediaRecorder(stream, {...(mime ? {mimeType:mime} : {}), audioBitsPerSecond:64000});
+                const chunks = [];
+                const stopped = new Promise((resolve, reject) => {
+                    recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+                    recorder.onerror = () => reject(Error('Recording stopped unexpectedly. Please try again.'));
+                    recorder.onstop = () => resolve(new Blob(chunks, {type:chunks[0]?.type || mime || 'audio/webm'}));
+                });
+                capture.stop = () => { if (recorder.state !== 'inactive') recorder.stop(); };
+                recorder.start(1000);
+                timer = setTimeout(() => capture?.stop(), QuizQuestionAudio.LIMIT_MS);
+                stopButton.hidden = false; stopButton.disabled = false;
+                status.textContent = 'Recording… Select Stop recording when finished.';
+                const blob = await stopped;
+                if (version !== revision) return;
+                if (!blob.size) throw Error('No audio was captured. Please try again.');
+                const previous = takes.get(key); if (previous) URL.revokeObjectURL(previous.url);
+                takes.set(key, {blob, url:URL.createObjectURL(blob), extension:blob.type.includes('mp4') ? 'm4a' : blob.type.includes('ogg') ? 'ogg' : 'webm'});
+                onChanged(); saveStatus.textContent = 'Save recordings to update the listening page.';
+                capture = null;
+                render();
+            } catch (error) {
+                status.textContent = error.name === 'NotAllowedError' ? 'Microphone access was denied. Allow access and try again.' : error.message;
+            } finally {
+                clearTimeout(timer);
+                if (recorder?.state === 'recording') recorder.stop();
+                stream?.getTracks().forEach(track => track.stop());
+                capture = null; stopButton.hidden = true;
+                choices.forEach(choice => choice.disabled = saving);
+                syncSave();
+                slots.querySelectorAll('button').forEach(node => node.disabled = !ready || saving);
+            }
+        }
+        async function request(body) {
+            const response = await fetch(ReaderStoryAudio.endpoint(), {method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(270000)});
+            const result = await response.json();
+            if (!response.ok) throw Error(result.error || 'The recordings could not be saved. Please try again.');
+            return result;
+        }
+        async function bytesFor(take) {
+            if (take.bytes) return take.bytes;
+            const context = new (window.AudioContext || window.webkitAudioContext)(); let decoded;
+            try { decoded = await context.decodeAudioData(await take.blob.arrayBuffer()); } finally { await context.close(); }
+            const length = Math.min(Math.round(decoded.duration * QuizQuestionAudio.RATE), QuizQuestionAudio.LIMIT_MS / 1000 * QuizQuestionAudio.RATE);
+            if (!length) throw Error('No audio was captured. Record again.');
+            const offline = new OfflineAudioContext(1,length,QuizQuestionAudio.RATE), source = offline.createBufferSource();
+            source.buffer = decoded; source.connect(offline.destination); source.start();
+            take.bytes = QuizQuestionAudio.encode((await offline.startRendering()).getChannelData(0));
+            const digest = await crypto.subtle.digest('SHA-256',take.bytes);
+            take.id = Array.from(new Uint8Array(digest),b => b.toString(16).padStart(2,'0')).join('');
+            return take.bytes;
+        }
+        save.addEventListener('click', async () => {
+            if (save.disabled) return;
+            const version = revision, text = story, selectedMode = mode(), recordings = [];
+            const selected = parts().map((_,i) => takes.get(`${selectedMode}-${i}`));
+            saving = true; syncSave(); choices.forEach(choice => choice.disabled = true);
+            slots.querySelectorAll('button').forEach(button => button.disabled = true);
+            try {
+                for (const [index,take] of selected.entries()) {
+                    saveStatus.textContent = `Saving recording ${index+1} of ${selected.length}…`;
+                    const bytes = await bytesFor(take);
+                    for (let start = 0, part = 0; start < bytes.length; start += QuizQuestionAudio.PART_BYTES, part++) {
+                        if (version !== revision) return;
+                        const slice = bytes.subarray(start,start+QuizQuestionAudio.PART_BYTES);
+                        let binary = ''; for (let at = 0; at < slice.length; at += 32768) binary += String.fromCharCode(...slice.subarray(at,at+32768));
+                        const result = await request({action:'teacher-upload',audioId:take.id,part,totalBytes:bytes.length,audio:btoa(binary)});
+                        if (start+QuizQuestionAudio.PART_BYTES < bytes.length ? !result.partSaved || result.part !== part : !result.saved || result.teacherAudio?.id !== take.id) throw Error('The recording upload did not finish. Please try again.');
+                    }
+                    recordings.push(take.id);
+                }
+                if (version !== revision) return;
+                saveStatus.textContent = 'Creating listening page…';
+                const result = await request({action:'teacher-publish',text,mode:selectedMode,recordings});
+                if (version !== revision) return;
+                if (!ReaderStoryAudio.validId(result.id) || result.voice !== 'teacher-v1') throw Error('The listening page could not be verified. Please try again.');
+                const attached = await onSaved({id:result.id,voice:result.voice,sourceText:ReaderStoryAudio.normalize(text)});
+                if (!attached && version === revision) throw Error('Recordings were saved, but their listening link could not be loaded.');
+                if (version === revision) saveStatus.textContent = 'Recordings saved. Use Open Listening Page below, or print the QR code with your questions.';
+            } catch (error) { if (version === revision) saveStatus.textContent = error.message + ' Your recordings are still here; try saving again.'; }
+            finally { saving = false; choices.forEach(choice => choice.disabled = !!capture); syncSave(); slots.querySelectorAll('button').forEach(button => button.disabled = !ready || !!capture); }
+        });
+        choices.forEach(choice => choice.addEventListener('change', () => { onChanged(); saveStatus.textContent = ''; render(); }));
+        window.addEventListener('beforeunload', event => {
+            if (capture || saving || takes.size) { event.preventDefault(); event.returnValue = ''; }
+        });
+        window.addEventListener('pagehide', () => capture?.stop());
+        return {sync(isReady) {
+            ready = isReady;
+            if (story !== getStory()) { clear(); story = getStory(); render(); }
+            syncSave();
+            panel.hidden = !ready || !story;
+            if (!ready) capture?.stop();
+            if (!capture) slots.querySelectorAll('button').forEach(node => node.disabled = !ready || saving);
+        }};
+    }
+};

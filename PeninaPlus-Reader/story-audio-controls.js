@@ -41,7 +41,8 @@ ReaderStoryAudio.createControls = function({getStory, isStoryPending, onChange, 
         saved = {id:data.id,voice:data.voice,sourceText:text};
         listen.href = api.listeningPath(data.id);
         download.href = data.audioUrl + '?download=1';
-        status.textContent = 'Recording saved. Use the player or links below to listen.';
+        download.download = data.voice === 'teacher-v1' ? 'Penina-Recording.wav' : 'Penina-Story.mp3';
+        status.textContent = data.clips?.length > 1 ? 'Recordings saved. Preview paragraph 1 here, or open the listening page for every paragraph.' : 'Recording saved. Use the player or links below to listen.';
         sync(); onChange();
     }
     async function create() {
@@ -80,6 +81,7 @@ ReaderStoryAudio.createControls = function({getStory, isStoryPending, onChange, 
         } catch(error) {
             if (request === run) status.textContent = 'The saved recording could not be restored. ' + error.message;
         } finally { if (request === run) {busy = false; abort = null; sync();} }
+        return saved?.id === value.id;
     }
     function qrBlock() {
         if (!saved || !api.validSaved(saved,getStory())) return null;

@@ -5,6 +5,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function() {
     const VOICE = 'phonikud-piper-v1';
     function narrator(voice) {
+        if (voice === 'teacher-v1') return 'your teacher';
         if (voice === VOICE) return 'Phonikud';
         if (voice === 'en-US-BrianMultilingualNeural') return 'Brian';
         if (voice === 'he-IL-AvriNeural') return 'Avri';

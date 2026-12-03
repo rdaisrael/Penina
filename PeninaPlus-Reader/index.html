@@ -390,10 +390,12 @@
                 display: none !important;
             }
 
+            body.print-questions-only #story-viewport,
             body.print-worksheet-only #story-viewport {
                 display: none !important;
             }
 
+            body.print-questions-only .worksheet-paper,
             body.print-worksheet-only .worksheet-paper {
                 page-break-before: auto !important;
             }
@@ -821,7 +823,12 @@
             <div class="button-group story-generate-controls" style="margin-bottom: 35px; margin-top: 20px;">
                 <p id="reader-status" role="status" aria-live="polite"></p>
                 <button id="resume-vowel-review" type="button" hidden>Review nikkud choices</button>
-                <label class="story-audio-option" for="include-story-audio"><input type="checkbox" id="include-story-audio"> F. Generate Audio Recording</label>
+                <label class="story-audio-option" for="include-story-audio" style="display:none"><input type="checkbox" id="include-story-audio"> F. Generate Audio Recording</label>
+                <fieldset id="teacher-recording-options">
+                    <legend>After story generation, record audio</legend>
+                    <label><input type="radio" name="teacher-recording-mode" value="paragraph" checked> Per paragraph</label>
+                    <label><input type="radio" name="teacher-recording-mode" value="entire"> Entire story</label>
+                </fieldset>
                 <button id="generate-btn" style="background-color: #0056b3; font-size: 18px; padding: 15px 40px; width: 100%; max-width: 400px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">Generate Story</button>
             </div>
 
@@ -961,7 +968,9 @@
                     <input type="checkbox" id="toggle-line-numbers"> 
                     Print Story with Line Numbers
                 </label>
-                <button id="print-btn" type="button" style="background-color: #28a745; margin: 0;">Print</button>
+                <button id="print-btn" type="button" style="background-color: #28a745; margin: 0;">Print story and questions</button>
+                <button id="print-story-only-btn" type="button">Print story only</button>
+                <button id="print-questions-only-btn" type="button">Print questions only</button>
               </div>
               <div class="download-actions">
                 <button id="download-pdf-btn" type="button" disabled style="background-color: #287b38;">Download PDF</button>
@@ -970,6 +979,13 @@
               </div>
             </div>
 
+            <section id="teacher-story-recordings" hidden aria-label="Teacher story recordings">
+                <h3>Record audio</h3>
+                <p>Record each paragraph or the entire story using the choice above. When all recordings are ready, save them to create a listening page and printable QR code. Each recording can be up to 5 minutes.</p>
+                <div id="teacher-story-recording-slots"></div>
+                <button id="save-teacher-recordings" type="button" disabled>Save recordings and create listening page</button>
+                <p id="teacher-recording-save-status" role="status"></p>
+            </section>
             <section class="story-audio-tools" aria-labelledby="story-audio-heading" hidden>
                 <h3 id="story-audio-heading">Story Recording</h3>
                 <p id="story-audio-status" role="status" aria-live="polite"></p>
@@ -1048,6 +1064,8 @@
     <script src="buffered-story-player.js"></script>
     <script src="story-audio.js"></script>
     <script src="story-audio-controls.js"></script>
+    <script src="../Penina-Quizzes/question-audio.js"></script>
+    <script src="teacher-story-recording.js"></script>
     <script>
         // ==========================================
         //               PENINA
@@ -1079,9 +1097,11 @@
             ));
             document.body.classList.toggle('preview-pending', !!waiting);
             syncGenerateButtonLabel();
+            teacherRecording.sync(!waiting);
         }
         const storyAudio = ReaderStoryAudio.createControls({getStory:() => currentRawStory,
             isStoryPending:() => storyPending, onChange:renderStoryToScreen, readStream:readReaderStream});
+        const teacherRecording = TeacherStoryRecording.create({getStory:() => currentRawStory, onSaved:value => storyAudio.restore(value), onChanged:() => { storyAudio.reset(); renderStoryToScreen(); }});
         const requests = ReaderCore.createRequestTracker();
         let worksheetAbort = null;
         let uploadedVocabA = null;
@@ -1763,27 +1783,29 @@
 
         function printWithMode(mode) {
             const qViewport = document.getElementById('questions-viewport');
-            if ((mode === 'worksheet-only' || mode === 'story-worksheet') && qViewport.style.display === 'none') {
+            if ((mode === 'worksheet-only' || mode === 'story-worksheet' || mode === 'questions-only') && qViewport.style.display === 'none') {
                 alert('Please generate a worksheet first.');
                 return;
             }
 
-            document.body.classList.remove('print-story-only', 'print-worksheet-only', 'print-story-worksheet');
+            document.body.classList.remove('print-story-only', 'print-worksheet-only', 'print-story-worksheet', 'print-questions-only');
             document.body.classList.add(`print-${mode}`);
 
             const cleanupPrintMode = () => {
-                document.body.classList.remove('print-story-only', 'print-worksheet-only', 'print-story-worksheet');
+                document.body.classList.remove('print-story-only', 'print-worksheet-only', 'print-story-worksheet', 'print-questions-only');
                 window.removeEventListener('afterprint', cleanupPrintMode);
             };
             window.addEventListener('afterprint', cleanupPrintMode);
+            renderStoryToScreen();
             window.print();
             // Keep the selected output for the entire print dialog, until afterprint.
         }
 
-        function printReading() {
+        function printReading(selection) {
             if (!currentResult) return;
             if (pendingVowelReview) { document.getElementById('resume-vowel-review').click(); return; }
             if (storyAudio.isBusy()) { alert('Please wait for the recording to finish before printing its QR code.'); return; }
+            if (selection === 'story-only' || selection === 'questions-only') { printWithMode(selection); return; }
             printWithMode(currentWorksheet ? (currentWorksheet.placement === 'sections' ? 'worksheet-only' : 'story-worksheet') : 'story-only');
         }
 
@@ -1854,6 +1876,8 @@
         });
 
         document.getElementById('print-btn').addEventListener('click', printReading);
+        document.getElementById('print-story-only-btn').addEventListener('click', () => printReading('story-only'));
+        document.getElementById('print-questions-only-btn').addEventListener('click', () => printReading('questions-only'));
 
         document.getElementById('toggle-line-numbers').addEventListener('click', function(e) {
             const marginChoice = document.getElementById('margin-choice').value;
@@ -2362,7 +2386,7 @@
             const direction = lang === 'English' ? 'ltr' : 'rtl';
             const font = document.getElementById(lang === 'English' ? 'en-font-choice' : 'font-choice').value;
             const renderQuestions = questions => questions.length ? `<div class="section-questions" dir="${direction}" style="text-align:${direction === 'ltr' ? 'left' : 'right'};font-family:${ReaderCore.escapeHtml(font)}">` + questions.map(q => `<div class="worksheet-question"><span class="worksheet-question-text">${Number(q.number) + '. ' + renderQuestionText(q.text, q.noteIds, lang === 'Hebrew' ? q.number : undefined)}</span><br>` + '<div class="write-in-line"></div>'.repeat(q.lines) + '</div><div class="worksheet-question-gap"></div>').join('') + '</div>' : '';
-            const integrated = placement === 'sections';
+            const integrated = placement === 'sections' && !document.body.classList.contains('print-questions-only');
             document.body.classList.toggle('integrated-worksheet', integrated);
             output.dir = direction;
             output.style.textAlign = direction === 'ltr' ? 'left' : 'right';

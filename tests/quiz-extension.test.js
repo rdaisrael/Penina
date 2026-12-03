@@ -29,12 +29,12 @@ function harness(){
  const module={exports:{}};
  vm.runInNewContext(fs.readFileSync(require.resolve('../lib/quiz-extension'),'utf8'),{module,require:n=>{
   if(n==='./quiz-teachers')return {registered:async()=>state.active?{userId:1}:null};
-  if(n==='./quiz-custom-submissions')return async(req,res)=>{state.reportCalls++;assert.equal(req.body.action,'report');res.status(200).json({submissions:[{email:'student@school.test',sub:'student',classId:'a'.repeat(32),grading:g}]});};
+  if(n==='./quiz-custom-submissions')return async(req,res)=>{state.reportCalls++;state.reportHeaders=req.headers;assert.equal(req.body.action,'report');res.status(200).json({submissions:[{email:'student@school.test',sub:'student',classId:'a'.repeat(32),grading:g}]});};
   throw Error(n);
  }});
  const deps={fail:(status,msg)=>{throw Object.assign(Error(msg),{status});},google:async()=>({userId:'teacher'}),read:async()=>({owner:state.owner,courseId:state.course,courseWorkId:'456',quiz:'custom-test'}),list:async()=>({blobs:[{pathname:'quiz-google/classes/'+ 'a'.repeat(32)+'.txt'}]})};
  const user={sub:'teacher',userId:1,email:'teacher@school.test'};
- const run=()=>module.exports.handle({body:{action:'extension-grades',courseId:'123',classId:'a'.repeat(32)}},user,deps);
+ const run=(req={})=>{req.body={action:'extension-grades',courseId:'123',classId:'a'.repeat(32)};return module.exports.handle(req,user,deps);};
  return {state,run};
 }
 test('endpoint rejects wrong owner/class and inactive account before reading grades',async()=>{
@@ -42,6 +42,16 @@ test('endpoint rejects wrong owner/class and inactive account before reading gra
  h.state.owner='other';await assert.rejects(h.run(),{status:403});assert.equal(h.state.reportCalls,1);
  h.state.owner='teacher';h.state.course='999';await assert.rejects(h.run(),{status:403});
  h.state.course='123';h.state.active=false;await assert.rejects(h.run(),{status:403});assert.equal(h.state.reportCalls,1);
+});
+test('report forwarding preserves real IncomingMessage origin and session headers',async()=>{
+ const {IncomingMessage}=require('node:http');
+ const req=new IncomingMessage({});
+ req.headers={origin:'https://www.penina-hebrew.org',cookie:'test-session-cookie'};
+ assert.equal({...req}.headers,undefined);
+ const h=harness();
+ await h.run(req);
+ assert.strictEqual(h.state.reportHeaders,req.headers);
+ assert.equal(req.body.action,'extension-grades');
 });
 test('Penina custom grades expose base and bonus separately after overrides',()=>{
  const model=require('../lib/quiz-builder-model');

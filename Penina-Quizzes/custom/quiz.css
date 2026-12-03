@@ -56,3 +56,6 @@ fieldset{border:0;padding:0;margin:0}select{max-width:100%;padding:10px;border:1
 
 .hebrew-keyboard-row:nth-of-type(3){padding-left:2%}
 .hebrew-keyboard-row:nth-of-type(4){padding-left:5%}
+
+.paper-badge{display:inline-block;padding:2px 8px;border:1px solid #7c6aa6;border-radius:6px;background:#f3effa;color:#4b3875;font:600 13px/1.5 system-ui,sans-serif;vertical-align:middle}.paper-points{display:flex;flex-wrap:wrap;gap:20px}.paper-points label{flex:1;min-width:180px}
+#reports .paper-correction{padding:8px 24px 24px}.paper-correction label{font-weight:600}.paper-correction .muted{display:block;font-weight:400;margin-bottom:18px}.paper-correction button{margin:8px 8px 0 0}.paper-correction button[name="sendToClassroom"]{background:white;color:#205e55;border:1px solid #8ba79f}@media(max-width:650px){#reports .paper-correction{padding:8px 12px 16px}.paper-correction button{width:100%;margin-right:0}}

@@ -1,5 +1,5 @@
 'use strict';
-let ungraded=false;
+let ungraded=false,pointsRevision=0;
 let questions, records = [],currentRoster=null,reportRequest=0;
 const form = document.getElementById('login'), status = document.getElementById('status');
 function esc(s) { return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -66,7 +66,7 @@ function ungradedQuestion(q,i,answers){
 }
 function scoreText(g) {
     if(g.gradingMode==='ungraded')return 'No grade quiz'+(g.studentSentAt?' · Feedback emailed to student':'')+(g.classroomReturnedAt?' · Returned in Classroom':g.studentSentAt?' · Classroom return pending':'');
-    const score=g.pending ? `${g.pending} question${g.pending===1?'':'s'} awaiting correction` : `Final: ${g.total}/${g.baseMax}${g.extraMax && Number.isFinite(g.baseScore)?` · Base: ${g.baseScore}/${g.baseMax} · Extra credit: +${g.extraScore}`:""}`;
+    const score=g.pending ? `${g.pending} question${g.pending===1?'':'s'} awaiting correction` : `Final: ${g.total}/${g.baseMax}${(g.extraMax || g.paper) && Number.isFinite(g.baseScore)?` · Base: ${g.baseScore}/${g.baseMax} · Extra credit: +${g.extraScore}`:""}`;
     const lms=g.lmsSentAt ? 'Sent to LMS' : '';
     const student=g.studentSentAt ? 'Emailed to Student' : '';
     return [score,g.pointsChanged?'Potential points changed — review and resend grades':'',lms,student].filter(Boolean).join('\u2003\u2003');
@@ -78,6 +78,7 @@ function render() {
     records.sort(QuizCorrection.compareStudents);
     document.getElementById('reports').innerHTML = records.map(r=>{
         const g=r.grading;let number=0;
+        if(r.paper)return `<details name="student-responses" class="card" id="submission-${esc(r.id)}"><summary>${esc(r.name)} <span class="paper-badge">Paper quiz</span> · ${esc(r.email)}<br><span id="score-${r.id}">${esc(scoreText(g))}</span></summary><p class="muted">Class: ${esc(r.className)} · Entered: ${esc(formatResultTime(r.submittedAt))}</p><form class="paper-correction" data-id="${esc(r.id)}"><p><span class="paper-badge">Paper quiz</span> Enter the totals from the marked paper. Individual answers are not recorded.</p>${paperFields(g,r.email)}<p class="saveStatus" role="status" aria-live="polite"></p></form></details>`;
         return `<details name="student-responses" class="card" id="submission-${esc(r.id)}"><summary>${esc(r.name)} · ${esc(r.email)}${ungraded?'':QuizCorrection.correctionArrow('first')}<br><span id="score-${r.id}">${esc(scoreText(g))}</span></summary><p class="muted">Class: ${esc(r.className || 'Earlier submission')} · Submitted: ${esc(formatResultTime(r.submittedAt))} · Receipt: ${esc(r.id)}</p>${ungraded?'<p class="reviewStatus" role="status"></p>':''}<form class="correction" data-grading-mode="${ungraded?'ungraded':'graded'}" data-id="${r.id}" data-classroom-draft="${g.classroomDraft===true}">${questions.map((q,i)=>{
             if(q.type==='section')return `<section class="section-content"><p class="muted">Title/Section Page</p>${q.prompt?`<h2 class="review-prompt" dir="${q.direction==='rtl'?'rtl':'ltr'}">${esc(q.prompt)}</h2>`:''}${q.content?`<p class="section-paragraph" dir="${q.direction==='rtl'?'rtl':'ltr'}">${esc(q.content)}</p>`:''}${q.image?QuizPicture.render(q):''}${QuizQuestionAudio.render(q)}</section>`;
             number++;
@@ -90,21 +91,23 @@ function render() {
 function renderSummary() {
     if(ungraded){document.getElementById('summaryPanel').hidden=true;return;}
     renderResultsGrid();
+    const online=records.filter(r=>!r.paper);
     document.getElementById('summaryPanel').hidden=false;
-    document.getElementById('summaryCaption').textContent=records.length?`${records.length} submitted quiz${records.length===1?'':'zes'}. Counts and percentages update when you save corrections.`:'No submissions yet. Percentages will appear after students submit.';
+    document.getElementById('summaryCaption').textContent=records.length?`${online.length} online quiz${online.length===1?'':'zes'}. Counts and percentages update when you save corrections.`:'No submissions yet. Percentages will appear after students submit.';
     let number=0;
     document.getElementById('summaryRows').innerHTML=questions.map((q,index)=>{
         if(q.type==='section')return '';
         number++;
         const counts={correct:0,incorrect:0,partial:0,pending:0};
-        for(const r of records){const item=[...r.grading.automatic,...r.grading.manual].find(v=>v.index===index);counts[resultState(item)]++;}
+        for(const r of online){const item=[...r.grading.automatic,...r.grading.manual].find(v=>v.index===index);counts[resultState(item)]++;}
         const parts=renderPartSummary({...q,number},index);
         const matches=q.type==='match' && !parts?`<div class="summary-matches"><span>Correct matches:</span><ul>${q.items.map((word,i)=>`<li><bdi dir="auto">${esc(word)}</bdi> — <bdi dir="auto">${esc(q.answer[i])}</bdi></li>`).join('')}</ul></div>`:'';
         return `<tr><th scope="row"><span>Q${number}${q.extraCredit?' · Extra credit':''}</span><div class="summary-prompt" dir="auto">${esc(q.prompt)}</div>${matches}</th>${Object.values(counts).map(n=>`<td>${summaryCount(n)}</td>`).join('')}</tr>${parts}`;
     }).join('');
 }
 function summaryCount(n) {
-    return `${n} (${records.length?Math.round(n/records.length*1000)/10+'%':'—'})`;
+    const total=records.filter(r=>!r.paper).length;
+    return `${n} (${total?Math.round(n/total*1000)/10+'%':'—'})`;
 }
 function renderPartSummary(q,index) {
     // Written answers have only a question-level teacher mark, not per-part correctness.
@@ -117,11 +120,11 @@ function renderPartSummary(q,index) {
         const selected=q.type==='multi' && q.answer.includes(answer);
         const label=q.type==='match'?`Part ${part+1}`:q.type==='gaps'?`Blank ${part+1}`:q.type==='order'?`Position ${part+1}`:`Choice ${part+1}`;
         const key=q.type==='match'?`<bdi dir="auto">${esc(q.items[part])}</bdi> — <bdi dir="auto">${esc(answer)}</bdi>`:`<bdi dir="auto">${esc(answer)}</bdi>${q.type==='multi'?` — ${selected?'Select':'Leave unselected'}`:''}`;
-        const correct=records.filter(record=>{
+        const correct=records.filter(record=>!record.paper).filter(record=>{
             const responses=record.answers?.[index] || [];
             return q.type==='multi'?responses.includes(answer)===selected:responses[part]===answer;
         }).length;
-        return [`<tr><th scope="row"><span class="summary-part-label">${label}</span><span class="summary-part-answer">${key}</span></th><td data-result="correct">${summaryCount(correct)}</td><td data-result="incorrect">${summaryCount(records.length-correct)}</td></tr>`];
+        return [`<tr><th scope="row"><span class="summary-part-label">${label}</span><span class="summary-part-answer">${key}</span></th><td data-result="correct">${summaryCount(correct)}</td><td data-result="incorrect">${summaryCount(records.filter(r=>!r.paper).length-correct)}</td></tr>`];
     }).join('');
     return `<tr class="summary-breakdown"><td colspan="5"><div class="summary-parts"><p class="summary-parts-heading">Q${q.number ?? index+1} · Breakdown by part</p><table class="summary-parts-table" aria-label="Question ${q.number ?? index+1} breakdown by part"><thead><tr><th scope="col">Part / correct answer</th><th scope="col">Correct</th><th scope="col">Wrong</th></tr></thead><tbody>${parts}</tbody></table></div></td></tr>`;
 }
@@ -153,11 +156,12 @@ function renderResultsGrid() {
     students.sort(QuizCorrection.compareStudents);
     document.getElementById('resultsRows').innerHTML=students.map(student=>{
         const record=student.record,g=record?.grading;
-        const grade=!g?'Not submitted':g.pending?`${g.pending} awaiting correction`:`${g.total} / ${g.baseMax}${g.extraMax && Number.isFinite(g.baseScore)?` · Base: ${g.baseScore} · Extra: +${g.extraScore}`:""}`;
+        const grade=!g?'Not submitted':g.pending?`${g.pending} awaiting correction`:`${g.total} / ${g.baseMax}${(g.extraMax || g.paper) && Number.isFinite(g.baseScore)?` · Base: ${g.baseScore} · Extra: +${g.extraScore}`:""}`;
         const items=new Map(g?[...g.automatic,...g.manual].map(item=>[item.index,item]):[]);
         const name=record?`<a href="#submission-${esc(record.id)}" data-submission="${esc(record.id)}">${esc(student.name)}</a>`:esc(student.name);
-        return `<tr><th scope="row">${name}</th><td>${esc(grade)}</td>`+questions.map((q,index)=>{
+        return `<tr><th scope="row">${name}${record?.paper?' <span class="paper-badge">Paper quiz</span>':''}</th><td>${esc(grade)}</td>`+questions.map((q,index)=>{
             if(q.type==='section')return '';
+            if(record?.paper)return '<td title="Paper quiz — individual answers not recorded" aria-label="Paper quiz — individual answers not recorded">—</td>';
             const item=items.get(index),state=record?resultState(item):'missing';
             const points=state==='missing'?'':state==='pending'?'Teacher will correct':`${item.score} / ${item.max}`;
             const description=`${labels[state]}${points?' · '+points:''}`;
@@ -176,19 +180,20 @@ function renderRoster(roster) {
     rows.innerHTML=[...roster.students].sort(QuizCorrection.compareStudents).map(s=>{
         const submission=submissions.get(s.submissionId),graded=submission?.grading.savedAt && submission.grading.pending===0;
         const name=submission?`<a href="#submission-${esc(submission.id)}" data-submission="${esc(submission.id)}">${esc(s.name)}</a>`:esc(s.name);
-        return `<tr><th scope="row">${name}</th><td><span class="roster-status">${labels[s.status]}</span></td><td>${s.startedAt?esc(formatResultTime(s.startedAt)):'—'}</td><td>${s.submittedAt?esc(formatResultTime(s.submittedAt)):'—'}</td>${ungraded?'':`<td>${graded?'<span class="graded-check" role="img" aria-label="Graded" title="Graded">✓</span>':'<span aria-label="Not graded">—</span>'}</td><td>${submission?.grading.lmsSentAt?'<span class="graded-check" role="img" aria-label="Sent to LMS" title="Sent to LMS">✓</span>':'—'}</td>`}<td>${submission?.grading.studentSentAt?'<span class="graded-check" role="img" aria-label="Emailed to student" title="Emailed to student">✓</span>':'—'}</td></tr>`;
+        return `<tr><th scope="row">${name}${submission?.paper?' <span class="paper-badge">Paper quiz</span>':''}</th><td><span class="roster-status">${labels[s.status]}</span></td><td>${s.startedAt?esc(formatResultTime(s.startedAt)):'—'}</td><td>${s.submittedAt?esc(formatResultTime(s.submittedAt)):'—'}</td>${ungraded?'':`<td>${graded?'<span class="graded-check" role="img" aria-label="Graded" title="Graded">✓</span>':'<span aria-label="Not graded">—</span>'}</td><td>${submission?.grading.lmsSentAt?'<span class="graded-check" role="img" aria-label="Sent to LMS" title="Sent to LMS">✓</span>':'—'}</td>`}<td>${submission?.grading.studentSentAt?'<span class="graded-check" role="img" aria-label="Emailed to student" title="Emailed to student">✓</span>':'—'}</td></tr>`;
     }).join('') || `<tr><td colspan="${ungraded?5:7}">No students are enrolled in this class.</td></tr>`;
 }
 async function loadReport() {
     const requestId=++reportRequest,button=form.querySelector('button[type="submit"]');button.disabled=true;
+    document.getElementById('paperEntry').hidden=true;currentRoster=null;
     status.textContent='Loading roster and results…';document.getElementById('reports').replaceChildren();document.getElementById('export').hidden=true;document.getElementById('summaryPanel').hidden=true;document.getElementById('rosterPanel').hidden=true;records=[];
     try {
         const response=await fetch(SUBMISSIONS_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'report',courseId:document.getElementById('reportClass').value || undefined})});
         const result=await response.json();if(requestId!==reportRequest)return;if(!response.ok)throw new Error(result.error || 'Results could not be loaded.');
-        setGradingMode(result.gradingMode);questions=result.questions;records=result.submissions;document.querySelector('h1').textContent=result.title;
+        pointsRevision=result.pointsRevision || 0;setGradingMode(result.gradingMode);questions=result.questions;records=result.submissions;document.querySelector('h1').textContent=result.title;
         document.getElementById('recordingRetention').hidden=!questions.some(q=>q.type==='recording');
         status.textContent=`${records.length} submission${records.length===1?'':'s'}. ${ungraded?'No grade quiz. Open a submission to review answers.':'Open a submission to review answers and mark written and recorded answers.'}`;
-        document.getElementById('export').hidden=!records.length;currentRoster=result.roster;render();renderRoster(currentRoster);renderSummary();
+        document.getElementById('export').hidden=!records.length;currentRoster=result.roster;render();renderRoster(currentRoster);renderSummary();renderPaperEntry();
     }catch(error){if(requestId===reportRequest)status.textContent=error.message;}
     finally{if(requestId===reportRequest)button.disabled=false;}
 }
@@ -268,8 +273,8 @@ document.getElementById('export').addEventListener('click',()=>{
     const columns = gradedQuestions.map((q,i)=>`${i+1}. ${q.extraCredit?'[Extra credit] ':''}${q.prompt}`);
     // Prevent answers or names being interpreted as spreadsheet formulas.
     const csvCell = v => { let s = String(v); if (/^[\s]*[=+\-@]/.test(s)) s = "'" + s; return '"'+s.replace(/"/g,'""')+'"'; };
-    const answerValues=r=>r.answers.flatMap((values,i)=>questions[i].type==='section'?[]:[questions[i].type==='recording'?(values[0]?'Recorded answer (listen in teacher tools)':'(No recording)'):values.join(' | ')]);
-    const rows = ungraded?[['Name','School email','Submitted at (Eastern Time)','Receipt','Teacher feedback',...columns],...records.map(r=>[r.name,r.email,formatResultTime(r.submittedAt),r.id,r.grading.feedback,...answerValues(r)])]:[['Name','School email','Submitted at (Eastern Time)','Receipt','Automatic points',...gradedQuestions.flatMap((q,i)=>(q.type==='text'&&q.correctionMode!=='computer'||q.type==='recording'||q.type==='gaps'&&q.wordBank===false)?['Q'+(i+1)+' points']:[]),'Final score','Questions awaiting correction','Teacher feedback',...columns],...records.map(r=>[r.name,r.email,formatResultTime(r.submittedAt),r.id,r.grading.automaticScore,...r.grading.manual.map(q=>q.score??''),r.grading.total??'',r.grading.pending,r.grading.feedback,...answerValues(r)])];
+    const answerValues=r=>r.paper?gradedQuestions.map(()=>''):r.answers.flatMap((values,i)=>questions[i].type==='section'?[]:[questions[i].type==='recording'?(values[0]?'Recorded answer (listen in teacher tools)':'(No recording)'):values.join(' | ')]);
+    const rows = ungraded?[['Name','School email','Submitted at (Eastern Time)','Receipt','Teacher feedback',...columns],...records.map(r=>[r.name,r.email,formatResultTime(r.submittedAt),r.id,r.grading.feedback,...answerValues(r)])]:[['Name','School email','Submitted at (Eastern Time)','Receipt','Method','Base points','Extra-credit points','Automatic points',...gradedQuestions.flatMap((q,i)=>(q.type==='text'&&q.correctionMode!=='computer'||q.type==='recording'||q.type==='gaps'&&q.wordBank===false)?['Q'+(i+1)+' points']:[]),'Final score','Questions awaiting correction','Teacher feedback',...columns],...records.map(r=>[r.name,r.email,formatResultTime(r.submittedAt),r.id,r.paper?'Paper quiz':'Online',r.grading.baseScore??'',r.grading.extraScore??'',r.paper?'':r.grading.automaticScore,...(r.paper?gradedQuestions.filter(q=>q.type==='text'&&q.correctionMode!=='computer'||q.type==='recording'||q.type==='gaps'&&q.wordBank===false).map(()=>''):r.grading.manual.map(q=>q.score??'')),r.grading.total??'',r.grading.pending,r.grading.feedback,...answerValues(r)])];
     const url = URL.createObjectURL(new Blob(['\uFEFF'+rows.map(row=>row.map(csvCell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
     const a = document.createElement('a'); a.href = url; a.download = 'PP-Quiz-submissions.csv'; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
 });
@@ -318,4 +323,49 @@ for(const tableId of ['rosterRows','resultsRows'])document.getElementById(tableI
 QuizQuestionAudio.bind(document,async record=>{
     const response=await fetch('/api/game-scores?game=quiz-builder',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(record),signal:AbortSignal.timeout(45000)});
     const result=await response.json();if(!response.ok)throw Error(result.error || 'The teacher recording could not be loaded.');return result;
+});
+
+function paperFields(g={},email='') {
+    return `<label>School email<input name="email" type="email" maxlength="254" readonly autocomplete="off" placeholder="Filled from the class roster" value="${esc(email)}"><span class="muted">Filled automatically from Google Classroom.</span></label><div class="paper-points"><label>Base points earned<input name="baseScore" type="number" min="0" max="1000000" step="0.01" required value="${g.baseScore ?? ''}"></label><label>Extra-credit points earned<input name="extraScore" type="number" min="0" max="1000000" step="0.01" required value="${g.extraScore ?? 0}"></label></div><label>Teacher feedback<textarea name="feedback" maxlength="2000">${esc(g.feedback || '')}</textarea></label><button type="submit">Save paper scores</button> <button type="submit" name="sendToClassroom">Save and send draft to Classroom</button>`;
+}
+function renderPaperEntry(){
+    const panel=document.getElementById('paperEntry');
+    panel.hidden=ungraded || !currentRoster?.assigned;
+    if(panel.hidden)return;
+    const entry=document.getElementById('paperForm');
+    entry.elements.studentId.innerHTML='<option value="">Choose a student</option>'+currentRoster.students.filter(s=>s.status==='not-started').sort(QuizCorrection.compareStudents).map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
+    entry.elements.studentId.onchange=()=>{
+        const student=currentRoster?.students.find(s=>s.id===entry.elements.studentId.value);
+        entry.elements.email.value=student?.email || '';
+        entry.querySelector('.saveStatus').textContent=student && !student.email?'Reconnect Google Classroom to allow access to class email addresses, then reload the roster.':'';
+        document.getElementById('reconnectPaperClassroom').hidden=!student || !!student.email;
+    };
+    document.getElementById('paperFields').innerHTML=paperFields();
+    document.getElementById('reconnectPaperClassroom').hidden=!currentRoster.students.some(s=>!s.email);
+    entry.querySelector('.saveStatus').textContent=entry.elements.studentId.options.length===1?'No students are available for new paper entries. Edit saved paper scores in the student cards below.':'';
+}
+document.addEventListener('submit',async event=>{
+    const entry=event.target;
+    if(!entry.matches('.paper-correction'))return;
+    event.preventDefault();if(!entry.reportValidity())return;
+    const record=records.find(r=>r.id===entry.dataset.id),message=entry.querySelector('.saveStatus');
+    const body={action:'paper-save',courseId:record?.courseId || document.getElementById('reportClass').value,studentId:record?.sub || entry.elements.studentId.value,
+        pointsRevision:record?.grading.pointsRevision ?? pointsRevision,baseScore:Number(entry.elements.baseScore.value),extraScore:Number(entry.elements.extraScore.value),feedback:entry.elements.feedback.value,sendToClassroom:event.submitter?.name==='sendToClassroom'};
+    const controls=[...entry.querySelectorAll('input,textarea,select,button')];controls.forEach(el=>el.disabled=true);message.textContent='Saving paper scores…';
+    try{
+        const response=await fetch(SUBMISSIONS_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+        const result=await response.json();if(!response.ok)throw Error(result.error || 'Paper scores could not be saved.');
+        await loadReport();
+        const card=document.getElementById('submission-'+result.id);
+        const target=card?.querySelector('.saveStatus') || status;
+        if(card){card.open=true;card.scrollIntoView({block:'nearest'});}
+        target.textContent='Paper scores saved. '+(result.classroomError?'Classroom: '+result.classroomError:result.classroom?'Draft grade saved to Classroom: '+result.classroom.score+'/'+result.classroom.maxPoints+'.':'');
+    }catch(error){message.textContent=error.message+' Your entries remain in the fields.';}
+    finally{controls.forEach(el=>el.disabled=false);}
+});
+
+document.getElementById('reconnectPaperClassroom').addEventListener('click',async event=>{
+    const button=event.currentTarget;button.disabled=true;
+    try{const result=await accountRequest('login',{role:'teacher',portal:true,reconnect:true});location.assign(result.url);}
+    catch(error){document.getElementById('paperForm').querySelector('.saveStatus').textContent=error.message;button.disabled=false;}
 });

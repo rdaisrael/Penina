@@ -55,7 +55,7 @@ function harness(){
   if(url.endsWith('/courseWork/work'))return {data:{...state.work,state:state.draft?'DRAFT':'PUBLISHED',maxPoints:state.work.maxPoints}};
   if(url.endsWith('/courseWork')){if(method==='POST'){state.work={...data,id:'work',associatedWithDeveloper:true};return {data:state.work};}return {data:{courseWork:state.work?[state.work]:[]}};}
   if(url.includes('/teachers/')){if(!state.teacher || !url.endsWith('/owner'))throw {response:{status:404}};return {data:{userId:'owner'}};}
-  if(url.endsWith('/students')){if(state.rosterFailure)throw {response:{status:403}};const students=[{userId:'student',profile:{name:{fullName:'Alex Student'}}},{userId:'student2',profile:{name:{fullName:'Blair Student'}}},{userId:'student3',profile:{name:{fullName:'Casey Student'}}}];return {data:params.pageToken?{students:students.slice(2)}:{students:students.slice(0,2),nextPageToken:'next'}};}
+  if(url.endsWith('/students')){if(state.rosterFailure)throw {response:{status:403}};const students=[{userId:'student',profile:{emailAddress:state.missingRosterEmail?'':(state.rosterEmail || 'student@school.org'),name:{fullName:'Alex Student'}}},{userId:'student2',profile:{emailAddress:'student2@school.org',name:{fullName:'Blair Student'}}},{userId:'student3',profile:{emailAddress:'student3@school.org',name:{fullName:'Casey Student'}}}];return {data:params.pageToken?{students:students.slice(2)}:{students:students.slice(0,2),nextPageToken:'next'}};}
   if(url.includes('/students/')){if(!state.enrolled)throw {response:{status:404}};return {data:{userId:url.split('/').pop()}};}
   return {data:{id:'course',name:'Test class',courseState:state.active===false?'ARCHIVED':'ACTIVE'}};
  }}
@@ -1018,4 +1018,74 @@ for(const quiz of ['gemara-6-wl-2','gemara-6-intro-retake','gemara-8-intro-retak
  assert.equal((await assignmentListings(h))[0].ungradedCount,1);
  h.blobs.set('quiz-corrections/'+quiz+'/'+id+'/saved.json',encrypt({id,scores:quiz==='gemara-6-wl-2'?[0,0,0,0]:[0,0],savedAt:'2026-11-25T12:00:00Z'}));
  assert.equal((await assignmentListings(h))[0].ungradedCount,0);
+});
+
+test('Paper totals coexist with online submissions, reload, export breakdown, and send through the existing Classroom path',async()=>{
+ const h=harness(),link=await assigned(h);
+ const started=await h.call(h.submissions,h.req({...link,action:'start',id:'a'.repeat(32)},'student2'));
+ assert.equal((await h.call(h.submissions,h.req({...link,action:'submit',id:started.data.id,token:started.data.token,answers:[['answer'],['B'],['A','C'],['א','א'],['ב','א']]},'student2'))).code,200);
+ const body={...link,action:'paper-save',courseId:'course',studentId:'student',email:'student@school.org',baseScore:6.5,extraScore:2,feedback:'Paper work',pointsRevision:0};
+ const saved=await h.call(h.submissions,h.req(body));assert.equal(saved.code,200);assert.equal(saved.data.grading.total,8.5);assert.equal(saved.data.grading.baseMax,7);
+ assert.equal(h.state.grade,null,'saving alone does not send');
+ let report=(await h.call(h.submissions,h.req({...link,action:'report',courseId:'course'}))).data;
+ assert.equal(report.submissions.length,2);assert.equal(report.summary[0].total,1,'paper excluded from question statistics');assert.equal(report.roster.students[0].status,'submitted');
+ const record=report.submissions.find(r=>r.paper);assert.equal(record.email,'student@school.org');assert.equal(record.grading.baseScore,6.5);
+ assert.deepEqual(require('../lib/quiz-extension').breakdown(record.grading,link.quiz),{base:6.5,extra:2,total:8.5,max:7,savedAt:record.grading.savedAt});
+ const sent=await h.call(h.submissions,h.req({...body,sendToClassroom:true}));assert.equal(sent.code,200);assert.equal(sent.data.classroom.score,8.5);assert.equal(h.state.grade.draftGrade,8.5);assert.equal(sent.data.grading.classroomDraft,true);
+ assert.equal((await h.call(h.submissions,h.req({...link,action:'start',id:'b'.repeat(32)},'student'))).code,409);
+ assert.equal((await h.call(h.submissions,h.req({...body,studentId:'student2'}))).code,409);
+ const edited=await h.call(h.submissions,h.req({...body,baseScore:0,extraScore:0}));assert.equal(edited.data.grading.total,0);assert.equal(edited.data.grading.lmsSentAt,null);
+ report=(await h.call(h.submissions,h.req({...link,action:'report'}))).data;assert.equal(report.submissions.length,2);assert.equal(report.submissions.find(r=>r.paper).grading.total,0);
+ assert(![...h.blobs.values()].some(raw=>raw.includes('Paper work')),'paper grades encrypted at rest');
+});
+test('Paper entry validates ownership, origin, roster, totals, stale revisions, and no grade quizzes',async()=>{
+ const h=harness(),link=await assigned(h),body={...link,action:'paper-save',courseId:'course',studentId:'student',email:'student@school.org',baseScore:4,extraScore:1,feedback:'',pointsRevision:0};
+ for(const user of ['student','other'])assert.equal((await h.call(h.submissions,h.req(body,user))).code,403);
+ const cross=h.req(body);cross.headers.origin='https://elsewhere.test';assert.equal((await h.call(h.submissions,cross)).code,403);
+ for(const patch of [{studentId:'outsider'},{courseId:'other-course'},{baseScore:-1},{extraScore:Infinity},{baseScore:'4'},{extraScore:null},{baseScore:1.001},{feedback:'x'.repeat(2001)}])assert.equal((await h.call(h.submissions,h.req({...body,...patch}))).code,400,JSON.stringify(patch));
+ assert.equal((await h.call(h.submissions,h.req({...body,pointsRevision:1}))).code,409);
+ assert.equal([...h.blobs.keys()].filter(p=>p.startsWith('quiz-attempts/')).length,0,'invalid input cannot reserve a student');
+ h.state.teacher=false;assert.equal((await h.call(h.submissions,h.req(body))).code,403);h.state.teacher=true;
+ const q=fixture();q.gradingMode='ungraded';const noGrade=await assigned(h,q);assert.equal((await h.call(h.submissions,h.req({...body,...noGrade}))).code,400);
+});
+test('Paper reservations protect concurrent online starts and recover a failed score write',async()=>{
+ const h=harness(),link=await assigned(h),body={...link,action:'paper-save',courseId:'course',studentId:'student',email:'student@school.org',baseScore:4,extraScore:1,feedback:'',pointsRevision:0};
+ h.state.putFailure=p=>{if(p.startsWith('quiz-submissions/'))throw Error('Storage unavailable');};
+ assert.equal((await h.call(h.submissions,h.req(body))).code,503);
+ assert.equal((await h.call(h.submissions,h.req({...link,action:'start',id:'b'.repeat(32)},'student'))).code,409);
+ h.state.putFailure=null;assert.equal((await h.call(h.submissions,h.req(body))).code,200);
+ const start=await h.call(h.submissions,h.req({...link,action:'start',id:'c'.repeat(32)},'student2'));assert.equal(start.code,200);
+ assert.equal((await h.call(h.submissions,h.req({...body,studentId:'student2'}))).code,409);
+ const report=(await h.call(h.submissions,h.req({...link,action:'report'}))).data;assert.equal(report.submissions.length,1);
+});
+test('Paper Classroom failures retain scores and retry; changed potential points preserve earned totals',async()=>{
+ const h=harness(),link=await assigned(h),body={...link,action:'paper-save',courseId:'course',studentId:'student',email:'student@school.org',baseScore:4.25,extraScore:1.5,feedback:'',pointsRevision:0,sendToClassroom:true};
+ h.state.draft=true;const failed=await h.call(h.submissions,h.req(body));assert.equal(failed.code,200);assert(failed.data.classroomError);assert.equal(failed.data.grading.total,5.75);
+ h.state.draft=false;assert.equal((await h.call(h.submissions,h.req(body))).data.classroom.score,5.75);
+ const changed=await h.call(h.builder.handle,h.req({action:'save-points',id:link.quiz,revision:0,points:[4,1,1,2,1]}));assert.equal(changed.code,200);
+ const report=(await h.call(h.submissions,h.req({...link,action:'report'}))).data,grading=report.submissions[0].grading;
+ assert.equal(grading.total,5.75);assert.equal(grading.baseMax,9);assert.equal(grading.classroomDraft,false);assert.equal(grading.pointsChanged,true);
+ assert.equal((await h.call(h.submissions,h.req(body))).code,409);
+});
+test('Concurrent paper entry and online start share one student attempt slot',async()=>{
+ const h=harness(),link=await assigned(h),body={...link,action:'paper-save',courseId:'course',studentId:'student',email:'student@school.org',baseScore:4,extraScore:0,feedback:'',pointsRevision:0};
+ const results=await Promise.all([h.call(h.submissions,h.req(body)),h.call(h.submissions,h.req({...link,action:'start',id:'b'.repeat(32)},'student'))]);
+ assert.deepEqual(results.map(r=>r.code).sort(),[200,409]);
+});
+test('Paper email comes from the roster and interrupted reservations remain available for teacher retry',async()=>{
+ const h=harness(),link=await assigned(h),body={...link,action:'paper-save',courseId:'course',studentId:'student',email:'typo@school.org',baseScore:4,extraScore:0,feedback:'',pointsRevision:0};
+ h.state.putFailure=p=>{if(p.startsWith('quiz-submissions/'))throw Error('Unavailable');};await h.call(h.submissions,h.req(body));
+ let report=(await h.call(h.submissions,h.req({...link,action:'report',courseId:'course'}))).data;assert.equal(report.roster.students[0].status,'not-started');
+ h.state.putFailure=null;const saved=await h.call(h.submissions,h.req(body));assert.equal(saved.code,200);
+ h.state.rosterEmail='updated@school.org';
+ assert.equal((await h.call(h.submissions,h.req({...body,email:'spoofed@school.org'}))).code,200);
+ report=(await h.call(h.submissions,h.req({...link,action:'report',courseId:'course'}))).data;assert.equal(report.submissions[0].email,'updated@school.org');
+ assert.equal((await h.call(h.submissions,h.req({...link,action:'correct',id:saved.data.id,scores:[2],feedback:''}))).code,400,'question correction cannot overwrite paper scores');
+});
+
+test('Missing roster email prompts reconnection without trusting a typed email or reserving the student',async()=>{
+ const h=harness(),link=await assigned(h);h.state.missingRosterEmail=true;
+ const result=await h.call(h.submissions,h.req({...link,action:'paper-save',courseId:'course',studentId:'student',email:'invented@school.org',baseScore:3,extraScore:0,feedback:'',pointsRevision:0}));
+ assert.equal(result.code,409);assert.match(result.data.error,/Reconnect Google Classroom/);
+ assert.equal([...h.blobs.keys()].filter(p=>p.startsWith('quiz-attempts/')).length,0);
 });

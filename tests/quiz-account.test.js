@@ -75,6 +75,7 @@ test('Teacher authorization and same-origin requests are required before OAuth s
     assert.equal((await h.run(req)).code,401);req.body.password='teacher-secret';req.headers.origin='https://attacker.example';assert.equal((await h.run(req)).code,403);
     req.headers.origin='https://www.penina-hebrew.org';const result=await h.run(req);assert.equal(result.code,200);
     assert(h.state.options.scope.includes('https://www.googleapis.com/auth/classroom.rosters.readonly'));
+    assert(h.state.options.scope.includes('https://www.googleapis.com/auth/classroom.profile.emails'));
     assert.equal(h.state.options.access_type,'offline');assert(result.headers['Set-Cookie'].includes('HttpOnly; Secure; SameSite=Lax'));
 });
 test('OAuth callback validates state, nonce, audience and PKCE before issuing a session',async()=>{

@@ -116,7 +116,8 @@ function showReceipt() {
     document.getElementById('answerFeedback').innerHTML=questions.map((q,i)=>{
         if(q.type==='section')return sectionContent(q);
         number++;
-        const result=automatic.get(i);
+        // Older cached receipts may contain automatic marks for teacher-corrected answers.
+        const result=QuizScoring.needsCorrection(q)?undefined:automatic.get(i);
         const key=result?.correctAnswers;
         const review=key && !result.correct?`<div class="response-review">${['match','gaps','order'].includes(q.type)?key.map((expected,j)=>{
             const actual=submission.answers[i][j] || '',right=actual===expected;

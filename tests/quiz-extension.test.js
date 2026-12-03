@@ -24,6 +24,15 @@ test('matching requires numeric decoded identities, correct origin and course',(
  assert.match(M.label({status:'graded',base:10,extra:3,total:13,max:12},'12 out of 12'),/differs/);
  assert.match(M.label({status:'graded',base:10,extra:3,total:13,max:12},'No grade'),/not verified/);
 });
+test('Classroom edit-grade labels match column maxima without guessing missing grades',()=>{
+ const score={status:'graded',base:18,extra:3,total:21,max:19};
+ assert.equal(M.label(score,M.gradeText(['21 Edit grade for Student'],'Quiz title out of 19')),'Base: 18/19 · Extra: +3');
+ assert.match(M.label(score,M.gradeText(['20 Edit grade for Student'],'Quiz title out of 19')),/differs/);
+ assert.equal(M.gradeText(['Add grade for Student'],'Quiz title out of 19'),'');
+ assert.equal(M.gradeText(['21 Edit grade for Student'],'Quiz title'),'');
+ assert.equal(M.gradeText(['21 Edit grade for Student'],'out of 19 out of 20'),'');
+ assert.equal(M.gradeText(['21 out of 19','21 Edit grade for Student'],'out of 19'),'21 out of 19');
+});
 function harness(){
  const state={active:true,owner:'teacher',course:'123',reportCalls:0};
  const module={exports:{}};

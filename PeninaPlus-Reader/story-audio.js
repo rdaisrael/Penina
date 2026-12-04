@@ -13,6 +13,27 @@
     }
     const MAX_TEXT = 30000;
     function normalize(text) { return String(text || '').replace(/\r\n?/g, '\n').trim(); }
+    function validSections(text, sections) {
+        const compact = value => value.replace(/\s+/g, ' ').trim();
+        const body = normalize(text).split('\n').slice(1).join('\n');
+        return Array.isArray(sections) && sections.length > 0 && sections.length <= 100 &&
+            sections.every(section => typeof section === 'string' && section.trim()) &&
+            compact(sections.join('\n')) === compact(body);
+    }
+    function recordingSections(text, worksheet) {
+        const body = normalize(text).split('\n').slice(1).join('\n').trim();
+        if (!body) return [];
+        if (worksheet?.placement !== 'sections' || !validSections(text, worksheet.sections)) return [body];
+        const boundaries = new Set((worksheet.worksheet?.questions || []).map(question => question.section).filter(section => Number.isInteger(section) && section > 0));
+        const result = []; let pending = [];
+        worksheet.sections.forEach((section, index) => {
+            pending.push(section);
+            if (boundaries.has(index + 1) || index === worksheet.sections.length - 1) {
+                result.push(pending.join('\n\n')); pending = [];
+            }
+        });
+        return result;
+    }
     function validId(id) { return typeof id === 'string' && /^[a-f0-9]{64}$/.test(id); }
     function validSaved(value, text) {
         return value && validId(value.id) && !!narrator(value.voice) &&
@@ -28,5 +49,5 @@
         return ReaderBufferedPlayback.bind(player, select);
     }
 
-    return {bindPlaybackSpeed, VOICE, narrator, MAX_TEXT, normalize, validId, validSaved, endpoint, listeningPath, validAudioUrl};
+    return {bindPlaybackSpeed, VOICE, narrator, MAX_TEXT, normalize, validSections, recordingSections, validId, validSaved, endpoint, listeningPath, validAudioUrl};
 });

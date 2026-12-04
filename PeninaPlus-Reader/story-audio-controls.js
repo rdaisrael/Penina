@@ -42,7 +42,7 @@ ReaderStoryAudio.createControls = function({getStory, isStoryPending, onChange, 
         listen.href = api.listeningPath(data.id);
         download.href = data.audioUrl + '?download=1';
         download.download = data.voice === 'teacher-v1' ? 'Penina-Recording.wav' : 'Penina-Story.mp3';
-        status.textContent = data.clips?.length > 1 ? 'Recordings saved. Preview paragraph 1 here, or open the listening page for every paragraph.' : 'Recording saved. Use the player or links below to listen.';
+        status.textContent = data.clips?.length > 1 ? `Recordings saved. Preview ${data.clips[0].label.toLowerCase()} here, or open the listening page for all recordings.` : 'Recording saved. Use the player or links below to listen.';
         sync(); onChange();
     }
     async function create() {

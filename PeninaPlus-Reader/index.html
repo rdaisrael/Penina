@@ -841,7 +841,7 @@
                 <label class="panel-secondary-label" for="include-teacher-recording"><input type="checkbox" id="include-teacher-recording" aria-controls="teacher-recording-options"> F. Record Audio After Story Generation</label>
                 <fieldset id="teacher-recording-options" class="question-placement" hidden disabled>
                     <legend>Record audio</legend>
-                    <label><input type="radio" name="teacher-recording-mode" value="paragraph" checked> Per paragraph</label>
+                    <label><input type="radio" name="teacher-recording-mode" value="section" checked> Per section (from question set to question set)</label>
                     <label><input type="radio" name="teacher-recording-mode" value="entire"> Entire story</label>
                 </fieldset>
             </div>
@@ -1002,7 +1002,7 @@
 
             <section id="teacher-story-recordings" hidden aria-label="Teacher story recordings">
                 <h3>Record audio</h3>
-                <p>Record each paragraph or the entire story using the choice above. When all recordings are ready, save them to create a listening page and printable QR code. Each recording can be up to 5 minutes.</p>
+                <p>Record each section between question sets, or the entire story, using the choice above. Without dispersed questions, the story is one section. When all recordings are ready, save them to create a listening page and printable QR code. Each recording can be up to 5 minutes.</p>
                 <div id="teacher-story-recording-slots"></div>
                 <button id="save-teacher-recordings" type="button" disabled>Save recordings and create listening page</button>
                 <p id="teacher-recording-save-status" role="status"></p>
@@ -1124,7 +1124,7 @@
         }
         const storyAudio = ReaderStoryAudio.createControls({getStory:() => currentRawStory,
             isStoryPending:() => storyPending, onChange:renderStoryToScreen, readStream:readReaderStream});
-        const teacherRecording = TeacherStoryRecording.create({getStory:() => currentRawStory, onSaved:value => storyAudio.restore(value), onChanged:() => { storyAudio.reset(); renderStoryToScreen(); }});
+        const teacherRecording = TeacherStoryRecording.create({getStory:() => currentRawStory, getWorksheet:() => currentWorksheet, onSaved:value => storyAudio.restore(value), onChanged:() => { storyAudio.reset(); renderStoryToScreen(); }});
         const requests = ReaderCore.createRequestTracker();
         let worksheetAbort = null;
         let uploadedVocabA = null;

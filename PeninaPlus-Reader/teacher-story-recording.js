@@ -1,6 +1,6 @@
 /* Teacher microphone capture follows the quiz builder's MediaRecorder flow. */
 const TeacherStoryRecording = {
-    create({getStory, onSaved, onChanged}) {
+    create({getStory, getWorksheet, onSaved, onChanged}) {
         const panel = document.getElementById('teacher-story-recordings');
         const enabled = document.getElementById('include-teacher-recording');
         const options = document.getElementById('teacher-recording-options');
@@ -9,9 +9,10 @@ const TeacherStoryRecording = {
         const save = document.getElementById('save-teacher-recordings'), saveStatus = document.getElementById('teacher-recording-save-status');
         let saving = false;
         let story = '', ready = false, available = false, capture = null, revision = 0;
+        let sections = [];
         const takes = new Map();
         const mode = () => choices.find(choice => choice.checked).value;
-        const parts = () => mode() === 'entire' ? [story] : story.split('\n').slice(1).map(p => p.trim()).filter(Boolean);
+        const parts = () => mode() === 'entire' ? [story] : sections;
         function syncSave() { save.disabled = saving || !!capture || !ready || !story || !parts().length || parts().some((_,i) => !takes.has(`${mode()}-${i}`)); }
         function clear() {
             revision++;
@@ -27,7 +28,7 @@ const TeacherStoryRecording = {
                 const box = document.createElement('section');
                 box.style.cssText = 'border:1px solid #dcd3c6;padding:16px;margin:12px 0;border-radius:8px';
                 const heading = document.createElement('h4');
-                heading.textContent = mode() === 'entire' ? 'Entire story' : `Paragraph ${index + 1}`;
+                heading.textContent = mode() === 'entire' ? 'Entire story' : `Section ${index + 1}`;
                 const passage = document.createElement('p'); passage.dir = 'rtl'; passage.textContent = text;
                 passage.style.whiteSpace = 'pre-line';
                 const record = document.createElement('button'); record.type = 'button';
@@ -118,7 +119,7 @@ const TeacherStoryRecording = {
         }
         save.addEventListener('click', async () => {
             if (save.disabled) return;
-            const version = revision, text = story, selectedMode = mode(), recordings = [];
+            const version = revision, text = story, selectedMode = mode(), selectedSections = [...sections], recordings = [];
             const selected = parts().map((_,i) => takes.get(`${selectedMode}-${i}`));
             saving = true; enabled.disabled = true; syncSave(); choices.forEach(choice => choice.disabled = true);
             slots.querySelectorAll('button').forEach(button => button.disabled = true);
@@ -137,7 +138,7 @@ const TeacherStoryRecording = {
                 }
                 if (version !== revision) return;
                 saveStatus.textContent = 'Creating listening page…';
-                const result = await request({action:'teacher-publish',text,mode:selectedMode,recordings});
+                const result = await request({action:'teacher-publish',text,mode:selectedMode,recordings,...(selectedMode === 'section' ? {sections:selectedSections} : {})});
                 if (version !== revision) return;
                 if (!ReaderStoryAudio.validId(result.id) || result.voice !== 'teacher-v1') throw Error('The listening page could not be verified. Please try again.');
                 const attached = await onSaved({id:result.id,voice:result.voice,sourceText:ReaderStoryAudio.normalize(text)});
@@ -156,7 +157,16 @@ const TeacherStoryRecording = {
             ready = available && enabled.checked;
             options.hidden = !enabled.checked;
             options.disabled = !enabled.checked;
-            if (story !== getStory()) { clear(); story = getStory(); render(); }
+            const nextStory = getStory(), nextSections = ReaderStoryAudio.recordingSections(nextStory, getWorksheet());
+            if (story !== nextStory || JSON.stringify(sections) !== JSON.stringify(nextSections)) {
+                const changedSections = story === nextStory && story && takes.size > 0;
+                clear(); story = nextStory; sections = nextSections;
+                if (changedSections) {
+                    onChanged();
+                    saveStatus.textContent = 'The question sections changed. Record the updated sections before saving again.';
+                }
+                render();
+            }
             syncSave();
             panel.hidden = !ready || !story;
             if (!ready) capture?.stop();

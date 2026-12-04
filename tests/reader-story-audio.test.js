@@ -143,6 +143,15 @@ test('teacher listening pages require every owned recording, preserve paragraph 
     assert(audio.validSaved({id:result.id,voice:result.voice,sourceText:text},text));
     const entire = await h.service.createTeacher('7',{text,mode:'entire',recordings:[recordingId]});
     assert.equal(entire.clips.length,1); assert.notEqual(entire.id,result.id);
+    const sectionBody = {...body,mode:'section',sections:['פסקה ראשונה','פסקה שניה']};
+    const sectionResult = await h.service.createTeacher('7',sectionBody);
+    assert.deepEqual(sectionResult.clips.map(clip => clip.label),['Section 1','Section 2']);
+    assert.deepEqual(await h.service.load(sectionResult.id),sectionResult);
+    const grouped = await h.service.createTeacher('7',{...sectionBody,sections:['פסקה ראשונה\nפסקה שניה'],recordings:[recordingId]});
+    assert.equal(grouped.clips.length,1);
+    for (const sections of [undefined,[],['פסקה ראשונה'],['פסקה שניה','פסקה ראשונה'],['טקסט אחר'],['ספר\nפסקה ראשונה\nפסקה שניה']]) {
+        await assert.rejects(h.service.createTeacher('7',{...sectionBody,sections}),{status:400});
+    }
     await assert.rejects(h.service.createTeacher('7',{...body,recordings:[recordingId]}),{status:400});
     await assert.rejects(h.service.createTeacher('7',{...body,mode:'invalid'}),{status:400});
     const denied = harness({load:async () => {throw Object.assign(Error('Not owned'),{status:400});}});
@@ -151,4 +160,14 @@ test('teacher listening pages require every owned recording, preserve paragraph 
     const corrupt = harness({load:async () => ({totalBytes:bytes.length,audio:Buffer.alloc(bytes.length).toString('base64')})});
     await assert.rejects(corrupt.service.createTeacher('7',body),{status:400});
     assert.equal(corrupt.files.size,0);
+});
+
+test('recording sections follow actual question boundaries and retain every paragraph', () => {
+    const text='ספר\nאחד\nשניים\nשלושה\nארבעה';
+    const worksheet={placement:'sections',sections:['אחד','שניים','שלושה','ארבעה'],worksheet:{questions:[{section:2},{section:2},{section:3},{section:0}]}};
+    assert.deepEqual(audio.recordingSections(text,worksheet),['אחד\n\nשניים','שלושה','ארבעה']);
+    assert.deepEqual(audio.recordingSections(text,{...worksheet,worksheet:{questions:[{section:0}]}}),['אחד\n\nשניים\n\nשלושה\n\nארבעה']);
+    for (const value of [null,{...worksheet,placement:'end'},{...worksheet,sections:['אחר']}]) {
+        assert.deepEqual(audio.recordingSections(text,value),['אחד\nשניים\nשלושה\nארבעה']);
+    }
 });

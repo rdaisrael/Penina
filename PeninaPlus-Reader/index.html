@@ -44,6 +44,7 @@
 
         body { 
             font-family: Arial, sans-serif; 
+            font-size: 16px;
             padding: 20px 0; 
             margin: 0; 
             background: radial-gradient(circle at center, #ffffff 0%, #fcfaf5 50%, #f0e9d8 100%);
@@ -131,7 +132,9 @@
         
         select, textarea, input[type="text"] { background-color: #fdfdfa; font-family: inherit; width: 100%; padding: 10px; border: 1px solid #dcd3c6; border-radius: 5px; box-sizing: border-box; font-size: 16px; transition: border-color 0.2s; color: #3a332a; }
         select:focus, textarea:focus, input[type="text"]:focus { outline: none; border-color: #b5a898; background-color: #ffffff; }
-        textarea, input[type="text"].hebrew-input, input[type="text"].strict-hebrew-input { direction: rtl; font-size: 18px; }
+        textarea, input[type="text"].hebrew-input, input[type="text"].strict-hebrew-input { direction: rtl; }
+        button, input, select, textarea { font-family: inherit; }
+        .control-panel input[type="number"], .control-panel input[type="file"] { font-size: 16px; }
         
         select:disabled, input[type="range"]:disabled, textarea:disabled, input[type="text"]:disabled { background-color: #f4f0e6; cursor: not-allowed; opacity: 0.6; border-color: #e3decb; }
 
@@ -165,6 +168,10 @@
         .vowel-text { font-weight: bold; text-shadow: 0px 0px 1px rgba(0,0,0,0.2); }
 
         .button-group { display: flex; justify-content: center; margin-top: 20px; }
+        .story-generate-controls { gap: 10px; margin: 0 0 16px; }
+        #reader-status { margin: 0; font-size: 14px; line-height: 1.5; text-align: center; }
+        #reader-status:empty { display: none; }
+        #generate-btn { background-color: #0056b3; padding: 12px 24px; min-height: 48px; width: 100%; max-width: 400px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
         button { padding: 12px 25px; font-size: 16px; cursor: pointer; border: none; border-radius: 5px; font-weight: bold; color: white; transition: opacity 0.2s; }
         .print-actions button { background-color: #287b38; margin: 0; }
         #teacher-story-recordings button { background-color: #0056b3; margin: 6px 8px 6px 0; }
@@ -685,7 +692,7 @@
                             <option value="401-600 words">Long (401-600 Words)</option>
                             <option value="custom">Other (Number of Words)</option>
                         </select>
-                        <p style="font-size: 0.85em;">Word counts apply to the story body only. The title, questions, and answer space are additional.</p>
+                        <p style="font-size: 14px;">Word counts apply to the story body only. The title, questions, and answer space are additional.</p>
                         <input type="number" id="custom-length" min="1" step="1" aria-label="Number of words" placeholder="Number of words" style="display: none; margin-top: 10px;">
                     </div>
                 </div>
@@ -790,7 +797,7 @@
             </div>
 
             <div id="comprehension-section" class="form-group panel-secondary">
-                <label class="panel-secondary-label" for="include-worksheet" style="font-size: 18px;"><input type="checkbox" id="include-worksheet" aria-controls="question-options"> D. Generate Questions</label>
+                <label class="panel-secondary-label" for="include-worksheet"><input type="checkbox" id="include-worksheet" aria-controls="question-options"> D. Generate Questions</label>
                 <div id="question-options" class="question-options">
                     <select id="questions-lang" aria-label="Question language">
                         <option value="English">English Questions</option>
@@ -831,7 +838,7 @@
             </div>
 
             <div id="teacher-recording-section" class="form-group panel-secondary">
-                <label class="panel-secondary-label" for="include-teacher-recording" style="font-size: 18px;"><input type="checkbox" id="include-teacher-recording" aria-controls="teacher-recording-options"> F. Record Audio After Story Generation</label>
+                <label class="panel-secondary-label" for="include-teacher-recording"><input type="checkbox" id="include-teacher-recording" aria-controls="teacher-recording-options"> F. Record Audio After Story Generation</label>
                 <fieldset id="teacher-recording-options" class="question-placement" hidden disabled>
                     <legend>Record audio</legend>
                     <label><input type="radio" name="teacher-recording-mode" value="paragraph" checked> Per paragraph</label>
@@ -839,11 +846,11 @@
                 </fieldset>
             </div>
 
-            <div class="button-group story-generate-controls" style="margin-bottom: 35px; margin-top: 20px;">
+            <div class="button-group story-generate-controls">
                 <p id="reader-status" role="status" aria-live="polite"></p>
                 <button id="resume-vowel-review" type="button" hidden>Review nikkud choices</button>
                 <label class="story-audio-option" for="include-story-audio" style="display:none"><input type="checkbox" id="include-story-audio"> Generate Audio Recording</label>
-                <button id="generate-btn" style="background-color: #0056b3; font-size: 18px; padding: 15px 40px; width: 100%; max-width: 400px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">Generate Story</button>
+                <button id="generate-btn">Generate Story</button>
             </div>
 
             <div class="form-group">

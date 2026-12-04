@@ -7,14 +7,18 @@
 #penina-grade-report table{border-collapse:collapse;width:100%;table-layout:fixed;margin-bottom:24px}
 #penina-grade-report tr{height:auto}
 #penina-grade-report th,#penina-grade-report td{height:auto;width:auto;border:1px solid #aab8bd;padding:8px;vertical-align:top;white-space:pre-line;overflow-wrap:anywhere}
-#penina-grade-report th{background:#edf4f4;text-align:left}#penina-grade-report th:first-child{width:32%}
+#penina-grade-report th{background:#edf4f4;text-align:left}#penina-grade-report th:first-child{width:180px}#penina-grade-report tbody th{background:white;font-weight:500}
+#penina-grade-report .penina-report-print-group{display:none}
 #penina-grade-report button{font:inherit;padding:8px 14px;margin-right:8px;cursor:pointer}
 @media print{
  @page penina-grades{size:landscape;margin:12mm}
  body.penina-printing{height:auto!important;overflow:visible!important;margin:0!important}
  body.penina-printing>*:not(#penina-grade-report){display:none!important}
  body.penina-printing #penina-grade-report{page:penina-grades;position:static!important;overflow:visible!important;height:auto!important;padding:0;font-size:10pt}
- #penina-grade-report .penina-report-controls{display:none!important}
+ #penina-grade-report .penina-report-controls,#penina-grade-report .penina-report-matrix{display:none!important}
+ #penina-grade-report .penina-report-print-group{display:block}
+ #penina-grade-report .penina-report-print-group+.penina-report-print-group{break-before:page}
+ #penina-grade-report th:first-child{width:22%}
  #penina-grade-report thead{display:table-header-group}
  #penina-grade-report tr{break-inside:avoid}#penina-grade-report h2{break-after:avoid}
 }

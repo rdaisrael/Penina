@@ -14,9 +14,19 @@ test('CSV preserves denominator and protects formula cells, quotes, commas, Hebr
  const reports=R.build([{email:'a@school.test',name:'=SUM(1,2)'}],[{className:'Class',title:'Quiz "א"\nLine 2',courseWorkId:'123',students:[{email:'a@school.test',status:'graded',base:0,extra:0,total:0,max:19}]}]);
  const csv=R.csv(reports,'456','2026-12-03T00:00:00Z');
  assert(csv.startsWith('\uFEFF'));assert(csv.includes('"\'=SUM(1,2)"'));assert(csv.includes('"Quiz ""א""\nLine 2"'));
- assert(csv.includes('"0","19","0","0","19","Graded"'));assert(csv.includes('not verified against Classroom'));
+ assert(csv.includes('Base: 0/19\nExtra: +0\nFinal: 0/19'));assert(csv.includes('not verified against Classroom'));
 });
 test('duplicate student records are shown for review, never silently overwritten',()=>{
  const reports=R.build([],[{students:[{email:'a@school.test',status:'graded',base:1,extra:0,total:1,max:2},{email:'A@school.test',status:'graded',base:2,extra:0,total:2,max:2}]}]);
  assert.equal(reports[0].rows[0][7],'Multiple attempts — review in Penina');assert.equal(reports[0].rows[0][2],'');
+});
+
+test('matrix keeps each student on one row and aligns quiz breakdowns by email',()=>{
+ const reports=[{title:'Quiz A',rows:[['Same name','a@school.test',20,19,2,22,19,'Graded'],['Same name','b@school.test',0,19,0,0,19,'Graded']]},{title:'Quiz B',rows:[['Same name','b@school.test',4,5,1,5,5,'Graded'],['Same name','a@school.test','','','','','','Awaiting correction']]}];
+ const grid=R.matrix(reports);
+ assert.deepEqual(grid.titles,['Quiz A','Quiz B']);assert.equal(grid.rows.length,2);
+ assert.deepEqual(grid.rows[0].grades,['Base: 20/19\nExtra: +2\nFinal: 22/19','Awaiting correction']);
+ assert.deepEqual(grid.rows[1].grades,['Base: 0/19\nExtra: +0\nFinal: 0/19','Base: 4/5\nExtra: +1\nFinal: 5/5']);
+ const csv=R.csv(reports,'123','today');assert(csv.startsWith('\uFEFF"Student","Quiz A","Quiz B","School email"'));
+ assert.equal((csv.match(/"a@school.test"/g)||[]).length,1);assert.equal((csv.match(/"b@school.test"/g)||[]).length,1);
 });

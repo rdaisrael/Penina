@@ -100,17 +100,24 @@
         controls.append(button('Print / Save PDF',()=>{document.body.classList.add('penina-printing');try{window.print();}finally{document.body.classList.remove('penina-printing');}}),button('Close report',closeReport));root.append(controls);
         const heading=document.createElement('h1');heading.textContent='Penina class grades';root.append(heading);
         const intro=document.createElement('p');intro.textContent='Classroom course '+course+' · '+reports.length+' linked quizzes · '+new Date(generatedAt).toLocaleString()+'. Penina scores; not verified against Classroom. Includes linked students and recorded submissions. Relink students in People after roster changes.';root.append(intro);
-        for(const report of reports){
-            const section=document.createElement('section'),title=document.createElement('h2');title.textContent=(report.className?report.className+' · ':'')+report.title;section.append(title);
+        const grid=PeninaReports.matrix(reports);
+        const classTitle=document.createElement('h2');classTitle.textContent=reports.find(report=>report.className)?.className || 'Class grades';root.append(classTitle);
+        function gradeTable(start,end){
             const table=document.createElement('table'),head=document.createElement('thead'),header=document.createElement('tr');
-            for(const text of ['Student / email','Base score','Extra credit','Final score','Status']){const th=document.createElement('th');th.scope='col';th.textContent=text;header.append(th);}head.append(header);table.append(head);
+            for(const text of ['Student',...grid.titles.slice(start,end)]){const th=document.createElement('th');th.scope='col';th.textContent=text;header.append(th);}head.append(header);table.append(head);
             const body=document.createElement('tbody');
-            for(const row of report.rows){
-                const tr=document.createElement('tr');
-                const values=[(row[0]?row[0]+'\n':'')+row[1],row[2]!==''?row[2]+'/'+row[3]:'—',row[4]!==''?'+'+row[4]:'—',row[5]!==''?row[5]+'/'+row[6]:'—',row[7]];
-                for(const value of values){const td=document.createElement('td');td.textContent=value;tr.append(td);}body.append(tr);
+            for(const row of grid.rows){
+                const tr=document.createElement('tr'),name=document.createElement('th');name.scope='row';name.textContent=(row.name?row.name+'\n':'')+row.email;tr.append(name);
+                for(const value of row.grades.slice(start,end)){const td=document.createElement('td');td.textContent=value;tr.append(td);}body.append(tr);
             }
-            table.append(body);section.append(table);root.append(section);
+            table.append(body);return table;
+        }
+        const full=gradeTable(0,grid.titles.length);full.className='penina-report-matrix';full.style.minWidth=(200+grid.titles.length*150)+'px';root.append(full);
+        // Keep paper columns readable; repeat student names for the next set of quizzes.
+        for(let start=0;start<grid.titles.length;start+=5){
+            const section=document.createElement('section');section.className='penina-report-print-group';
+            if(grid.titles.length>5){const label=document.createElement('h2');label.textContent='Quizzes '+(start+1)+'–'+Math.min(start+5,grid.titles.length)+' of '+grid.titles.length;section.append(label);}
+            section.append(gradeTable(start,start+5));root.append(section);
         }
         root.addEventListener('keydown',event=>{if(event.key==='Escape')closeReport();});
         document.body.append(root);controls.querySelector('button').focus();

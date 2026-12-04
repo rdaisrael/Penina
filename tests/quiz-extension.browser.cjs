@@ -46,11 +46,14 @@ const grades=`<style>table{border-collapse:collapse}td{padding:0;width:210px;hei
   await page.getByRole('button',{name:'Download grades',exact:true}).click();
   const download=await downloaded,csv=fs.readFileSync(await download.path(),'utf8');
   assert.equal(download.suggestedFilename(),'Penina-class-123-grades.csv');
-  assert(csv.includes('Offscreen quiz'));assert(csv.includes('Base points possible'));assert(csv.includes('Student 101'));
-  assert(csv.includes('"10","12","3","13","12","Graded"'));
+  assert(csv.includes('Offscreen quiz'));assert(csv.includes('Base: 10/12'));assert(csv.includes('Student 101'));
+  assert(csv.includes('Base: 10/12\nExtra: +3\nFinal: 13/12'));
+  assert(csv.startsWith('\uFEFF"Student","Quiz one","Offscreen quiz"'));
   await page.getByRole('button',{name:'Print grades',exact:true}).click();
   const report=page.locator('#penina-grade-report');await report.waitFor();
-  assert.equal(await report.locator('table').count(),2);assert.equal(await report.locator('tbody tr').count(),4);
+  assert.equal(await report.locator('.penina-report-matrix tbody tr').count(),2);
+  assert.deepEqual(await report.locator('.penina-report-matrix thead th').allTextContents(),['Student','Quiz one','Offscreen quiz']);
+  assert.equal(await report.locator('.penina-report-matrix tbody tr').first().locator('td').count(),2);
   assert.match(await report.innerText(),/Offscreen quiz/);assert.match(await report.innerText(),/10\/12/);
   await page.evaluate(()=>{new MutationObserver(records=>{if(records.some(r=>r.oldValue?.includes('penina-printing')))window.printCalledWithReport=true;}).observe(document.body,{attributes:true,attributeFilter:['class'],attributeOldValue:true});});
   await page.getByRole('button',{name:'Print / Save PDF',exact:true}).click();
@@ -59,6 +62,8 @@ const grades=`<style>table{border-collapse:collapse}td{padding:0;width:210px;hei
   assert.equal(await page.locator('#penina-grade-panel').isVisible(),false);
   assert.equal(await report.locator('.penina-report-controls').isVisible(),false);
   assert.equal(await report.evaluate(e=>getComputedStyle(e).position),'static');
+  assert.equal(await report.locator('.penina-report-matrix').isVisible(),false);
+  assert.equal(await report.locator('.penina-report-print-group').isVisible(),true);
   await page.screenshot({path:'/private/tmp/penina-grade-report-preview.png',fullPage:true});
   await page.emulateMedia({media:'screen'});await page.evaluate(()=>document.body.classList.remove('penina-printing'));
   await page.getByRole('button',{name:'Close report',exact:true}).click();

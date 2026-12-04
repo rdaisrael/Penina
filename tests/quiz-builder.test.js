@@ -1102,3 +1102,22 @@ test('Paper score emails save first, use roster email, retain failures for retry
  result=await h.call(h.submissions,h.req({...body,emailStudent:false,baseScore:4}));assert.equal(result.data.grading.studentSentAt,null);
  const calls=h.state.emailCalls;assert.equal((await h.call(h.submissions,h.req({...body,sendToClassroom:true}))).code,400);assert.equal(h.state.emailCalls,calls);
 });
+
+test('Reclassifying published questions moves earned marks into extra credit',async()=>{
+ const h=harness(),id=await h.publish(),points=[2,1,1,2,1];
+ const save=(revision,extraCredit)=>h.call(h.builder.handle,h.req({action:'save-points',id,revision,points,extraCredit}));
+ const flags=[true,true,false,false,false];
+ assert.equal((await save(0,flags)).data.revision,1);
+ assert.equal((await save(1,undefined)).data.revision,1);
+ const quiz=await h.builder.published(id);
+ assert.equal((await h.builder.info(id)).maxPoints,4);
+ const answers=correctAnswers();
+ assert.equal(model.grade(quiz,answers).extraScore,1);
+ answers[1]=['A'];
+ const grade=model.grade(quiz,answers,{scores:[1.5]});
+ assert.equal(grade.baseScore,4);assert.equal(grade.baseMax,4);assert.equal(grade.extraScore,1.5);
+ assert.equal(model.grade(quiz,answers,{scores:[1.5],overrides:{1:1}}).total,6.5);
+ assert.equal((await save(1,flags.map(()=>true))).code,400);
+ assert.equal((await save(1,flags.map(()=>false))).data.revision,2);
+ assert.equal((await h.builder.info(id)).maxPoints,7);
+});

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Penina Classroom Grade Breakdown",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Show Penina base points and extra credit beside Google Classroom grades.",
   "minimum_chrome_version": "112",
   "permissions": ["storage"],
@@ -9,7 +9,7 @@
   "background": {"service_worker": "background.js"},
   "action": {"default_popup": "popup.html", "default_title": "Penina grade breakdown"},
   "content_scripts": [
-    {"matches": ["https://classroom.google.com/*"], "js": ["matching.js", "classroom.js"], "css": ["classroom.css"]},
+    {"matches": ["https://classroom.google.com/*"], "js": ["matching.js", "reports.js", "classroom.js"], "css": ["classroom.css"]},
     {"matches": ["https://www.penina-hebrew.org/*"], "js": ["penina.js"]}
   ]
 }

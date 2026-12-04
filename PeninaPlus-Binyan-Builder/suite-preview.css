@@ -1,0 +1,80 @@
+/* Review-only styling. Production index.html does not load this file.
+   Keep worksheet pagination, printing and the shared review dialog on existing styles. */
+@media screen {
+  :root { --ink:#4a4238; --muted:#6a6258; --gold:#8b7355; --border:#dcd3c6; }
+  body { padding:20px 0 0; font:16px/1.5 Arial,sans-serif; background:radial-gradient(circle at center,#fff 0%,#fcfaf5 50%,#f0e9d8 100%); }
+  .bg-pattern { opacity:.15; pointer-events:none; background-image: url("data:image/svg+xml,%3Csvg width='300' height='300' xmlns='http://www.w3.org/2000/svg'%3E%3Ctext x='20' y='50' font-size='40' font-family='serif' fill='%238b7355'%3Eא%3C/text%3E%3Ctext x='150' y='80' font-size='60' font-family='serif' fill='%238b7355'%3Eפ%3C/text%3E%3Ctext x='250' y='40' font-size='35' font-family='serif' fill='%238b7355'%3Eג%3C/text%3E%3Ctext x='50' y='180' font-size='50' font-family='serif' fill='%238b7355'%3Eש%3C/text%3E%3Ctext x='200' y='220' font-size='45' font-family='serif' fill='%238b7355'%3Eל%3C/text%3E%3Ctext x='100' y='280' font-size='30' font-family='serif' fill='%238b7355'%3Eמ%3C/text%3E%3C/svg%3E"); }
+  .home-btn { position:absolute; top:25px; left:25px; display:flex; align-items:center; background:#fdfbf7; color:#5a5248; border:1px solid #dcd3c6; padding:10px 20px; border-radius:30px; font-size:15px; font-weight:bold; text-decoration:none; box-shadow:0 4px 8px rgba(139,115,85,.15); }
+  .home-btn:hover { background:#f4f0e6; transform:translateY(-2px); }
+  .design-preview-note { max-width:860px; margin:0 auto 20px; text-align:center; font-size:12px; color:#6a6258; }
+  .design-preview-note a { color:inherit; }
+  .app-header { max-width:900px; justify-content:center; border:0; padding:8px 20px 0; gap:0; }
+  .brand img { width:120px; height:auto; margin-right:-15px; }
+  .app-header h1 { color:#4a4238; font:bold 32px/1.2 Arial,sans-serif; text-shadow:1px 1px 2px rgba(0,0,0,.05); margin:12px 0 6px; }
+  .app-header .eyebrow { display:none; }
+  .app-header p:not(.eyebrow) { color:#6a6258; font-size:14px; font-style:italic; }
+  .preview-navigation { text-align:center; margin:12px 20px 26px; color:#b5a898; font-size:14px; }
+  .preview-navigation a { color:#5a5248; margin:0 8px; }
+  main { display:block; max-width:900px; margin:0 auto; padding:0 20px; }
+  .panel { background:rgba(255,255,255,.85); backdrop-filter:blur(5px); border:1px solid #f0e9d8; padding:25px; border-radius:10px; margin-bottom:20px; box-shadow:0 8px 16px rgba(139,115,85,.1); }
+  .panel h2 { font-size:20px; color:#4a4238; margin:0 0 16px; }
+  .step { background:#f0e9d8; color:#6b5b4b; width:28px; height:28px; margin-right:9px; }
+  .panel p { margin:10px 0; line-height:1.5; }
+  .panel .small { font-size:13px!important; }
+  .upload-box { background:#f8f6ef; border:1px dashed #b5a898; padding:20px; gap:6px; }
+  .upload-box strong { font-size:16px; }
+  .upload-box input { background:#fff; padding:10px; border:1px solid #dcd3c6; border-radius:5px; width:100%; font-size:14px; }
+  .upload-links { margin:16px 0; flex-wrap:wrap; }
+  .text-button { font-size:14px; }
+  .mode-options { gap:12px; }
+  .mode-card { padding:14px 16px; border-color:#dcd3c6; background:#fdfdfa; }
+  .mode-card:has(input:checked) { background:#f8f6ef; border-color:#b5a898; box-shadow:inset 3px 0 #8b7355; }
+  .mode-card input { margin-top:6px; }
+  .pair-picker { gap:20px; grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+  .pair-picker label,.finish-fields label,.notes-setting { font-size:16px; color:#5a5248; }
+  .builder select,.builder input[type=text] { background:#fdfdfa; border:1px solid #dcd3c6; color:#3a332a; padding:10px; margin-top:8px; font-size:16px; border-radius:5px; }
+  .builder #group { font-family:'David Libre',serif; font-size:21px; padding:7px 10px; }
+  .builder select:disabled { background:#f4f0e6; }
+  .mix-toggle { margin:18px 0; }
+  .exercise-picker { margin-bottom:20px; }
+  .exercise-picker legend { font-size:16px; }
+  .exercise-picker label { margin:12px 0; font-size:16px; }
+  .notes-setting { margin-top:20px; }
+  .finish-fields { margin-top:20px; grid-template-columns:minmax(0,1fr) 120px; gap:20px; }
+  .builder .primary { display:block; max-width:400px; margin:26px auto 14px; padding:15px 24px; font-size:18px; background:#0056b3; border:0; border-radius:5px; box-shadow:0 4px 6px rgba(0,0,0,.1); }
+  .builder .primary:disabled { background:#6c757d; opacity:1; color:white; }
+  .builder .secondary { background:#6b5b4b; color:#fff; border:0; padding:12px 25px; font-size:16px; }
+  .workspace { margin:34px 0 0; min-width:0; }
+  .back-to-settings { display:block; font-size:14px; margin-bottom:18px; }
+  .preview-top { margin-bottom:16px; }
+  .preview-top h2 { font:bold 24px/1.3 Arial,sans-serif; color:#4a4238; }
+  .preview-top .eyebrow { display:none; }
+  .empty-preview { border:1px solid #f0e9d8; border-radius:10px; background:rgba(255,255,255,.85); box-shadow:0 8px 16px rgba(139,115,85,.1); padding:30px; }
+  .empty-preview h3 { font:bold 22px/1.4 Arial,sans-serif; margin:20px 0 12px; }
+  .empty-preview p { margin:12px auto; }
+  .preview-outline { margin:20px auto; }
+  #builder-settings,#preview-heading { scroll-margin-top:20px; }
+}
+@media screen and (max-width:1100px) {
+  .home-btn { position:relative; top:auto; left:auto; width:fit-content; margin:0 auto 18px; }
+}
+@media screen and (max-width:600px) {
+  body { padding-top:16px; }
+  main { padding:0 16px; }
+  .app-header { padding:0 16px; }
+  .brand img { width:90px; margin-right:-8px; }
+  .app-header h1 { font-size:25px; }
+  .app-header p:not(.eyebrow) { font-size:13px; }
+  .design-preview-note { padding:0 16px; }
+  .panel { padding:20px 16px; }
+  .panel h2 { font-size:18px; }
+  .pair-picker { grid-template-columns:minmax(0,1fr); gap:16px; }
+  .finish-fields { grid-template-columns:minmax(0,1fr) 95px; gap:12px; }
+  .upload-box { padding:14px; }
+  .preview-navigation a { margin:0 4px; }
+  .preview-top { flex-wrap:wrap; }
+  .empty-preview { padding:24px 16px; min-height:0; }
+}
+@media print {
+  .home-btn,.design-preview-note,.preview-navigation,.back-to-settings { display:none!important; }
+}

@@ -39,7 +39,7 @@ function harness(){
  const module={exports:{}};
  vm.runInNewContext(fs.readFileSync(require.resolve('../lib/quiz-extension'),'utf8'),{module,require:n=>{
   if(n==='./quiz-teachers')return {registered:async()=>state.active?{userId:1}:null};
-  if(n==='./quiz-custom-submissions')return async(req,res)=>{state.reportCalls++;state.reportHeaders=req.headers;assert.equal(req.body.action,'report');res.status(200).json({submissions:[{email:'student@school.test',sub:'student',classId:'a'.repeat(32),grading:g}]});};
+  if(n==='./quiz-custom-submissions')return async(req,res)=>{state.reportCalls++;state.reportHeaders=req.headers;assert.equal(req.body.action,'report');res.status(200).json({title:'Existing quiz',gradingMode:'graded',submissions:[{name:'Student',email:'student@school.test',sub:'student',classId:'a'.repeat(32),grading:g}]});};
   throw Error(n);
  }});
  const deps={fail:(status,msg)=>{throw Object.assign(Error(msg),{status});},google:async()=>({userId:'teacher'}),read:async()=>({owner:state.owner,courseId:state.course,courseWorkId:'456',quiz:'custom-test'}),list:async()=>({blobs:[{pathname:'quiz-google/classes/'+ 'a'.repeat(32)+'.txt'}]})};
@@ -48,7 +48,7 @@ function harness(){
  return {state,run};
 }
 test('endpoint rejects wrong owner/class and inactive account before reading grades',async()=>{
- const h=harness();assert.equal((await h.run()).students[0].base,10);
+ const h=harness(),result=await h.run();assert.equal(result.students[0].base,10);assert.equal(result.students[0].name,'Student');assert.equal(result.title,'Existing quiz');assert.equal(result.gradingMode,'graded');
  h.state.owner='other';await assert.rejects(h.run(),{status:403});assert.equal(h.state.reportCalls,1);
  h.state.owner='teacher';h.state.course='999';await assert.rejects(h.run(),{status:403});
  h.state.course='123';h.state.active=false;await assert.rejects(h.run(),{status:403});assert.equal(h.state.reportCalls,1);

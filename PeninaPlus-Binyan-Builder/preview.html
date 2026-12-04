@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Penina Binyan Builder</title>
+  <meta name="description" content="Build Hebrew conjugation worksheets from your student's mastered vocabulary.">
+  <link rel="icon" href="/Penina-favicon.png">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="/PeninaPlus-Reader/vendor/exceljs-4.4.0.min.js"></script>
+  <script defer src="/PeninaPlus-Reader/vendor/xlsx-0.20.3.full.min.js"></script>
+  <script defer src="/PeninaPlus-Reader/vocabulary-upload.js"></script>
+  <script defer src="verb-data.js"></script>
+  <script defer src="verb-catalogue.js"></script>
+  <script defer src="core.js"></script>
+  <script defer src="/PeninaPlus-Reader/reader-core.js"></script>
+  <script defer src="vocabulary.js"></script>
+  <script defer src="exercises.js"></script>
+  <script defer src="pagination.js"></script>
+  <link rel="stylesheet" href="/PeninaPlus-Reader/vowel-review.css">
+  <script defer src="/PeninaPlus-Reader/vowel-review.js"></script>
+  <script defer src="sentence-review.js"></script>
+  <script defer src="app.js"></script>
+  <link rel="stylesheet" href="suite-preview.css">
+</head>
+<body>
+  <a class="home-btn" href="/">⌂ &nbsp; Home</a>
+  <aside class="design-preview-note" aria-label="Design preview">Local design preview · <a href="./">Compare current design</a></aside>
+  <div class="bg-pattern" aria-hidden="true"></div>
+  <header class="app-header">
+    <a class="brand" href="/" aria-label="Penina home"><img src="/peninaplus-logo.png" alt="Penina"></a>
+    <div><p class="eyebrow">PENINA · TEACHER TOOLS</p><h1>Penina Binyan Builder</h1><p>New patterns. Familiar vocabulary.</p></div>
+  </header>
+  <nav class="preview-navigation" aria-label="Builder sections"><a href="#builder-settings">Worksheet settings</a><span aria-hidden="true"> · </span><a href="#preview-heading">Worksheet preview ↓</a></nav>
+  <main id="builder-settings">
+    <div class="builder">
+      <section class="panel upload-panel" aria-labelledby="upload-heading">
+        <h2 id="upload-heading"><span class="step">1</span> Start with mastered vocabulary</h2>
+        <p>Use the same Excel workbook you upload to Penina Hebrew Reader.</p>
+        <label class="upload-box" for="vocabulary"><span class="upload-symbol" aria-hidden="true">↑</span><strong>Choose your vocabulary workbook</strong><span>Excel (.xlsx or .xls) · up to 5 MB</span><input id="vocabulary" type="file" accept=".xlsx,.xls"></label>
+        <div class="upload-links"><a href="/PeninaPlus-Reader/Vocabulary_By_Category.xlsx" download>Download Reader workbook template</a><button class="text-button" id="sample" type="button">Use Reader sample</button></div>
+        <p id="upload-status" role="status" class="muted">Roots go in column A. X marks identify learned binyan and tense combinations.</p>
+        <p class="muted small">Use the Verbs sheet for roots and learned patterns. Add familiar words on Nouns, Adjectives, Prepositions, Adverbs, Conjunctions, Question Words, and Phrases &amp; Expressions. Older Reader workbooks also work.</p>
+        <details id="vocabulary-details" hidden><summary>View uploaded roots</summary><p id="roots" class="hebrew" dir="rtl"></p><p class="muted">Exercise sentences prioritize familiar words from every vocabulary sheet. Unfamiliar supporting words can receive English notes; the missing verb is never glossed.</p></details>
+      </section>
+      <section class="panel" aria-labelledby="mode-heading">
+        <h2 id="mode-heading"><span class="step">2</span> Choose a learning goal</h2>
+        <fieldset class="mode-options"><legend class="sr-only">Worksheet mode</legend>
+          <label class="mode-card"><input type="radio" name="mode" value="learn" checked><span><strong>Learn a new binyan or pattern</strong><span>Choose any binyan, with a model table, an explanation, and guided practice. No X marks required.</span></span></label>
+          <label class="mode-card"><input type="radio" name="mode" value="practice"><span><strong>Practice learned patterns</strong><span>Recall and mix combinations marked X in your workbook.</span></span></label>
+        </fieldset>
+      </section>
+      <section class="panel" aria-labelledby="forms-heading">
+        <h2 id="forms-heading"><span class="step">3</span> Select binyanim, root types and tenses</h2>
+        <p id="selection-help">Choose one combination to introduce a pattern, or add several for a mixed worksheet.</p>
+        <label class="mix-toggle"><input id="mix-patterns" type="checkbox"> Mix several combinations</label>
+        <div class="pair-picker"><label for="binyan">Binyan<select id="binyan" dir="rtl"></select></label><label for="group">Root type<select id="group" dir="rtl"></select></label><label for="tense">Tense / form<select id="tense"></select></label><label for="pattern-mode">Pattern selection<select id="pattern-mode"><option value="standard">Standard pattern</option><option value="exception">Exceptions</option></select></label><button id="add-pair" class="secondary" type="button" hidden>Add combination</button></div>
+        <p class="muted small">Standard patterns and exceptions are kept on separate worksheets. The distinction applies to the selected root type and form: a root can be standard in one tense and exceptional in another.</p>
+        <details id="reference-details" hidden><summary>Which uploaded roots fit?</summary><div id="reference-roots"></div></details>
+        <div id="pairs" class="pairs" aria-label="Selected combinations"></div>
+        <p id="pair-status" class="muted" role="status">Upload a workbook to begin.</p>
+        <p class="muted small">All seven binyanim use dictionary-backed forms. Practice follows your workbook’s exact X marks. Pual and Hufal offer past, present and future; the other binyanim also offer verified infinitives, imperatives and verbal nouns. Unverified combinations are skipped. Qualifying roots may repeat.</p>
+        <p class="muted small">Verb reference: <a href="https://kaikki.org/dictionary/Hebrew/index.html" target="_blank" rel="noopener">Wiktionary contributors via Kaikki.org</a> · <a href="VERB-DATA-LICENSE.txt" target="_blank" rel="noopener">CC BY-SA 4.0 and source details</a>.</p>
+      </section>
+      <section class="panel" aria-labelledby="finish-heading">
+        <h2 id="finish-heading"><span class="step">4</span> Build your worksheet</h2>
+        <fieldset class="exercise-picker"><legend>Exercise types</legend>
+          <p class="muted small">Choose one or mix several. Questions are divided among the selected types.</p>
+          <label><input type="checkbox" name="exercise" value="choice" checked> Circle the correct form</label>
+          <label><input type="checkbox" name="exercise" value="conjugate" checked> Write the correct form</label>
+          <label><input type="checkbox" name="exercise" value="sentence" checked> Complete the sentence</label>
+          <label><input type="checkbox" name="exercise" value="writing" checked> Write your own sentence</label>
+        </fieldset>
+        <label class="notes-setting" for="footnotes">Unfamiliar sentence vocabulary<select id="footnotes"><option value="page">Notes at the bottom of each page</option><option value="end">Notes at the end</option><option value="none">No vocabulary notes</option></select></label>
+        <p class="muted small">Sentences prioritize the student's familiar vocabulary in every mode. You can change note placement after building.</p>
+        <div class="finish-fields"><label>Worksheet title<input id="title" type="text" maxlength="90" placeholder="Hebrew conjugation practice"></label><label>Questions<select id="count"><option>6</option><option selected>12</option><option>18</option><option>24</option><option>30</option></select></label></div>
+        <button id="generate" class="primary" disabled type="button">Build worksheet</button>
+        <button id="review-sentences" type="button" hidden>Resume sentence review</button>
+        <p id="generation-status" role="status" class="muted">Upload vocabulary and select a combination first.</p>
+        <p class="small muted">When you build, your vocabulary lists and selected patterns are sent to the worksheet service. The original workbook stays in your browser.</p>
+      </section>
+    </div>
+    <section class="workspace" aria-labelledby="preview-heading">
+      <a class="back-to-settings" href="#builder-settings">↑ Back to worksheet settings</a>
+      <div class="preview-top"><div><p class="eyebrow">READY FOR THE CLASSROOM</p><h2 id="preview-heading">Worksheet preview</h2></div><span id="preview-label" class="badge">Not yet built</span></div>
+      <div id="empty-preview" class="paper empty-preview">
+        <div class="pattern-example" aria-hidden="true"><span>שֹׁרֶשׁ</span><span class="example-divider">+</span><span>בִּנְיָן</span><span class="example-divider">+</span><span>זְמַן</span></div>
+        <h3>Build on what your student knows.</h3>
+        <p>Your worksheet will appear here, using roots from the uploaded vocabulary.</p>
+        <div class="preview-outline"><div><b>01</b><span>Learn with a model conjugation</span></div><div><b>02</b><span>Write the missing Hebrew forms</span></div><div><b>03</b><span>Check a separate answer key</span></div></div>
+        <p class="muted small">Select your vocabulary and patterns above to begin.</p>
+      </div>
+      <div id="output" hidden>
+        <div class="output-tools"><label><input id="show-key" type="checkbox"> Show answer key</label><label>Hebrew font<select id="font"><option value="David Libre">David Libre</option><option value="Arial">Arial</option><option value="Dyslexic-Kriah">Dyslexic-friendly</option></select></label><label>Print<select id="print-target"><option value="student">Student worksheet</option><option value="key">Answer key only</option><option value="both">Worksheet + answer key</option></select></label><button id="print" class="secondary" type="button">Print / Save PDF</button></div>
+        <p class="review-note">AI-generated Hebrew: review the model forms and answer key before giving the worksheet to a student.</p>
+        <div id="student-sheet" class="paper"></div>
+        <div id="answer-sheet" class="paper" hidden></div>
+      </div>
+    </section>
+  </main>
+  <footer>Penina · © 2026 David Israel</footer>
+    <dialog id="vowel-review-dialog" aria-labelledby="vowel-review-title" aria-describedby="vowel-review-help">
+        <h2 id="vowel-review-title">Review nikkud choices</h2>
+        <p id="vowel-review-help">Your completed draft is below. Choose a reading for each highlighted word. Changes appear immediately; only that occurrence changes. Dicta suggestions are alternatives, not guaranteed corrections.</p>
+        <pre id="vowel-review-preview" dir="rtl" lang="he"></pre>
+        <div id="vowel-review-fields"></div>
+        <p id="vowel-review-error" role="alert"></p>
+        <div class="vowel-review-actions">
+            <button id="vowel-review-accept" type="button">Use these choices and continue</button>
+            <button id="vowel-review-later" type="button">Keep draft and review later</button>
+        </div>
+    </dialog>
+</body>
+</html>

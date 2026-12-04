@@ -5,7 +5,7 @@ async function handle(m,sender){
     if(sender.id!==chrome.runtime.id)throw Error('Unknown extension.');
     const popup=sender.url===chrome.runtime.getURL('popup.html');
     if(popup){
-        if(m.type==='clear'){await chrome.storage.session.clear();const tabs=await chrome.tabs.query({url:'https://classroom.google.com/*'});for(const t of tabs)chrome.tabs.sendMessage(t.id,{type:'clear'}).catch(()=>{});return {ok:true};}
+        if(m.type==='clear'){await chrome.storage.local.clear();await chrome.storage.session.clear();const tabs=await chrome.tabs.query({url:'https://classroom.google.com/*'});for(const t of tabs)chrome.tabs.sendMessage(t.id,{type:'clear'}).catch(()=>{});return {ok:true};}
         if(m.type==='open-penina'){await chrome.tabs.create({url:'https://www.penina-hebrew.org/Penina-Quizzes/teacher/'});return {ok:true};}
         throw Error('Unknown action.');
     }
@@ -15,10 +15,10 @@ async function handle(m,sender){
         if(!Array.isArray(m.students) || m.students.length>1000)throw Error('Invalid roster.');
         const ids=new Set(),emails=new Set();
         for(const s of m.students){if(!validId(s.id) || typeof s.email!=='string' || !/^[^\s@]+@[^\s@]+$/.test(s.email) || ids.has(s.id) || emails.has(s.email.toLowerCase()))throw Error('Ambiguous student identities.');ids.add(s.id);emails.add(s.email.toLowerCase());}
-        await chrome.storage.session.set({[key(m.email,m.course)]:{at:Date.now(),students:m.students}});return {ok:true};
+        await chrome.storage.local.set({[key(m.email,m.course)]:{at:Date.now(),students:m.students}});return {ok:true};
     }
     if(m.type==='roster'){
-        const r=(await chrome.storage.session.get(key(m.email,m.course)))[key(m.email,m.course)];return {students:r && Date.now()-r.at<3600000?r.students:[]};
+        const r=(await chrome.storage.local.get(key(m.email,m.course)))[key(m.email,m.course)];return {students:r?r.students:[]};
     }
     if(m.type==='read'){
         if(!['extension-assignments','extension-grades'].includes(m.action))throw Error('Unknown read.');

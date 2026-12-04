@@ -1,3 +1,20 @@
 #penina-grade-panel{position:fixed;bottom:16px;right:20px;z-index:1000;background:#fff;color:#20343c;border:1px solid #809b9d;border-radius:10px;padding:12px 16px;box-shadow:0 2px 12px #0002;font:14px/1.4 system-ui;max-width:340px}
 #penina-grade-panel p{margin:8px 0}#penina-grade-panel button{border:1px solid #2d6668;border-radius:6px;background:#eaf5f3;color:#164d50;padding:7px 10px;cursor:pointer;margin-right:8px}#penina-grade-panel a{display:inline-block;color:#175f74;margin-top:7px}
-.penina-grade-detail{display:block;white-space:normal;font:11px/1.35 system-ui;color:#17575b;padding:4px 3px;min-width:85px;pointer-events:none}
+.penina-grade-static{position:relative!important}
+.penina-grade-detail{position:absolute;bottom:4px;left:3px;right:3px;display:block;white-space:normal;font:11px/1.35 system-ui;color:#17575b;pointer-events:none}
+#penina-grade-report{position:fixed;inset:0;z-index:2147483647;overflow:auto;background:white;color:#20343c;padding:24px;font:14px/1.45 system-ui;text-align:left}
+#penina-grade-report h1{font-size:24px}#penina-grade-report h2{font-size:18px;margin:24px 0 10px}
+#penina-grade-report table{border-collapse:collapse;width:100%;table-layout:fixed;margin-bottom:24px}
+#penina-grade-report tr{height:auto}
+#penina-grade-report th,#penina-grade-report td{height:auto;width:auto;border:1px solid #aab8bd;padding:8px;vertical-align:top;white-space:pre-line;overflow-wrap:anywhere}
+#penina-grade-report th{background:#edf4f4;text-align:left}#penina-grade-report th:first-child{width:32%}
+#penina-grade-report button{font:inherit;padding:8px 14px;margin-right:8px;cursor:pointer}
+@media print{
+ @page penina-grades{size:landscape;margin:12mm}
+ body.penina-printing{height:auto!important;overflow:visible!important;margin:0!important}
+ body.penina-printing>*:not(#penina-grade-report){display:none!important}
+ body.penina-printing #penina-grade-report{page:penina-grades;position:static!important;overflow:visible!important;height:auto!important;padding:0;font-size:10pt}
+ #penina-grade-report .penina-report-controls{display:none!important}
+ #penina-grade-report thead{display:table-header-group}
+ #penina-grade-report tr{break-inside:avoid}#penina-grade-report h2{break-after:avoid}
+}

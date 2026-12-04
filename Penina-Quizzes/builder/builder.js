@@ -208,4 +208,7 @@ $('preview').onclick=()=>{if(busy)return;try{TeacherAudio.ready();const key='ppq
 $('printQuiz').onclick=()=>{if(busy)return;try{QuizPrint.open(quiz);}catch(error){status(error.message);}};
 $('closePreview').onclick=()=>$('previewDialog').close();
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
-TeacherAudio.bind();render();library().catch(e=>{$('account').textContent=e.message;renderButtons();});
+TeacherAudio.bind();render();library().then(async()=>{
+    const draft=new URLSearchParams(location.search).get('draft');
+    if(draft && /^custom-[a-f0-9]{32}$/.test(draft))await loadSavedQuiz(draft);
+}).catch(e=>{$('account').textContent=e.message;renderButtons();});

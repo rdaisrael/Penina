@@ -40,3 +40,31 @@ capture with a browser test source, upload retry, QR creation, ordered paragraph
 selection, and reload using simulated storage. `tests/reader-story-audio.test.js`
 checks manifest persistence, owner-scoped lookup, missing recordings, and corrupt
 audio. These checks do not verify deployed storage configuration.
+
+## Send a Reader draft to Penina Quizzes
+
+When both “D. Generate Questions” and “F. Record Audio After Story Generation”
+are checked, “G. Send draft to Penina Quizzes” reveals a choice of typed or
+recorded student answers. After all selected recording slots are complete,
+“Send draft to Penina Quizzes” saves an unpublished quiz and provides a link to
+open it in the builder. No listening-page publication is required.
+
+The draft preserves the reading sections and their question boundaries, with
+teacher audio on each section page and its associated questions. Entire-story
+mode puts the full reading first and attaches that recording to every question.
+Written responses use teacher correction; recorded answers initially allow
+three minutes. Each answer question starts at one point, with no overall quiz
+timer. Teachers can edit these settings in the saved draft.
+
+Uploads use the existing quiz builder endpoint and Google teacher session,
+including its owner-scoped attachment validation. Reader listening pages use a
+separate owner key, so their saved audio references are not copied directly.
+Retries keep a stable draft ID for unchanged content, and repeat sends after a
+confirmed save do not overwrite edits made in the builder. Changed content
+creates a new draft. Recordings stay in the Reader during failures.
+
+`tests/reader-quiz-draft.test.js` checks section/question conversion and builder
+limits. `tests/reader-quiz-draft.browser.cjs` checks conditional controls, real
+browser microphone capture and WAV encoding, both answer types, upload and save
+retries, repeat sends, and opening the saved draft. Its server responses are
+simulated; it does not verify live authentication or storage.

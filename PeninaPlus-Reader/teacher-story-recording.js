@@ -7,13 +7,26 @@ const TeacherStoryRecording = {
         const slots = document.getElementById('teacher-story-recording-slots');
         const choices = [...document.querySelectorAll('[name="teacher-recording-mode"]')];
         const save = document.getElementById('save-teacher-recordings'), saveStatus = document.getElementById('teacher-recording-save-status');
+        const includeQuestions = document.getElementById('include-worksheet'), includeDraft = document.getElementById('include-quiz-draft');
+        const draftOptions = document.getElementById('quiz-draft-options'), sendDraft = document.getElementById('send-quiz-draft');
+        const draftStatus = document.getElementById('quiz-draft-status'), draftLink = document.getElementById('open-quiz-draft');
+        let draftSnapshot = '', draftId = '', savedSnapshot = '';
         let saving = false;
         let story = '', ready = false, available = false, capture = null, revision = 0;
         let sections = [];
         const takes = new Map();
         const mode = () => choices.find(choice => choice.checked).value;
         const parts = () => mode() === 'entire' ? [story] : sections;
-        function syncSave() { save.disabled = saving || !!capture || !ready || !story || !parts().length || parts().some((_,i) => !takes.has(`${mode()}-${i}`)); }
+        function syncSave() { save.disabled = saving || !!capture || !ready || !story || !parts().length || parts().some((_,i) => !takes.has(`${mode()}-${i}`)); syncDraft(); }
+        function syncDraft() {
+            const eligible = includeQuestions.checked && enabled.checked;
+            document.getElementById('quiz-draft-section').hidden = !eligible;
+            includeDraft.disabled = !eligible || saving || !!capture;
+            draftOptions.hidden = !eligible || !includeDraft.checked;
+            draftOptions.disabled = draftOptions.hidden || saving || !!capture;
+            document.getElementById('send-quiz-draft-controls').hidden = !eligible || !includeDraft.checked;
+            sendDraft.disabled = save.disabled || !eligible || !includeDraft.checked || !getWorksheet()?.worksheet?.questions?.length;
+        }
         function clear() {
             revision++;
             capture?.stop();
@@ -117,6 +130,65 @@ const TeacherStoryRecording = {
             take.id = Array.from(new Uint8Array(digest),b => b.toString(16).padStart(2,'0')).join('');
             return take.bytes;
         }
+        async function quizRequest(body) {
+            const response = await fetch('/api/game-scores?game=quiz-builder', {method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(45000)});
+            const result = await response.json();
+            if (!response.ok) throw Error(result.error || 'The quiz draft could not be saved. Please try again.');
+            return result;
+        }
+        sendDraft.addEventListener('click', async () => {
+            if (sendDraft.disabled) return;
+            const version = revision, text = story, selectedMode = mode(), worksheet = structuredClone(getWorksheet());
+            const answerType = document.querySelector('[name="quiz-answer-type"]:checked').value;
+            const selected = parts().map((_,i) => takes.get(`${selectedMode}-${i}`));
+            saving = true; enabled.disabled = true; syncSave(); choices.forEach(choice => choice.disabled = true);
+            slots.querySelectorAll('button').forEach(button => button.disabled = true);
+            draftLink.hidden = true;
+            try {
+                // Validate the draft before uploading. The builder owns these attachments under
+                // the Google teacher identity, unlike Reader listening-page uploads.
+                const placeholders = selected.map(() => ({id:'0'.repeat(64),durationMs:1}));
+                ReaderQuizDraft.build({story:text,worksheet,mode:selectedMode,answerType,recordings:placeholders});
+                const recordings = [];
+                for (const [index,take] of selected.entries()) {
+                    draftStatus.textContent = `Sending recording ${index+1} of ${selected.length}…`;
+                    const bytes = await bytesFor(take);
+                    for (let start = 0, part = 0; start < bytes.length; start += QuizQuestionAudio.PART_BYTES, part++) {
+                        if (version !== revision) throw Error('The reading changed. Send the updated recordings instead.');
+                        const slice = bytes.subarray(start,start+QuizQuestionAudio.PART_BYTES);
+                        let binary = ''; for (let at = 0; at < slice.length; at += 32768) binary += String.fromCharCode(...slice.subarray(at,at+32768));
+                        const result = await quizRequest({action:'question-audio-save',audioId:take.id,part,totalBytes:bytes.length,audio:btoa(binary)});
+                        const last = start+QuizQuestionAudio.PART_BYTES >= bytes.length;
+                        if (last ? !result.saved || result.teacherAudio?.id !== take.id || !QuizQuestionAudio.valid(result.teacherAudio) : !result.partSaved || result.part !== part) throw Error('The recording upload did not finish. Please try again.');
+                        if (last) recordings.push(result.teacherAudio);
+                    }
+                }
+                if (version !== revision) throw Error('The reading changed. Send the updated recordings instead.');
+                const quiz = ReaderQuizDraft.build({story:text,worksheet,mode:selectedMode,answerType,recordings});
+                const snapshot = JSON.stringify(quiz);
+                if (draftSnapshot !== snapshot) {
+                    draftSnapshot = snapshot;
+                    savedSnapshot = '';
+                    draftId = 'custom-'+crypto.randomUUID().replace(/-/g,'');
+                }
+                if (savedSnapshot !== snapshot) {
+                    draftStatus.textContent = 'Creating quiz draft…';
+                    const result = await quizRequest({action:'save',id:draftId,quiz});
+                    if (result.quiz?.id !== draftId || result.quiz.published !== false) throw Error('The saved draft could not be verified. Please try again.');
+                    savedSnapshot = snapshot;
+                }
+                draftLink.href = '/Penina-Quizzes/builder/?draft='+encodeURIComponent(draftId);
+                draftLink.hidden = false;
+                draftStatus.textContent = 'Draft saved in Penina Quizzes. Open it to review and edit before publishing.';
+            } catch (error) {
+                draftStatus.textContent = error.message + ' Your recordings are still here; you can try again.';
+            } finally {
+                saving = false; enabled.disabled = !!capture; choices.forEach(choice => choice.disabled = !!capture);
+                syncSave(); slots.querySelectorAll('button').forEach(button => button.disabled = !ready || !!capture);
+            }
+        });
+        includeQuestions.addEventListener('change', syncDraft);
+        includeDraft.addEventListener('change', syncDraft);
         save.addEventListener('click', async () => {
             if (save.disabled) return;
             const version = revision, text = story, selectedMode = mode(), selectedSections = [...sections], recordings = [];

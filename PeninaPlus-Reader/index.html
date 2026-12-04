@@ -846,6 +846,16 @@
                 </fieldset>
             </div>
 
+            <div id="quiz-draft-section" class="form-group panel-secondary" hidden>
+                <label class="panel-secondary-label" for="include-quiz-draft"><input type="checkbox" id="include-quiz-draft" aria-controls="quiz-draft-options"> G. Send draft to Penina Quizzes</label>
+                <fieldset id="quiz-draft-options" class="question-placement" hidden disabled>
+                    <legend>How will students answer?</legend>
+                    <label><input type="radio" name="quiz-answer-type" value="text" checked> Student typing answers</label>
+                    <label><input type="radio" name="quiz-answer-type" value="recording"> Student recording answers</label>
+                    <p>Creates an editable draft with your questions and recordings. Recorded answers start with a 3-minute limit per question.</p>
+                </fieldset>
+            </div>
+
             <div class="button-group story-generate-controls">
                 <p id="reader-status" role="status" aria-live="polite"></p>
                 <button id="resume-vowel-review" type="button" hidden>Review nikkud choices</button>
@@ -1006,6 +1016,11 @@
                 <div id="teacher-story-recording-slots"></div>
                 <button id="save-teacher-recordings" type="button" disabled>Save recordings and create listening page</button>
                 <p id="teacher-recording-save-status" role="status"></p>
+                <div id="send-quiz-draft-controls" hidden>
+                    <button id="send-quiz-draft" type="button" disabled>Send draft to Penina Quizzes</button>
+                    <p id="quiz-draft-status" role="status" aria-live="polite"></p>
+                    <a id="open-quiz-draft" target="_blank" rel="noopener" hidden>Open draft in Penina Quizzes</a>
+                </div>
             </section>
             <section class="story-audio-tools" aria-labelledby="story-audio-heading" hidden>
                 <h3 id="story-audio-heading">Story Recording</h3>
@@ -1086,6 +1101,7 @@
     <script src="story-audio.js"></script>
     <script src="story-audio-controls.js"></script>
     <script src="../Penina-Quizzes/question-audio.js"></script>
+    <script src="quiz-draft.js"></script>
     <script src="teacher-story-recording.js"></script>
     <script>
         // ==========================================

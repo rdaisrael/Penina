@@ -39,6 +39,13 @@ const repo=path.resolve(__dirname,'..');
    try{await route.fulfill({path:path.join(repo,decodeURIComponent(url.pathname))});}catch{await route.abort();}
   });
   await page.goto('http://reader.test/PeninaPlus-Reader/index.html');
+  assert.match((await page.locator('label[for="include-teacher-recording"]').innerText()).trim(),/^F\. Record Audio/);
+  assert.equal(await page.locator('#include-teacher-recording').isChecked(),false);
+  assert.equal(await page.locator('#teacher-recording-options').isVisible(),false);
+  await page.locator('#include-teacher-recording').check();
+  assert.equal(await page.locator('#teacher-recording-options').isVisible(),true);
+  assert.equal(await page.locator('[name="teacher-recording-mode"][value="paragraph"]').isChecked(),true);
+  await page.locator('#teacher-recording-section').screenshot({path:'/private/tmp/reader-recording-section.png'});
   assert.equal(await page.locator('#questions-lang').inputValue(),'Hebrew');
   assert.equal(await page.locator('#question-count').inputValue(),'10');
   for (const [id,value] of [['font-size','16'],['kerning','1'],['line-spacing','1.5'],['paragraph-spacing','2']])
@@ -107,6 +114,12 @@ const repo=path.resolve(__dirname,'..');
   await page.getByRole('button',{name:'Stop recording',exact:true}).click();
   await page.locator('#teacher-story-recording-slots audio').waitFor();
   assert.ok(await page.locator('#teacher-story-recording-slots a').getAttribute('download'));
+  await page.locator('#include-teacher-recording').uncheck();
+  assert.equal(await page.locator('#teacher-story-recordings').isVisible(),false);
+  assert.equal(await page.locator('#teacher-recording-options').isVisible(),false);
+  await page.locator('#include-teacher-recording').check();
+  assert.equal(await page.locator('#teacher-story-recordings').isVisible(),true);
+  assert.equal(await page.locator('#teacher-story-recording-slots audio').count(),1,'toggling the option preserves recorded audio');
   await page.locator('[name="teacher-recording-mode"][value="paragraph"]').check();
   assert.equal(await page.locator('#teacher-story-recording-slots section').count(),3);
   await page.evaluate(()=>{window.print=()=>window.dispatchEvent(new Event('beforeprint'));});

@@ -2,11 +2,13 @@
 const TeacherStoryRecording = {
     create({getStory, onSaved, onChanged}) {
         const panel = document.getElementById('teacher-story-recordings');
+        const enabled = document.getElementById('include-teacher-recording');
+        const options = document.getElementById('teacher-recording-options');
         const slots = document.getElementById('teacher-story-recording-slots');
         const choices = [...document.querySelectorAll('[name="teacher-recording-mode"]')];
         const save = document.getElementById('save-teacher-recordings'), saveStatus = document.getElementById('teacher-recording-save-status');
         let saving = false;
-        let story = '', ready = false, capture = null, revision = 0;
+        let story = '', ready = false, available = false, capture = null, revision = 0;
         const takes = new Map();
         const mode = () => choices.find(choice => choice.checked).value;
         const parts = () => mode() === 'entire' ? [story] : story.split('\n').slice(1).map(p => p.trim()).filter(Boolean);
@@ -53,7 +55,7 @@ const TeacherStoryRecording = {
             }
             const version = revision;
             let stream, recorder, timer;
-            capture = {stop:() => {}}; syncSave();
+            capture = {stop:() => {}}; enabled.disabled = true; syncSave();
             choices.forEach(choice => choice.disabled = true);
             slots.querySelectorAll('button').forEach(node => node.disabled = true);
             try {
@@ -89,6 +91,7 @@ const TeacherStoryRecording = {
                 if (recorder?.state === 'recording') recorder.stop();
                 stream?.getTracks().forEach(track => track.stop());
                 capture = null; stopButton.hidden = true;
+                enabled.disabled = saving;
                 choices.forEach(choice => choice.disabled = saving);
                 syncSave();
                 slots.querySelectorAll('button').forEach(node => node.disabled = !ready || saving);
@@ -117,7 +120,7 @@ const TeacherStoryRecording = {
             if (save.disabled) return;
             const version = revision, text = story, selectedMode = mode(), recordings = [];
             const selected = parts().map((_,i) => takes.get(`${selectedMode}-${i}`));
-            saving = true; syncSave(); choices.forEach(choice => choice.disabled = true);
+            saving = true; enabled.disabled = true; syncSave(); choices.forEach(choice => choice.disabled = true);
             slots.querySelectorAll('button').forEach(button => button.disabled = true);
             try {
                 for (const [index,take] of selected.entries()) {
@@ -141,20 +144,25 @@ const TeacherStoryRecording = {
                 if (!attached && version === revision) throw Error('Recordings were saved, but their listening link could not be loaded.');
                 if (version === revision) saveStatus.textContent = 'Recordings saved. Use Open Listening Page below, or print the QR code with your questions.';
             } catch (error) { if (version === revision) saveStatus.textContent = error.message + ' Your recordings are still here; try saving again.'; }
-            finally { saving = false; choices.forEach(choice => choice.disabled = !!capture); syncSave(); slots.querySelectorAll('button').forEach(button => button.disabled = !ready || !!capture); }
+            finally { saving = false; enabled.disabled = !!capture; choices.forEach(choice => choice.disabled = !!capture); syncSave(); slots.querySelectorAll('button').forEach(button => button.disabled = !ready || !!capture); }
         });
         choices.forEach(choice => choice.addEventListener('change', () => { onChanged(); saveStatus.textContent = ''; render(); }));
         window.addEventListener('beforeunload', event => {
             if (capture || saving || takes.size) { event.preventDefault(); event.returnValue = ''; }
         });
         window.addEventListener('pagehide', () => capture?.stop());
-        return {sync(isReady) {
-            ready = isReady;
+        function sync(isReady) {
+            available = isReady;
+            ready = available && enabled.checked;
+            options.hidden = !enabled.checked;
+            options.disabled = !enabled.checked;
             if (story !== getStory()) { clear(); story = getStory(); render(); }
             syncSave();
             panel.hidden = !ready || !story;
             if (!ready) capture?.stop();
             if (!capture) slots.querySelectorAll('button').forEach(node => node.disabled = !ready || saving);
-        }};
+        }
+        enabled.addEventListener('change', () => sync(available));
+        return {sync};
     }
 };

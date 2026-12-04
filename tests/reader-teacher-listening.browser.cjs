@@ -35,6 +35,8 @@ const metadata={id,title:'ספר',voice:'teacher-v1',clips,audioUrl:clips[0].aud
    currentWorksheet={worksheet:{title:'Book',questions:[{number:1,text:'What happened?',lines:2,section:0}],notes:[]},lang:'English',placement:'end'};
    document.getElementById('questions-viewport').style.display='block';renderStoryToScreen();
   },text);
+  assert.equal(await page.locator('#teacher-story-recordings').isVisible(),false);
+  await page.locator('#include-teacher-recording').check();
   const save=page.locator('#save-teacher-recordings');assert(await save.isDisabled());
   for(let index=0;index<2;index++){
    const slot=page.locator('#teacher-story-recording-slots section').nth(index);

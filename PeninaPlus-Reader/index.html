@@ -825,15 +825,19 @@
                 </div>
             </div>
 
-            <div class="button-group story-generate-controls" style="margin-bottom: 35px; margin-top: 20px;">
-                <p id="reader-status" role="status" aria-live="polite"></p>
-                <button id="resume-vowel-review" type="button" hidden>Review nikkud choices</button>
-                <label class="story-audio-option" for="include-story-audio" style="display:none"><input type="checkbox" id="include-story-audio"> F. Generate Audio Recording</label>
-                <fieldset id="teacher-recording-options">
-                    <legend>After story generation, record audio</legend>
+            <div id="teacher-recording-section" class="form-group panel-secondary">
+                <label class="panel-secondary-label" for="include-teacher-recording" style="font-size: 18px;"><input type="checkbox" id="include-teacher-recording" aria-controls="teacher-recording-options"> F. Record Audio After Story Generation</label>
+                <fieldset id="teacher-recording-options" class="question-placement" hidden disabled>
+                    <legend>Record audio</legend>
                     <label><input type="radio" name="teacher-recording-mode" value="paragraph" checked> Per paragraph</label>
                     <label><input type="radio" name="teacher-recording-mode" value="entire"> Entire story</label>
                 </fieldset>
+            </div>
+
+            <div class="button-group story-generate-controls" style="margin-bottom: 35px; margin-top: 20px;">
+                <p id="reader-status" role="status" aria-live="polite"></p>
+                <button id="resume-vowel-review" type="button" hidden>Review nikkud choices</button>
+                <label class="story-audio-option" for="include-story-audio" style="display:none"><input type="checkbox" id="include-story-audio"> Generate Audio Recording</label>
                 <button id="generate-btn" style="background-color: #0056b3; font-size: 18px; padding: 15px 40px; width: 100%; max-width: 400px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">Generate Story</button>
             </div>
 

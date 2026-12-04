@@ -181,6 +181,7 @@
 
         #theme { text-align: left; }
         .question-options { display: flex; gap: 15px; align-items: center; flex-wrap: wrap; }
+        #comprehension-section:not(:has(#include-worksheet:checked)) .question-options { display: none; }
         .question-options select { flex: 1; min-width: 170px; margin: 0; }
         .question-placement { border: 0; margin: 0; padding: 0; flex: 2; min-width: 240px; }
         .question-placement label { display: inline-flex; align-items: center; gap: 6px; margin: 5px 14px 0 0; }
@@ -784,9 +785,8 @@
             </div>
 
             <div id="comprehension-section" class="form-group panel-secondary">
-                <label class="panel-secondary-label" for="include-worksheet" style="font-size: 18px;"><input type="checkbox" id="include-worksheet"> D. Generate Questions</label>
-                <p>Select this option to create comprehension questions with your reading. Choose questions after reading sections or a separate worksheet. These options apply to your next generated reading. Use Edit Questions beside the worksheet preview to revise the generated questions.</p>
-                <div class="question-options">
+                <label class="panel-secondary-label" for="include-worksheet" style="font-size: 18px;"><input type="checkbox" id="include-worksheet" aria-controls="question-options"> D. Generate Questions</label>
+                <div id="question-options" class="question-options">
                     <select id="questions-lang" aria-label="Question language">
                         <option value="English">English Questions</option>
                         <option value="Hebrew" selected>Hebrew Questions</option>

@@ -32,6 +32,7 @@ const metadata={id,title:'ספר',voice:'teacher-v1',clips,audioUrl:clips[0].aud
    const profile={mode:'complete',words:[],verbs:[],nouns:[],adjs:[],forms:[]};
    const words=ReaderCore.words(text).map(([word])=>({word,mastered:false,translation:'meaning',match:'',form:''}));
    parseAndRenderOutput({text,readerResult:ReaderCore.buildResult(text,ReaderCore.validateAnalysis({text,words},profile))});
+   document.getElementById('story-viewport').style.display='block';
    currentWorksheet={worksheet:{title:'Book',questions:[{number:1,text:'What happened?',lines:2,section:0}],notes:[]},lang:'English',placement:'end'};
    document.getElementById('questions-viewport').style.display='block';renderStoryToScreen();
   },text);
@@ -53,6 +54,22 @@ const metadata={id,title:'ספר',voice:'teacher-v1',clips,audioUrl:clips[0].aud
   assert.equal(await page.locator('#story-audio-listen').getAttribute('href'),'/PeninaPlus-Reader/listen.html?id='+id);
   assert.equal(await page.locator('.story-listening-qr').count(),1);
   assert.equal(await page.evaluate(()=>storyAudio.getSaved().voice),'teacher-v1');
+  await page.evaluate(()=>{window.print=()=>window.dispatchEvent(new Event('beforeprint'));});
+  for (const button of ['print-story-only-btn','print-btn','print-questions-only-btn']) {
+   await page.locator('#'+button).click();
+   await page.emulateMedia({media:'print'});
+   const qr=page.locator('.story-listening-qr:visible');
+   assert.equal(await qr.count(),1,'each printed output has exactly one QR code');
+   assert.equal(await qr.locator('a').getAttribute('href'),origin+'/PeninaPlus-Reader/listen.html?id='+id);
+   if(button==='print-story-only-btn') {
+    assert.equal(await page.locator('#story-output .story-listening-qr').isVisible(),true);
+    assert.ok(!(await qr.innerText()).includes('answer the questions'));
+   }
+   await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
+   await page.emulateMedia({media:'screen'});
+  }
+  await page.evaluate(()=>{currentWorksheet=null;renderStoryToScreen();});
+  assert.equal(await page.locator('#story-output .story-listening-qr').count(),1,'recorded stories without a worksheet also include the QR code');
   await page.goto(origin+'/PeninaPlus-Reader/listen.html?id='+id);
   await page.locator('#listen-controls').waitFor({state:'visible'});
   assert.equal(await page.locator('#listening-paragraph option').count(),2);

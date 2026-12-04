@@ -1957,6 +1957,10 @@
             outputDiv.innerHTML += `<div class="penina-footer">Generated with Penina-Hebrew Suite<br><em>&copy; 2026 David Israel</em></div>`;
 
             const worksheetNotes = currentWorksheet ? renderWorksheet() : [];
+            if (!currentWorksheet || document.body.classList.contains('print-story-only')) {
+                const recordingQr = storyAudio.qrBlock({withQuestions:false});
+                if (recordingQr) outputDiv.querySelector('.story-title').after(recordingQr);
+            }
             applyStyles();
             applyFootnoteSettings();
             if (document.getElementById('footnote-placement').value === 'page') {

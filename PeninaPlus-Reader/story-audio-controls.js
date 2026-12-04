@@ -83,7 +83,7 @@ ReaderStoryAudio.createControls = function({getStory, isStoryPending, onChange, 
         } finally { if (request === run) {busy = false; abort = null; sync();} }
         return saved?.id === value.id;
     }
-    function qrBlock() {
+    function qrBlock({withQuestions = true} = {}) {
         if (!saved || !api.validSaved(saved,getStory())) return null;
         const url = new URL(api.listeningPath(saved.id),location.origin).href;
         const qr = qrcode(0,'M'); qr.addData(url); qr.make();
@@ -92,7 +92,7 @@ ReaderStoryAudio.createControls = function({getStory, isStoryPending, onChange, 
         image.innerHTML = qr.createSvgTag({cellSize:4,margin:16,scalable:true});
         image.setAttribute('role','img'); image.setAttribute('aria-label','QR code to hear the story');
         const label = document.createElement('div'), heading = document.createElement('strong'), help = document.createElement('p');
-        heading.textContent = 'Listen to the story'; help.textContent = `Scan to hear ${api.narrator(saved.voice)} read the story. Then answer the questions on this sheet.`;
+        heading.textContent = 'Listen to the story'; help.textContent = `Scan to hear ${api.narrator(saved.voice)} read the story.` + (withQuestions ? ' Then answer the questions on this sheet.' : '');
         const link = document.createElement('a'); link.href = url; link.textContent = 'Open story recording';
         label.append(heading,help,link); block.append(image,label); return block;
     }

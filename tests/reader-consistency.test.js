@@ -10,6 +10,21 @@ const sample = {text:'הספר\nהילדים קוראים ספרים. קוראי
     entry('הספר',true,'the book','ספר'),entry('הילדים',true,'the children','ילד'),entry('קוראים',false,'read'),entry('ספרים',true,'books','ספר'),entry('קוראים',false,'are reading')
 ]};
 
+// These isolated browser tests must load the preview helpers used by rendering
+// and generation, just as index.html does. Exercise the real readiness logic.
+function loadPreviewHelpers(context) {
+    const classes = new Set();
+    context.document.body = {classList:{
+        contains:name => classes.has(name),
+        toggle(name, enabled) {if (enabled) classes.add(name); else classes.delete(name);}
+    }};
+    context.teacherRecording = {sync(ready) {context.recordingReady = ready;}};
+    vm.runInContext(html.slice(html.indexOf('        let previewRequirements ='),
+        html.indexOf('        const storyAudio =')), context);
+    vm.runInContext(html.slice(html.indexOf('        function syncGenerateButtonLabel'),
+        html.indexOf('        async function editWordNikkud')), context);
+}
+
 test('normalizes pointed vocabulary and preserves verb form restrictions', () => {
     assert.deepEqual(core.normalizeVocabulary(profile).words, ['ילד','ספר']);
     const verbProfile={...profile,mode:'pos',words:[],verbs:['קָרָא'],nouns:[],forms:['פעל שלם (כ-ת-ב)|הווה']};
@@ -127,12 +142,15 @@ test('a new story invalidates old worksheets; a newer worksheet invalidates an o
 test('rerender uses saved analysis without reading current vocabulary controls', () => {
     const result=core.buildResult(sample.text,core.validateAnalysis(sample,profile));
     const output={innerHTML:'',classList:{remove(){}}};
-    const context=vm.createContext({AbortSignal,ReaderCore:core,currentRawStory:result.text,currentResult:result,currentWorksheet:null,currentFootnotes:'<img src=x>',
-        document:{getElementById(id){if(id==='footnote-placement')return {value:'end'};assert.equal(id,'story-output');return output;}},
+    const context=vm.createContext({AbortSignal,ReaderCore:core,currentRawStory:result.text,currentResult:result,currentWorksheet:null,currentFootnotes:'<img src=x>',storyPending:false,pendingVowelReview:null,
+        document:{getElementById(id){if(id==='footnote-placement')return {value:'end'};if(['generate-btn','include-worksheet','include-story-audio'].includes(id))return {checked:false};assert.equal(id,'story-output');return output;}},
         formatStory(text,words){assert.equal(words,result.words);return 'STORY';},applyStyles(){},applyFootnoteSettings(){}});
+    loadPreviewHelpers(context);
     vm.runInContext(html.slice(html.indexOf('        function renderStoryToScreen'),html.indexOf('        function processTextChunk')),context);
     context.renderStoryToScreen();
     assert.ok(output.innerHTML.includes('&lt;img src=x&gt;'));
+    assert.equal(context.recordingReady,true);
+    assert.equal(context.document.body.classList.contains('preview-pending'),false);
 });
 test('full inline reader script is syntactically valid', () => {
     new vm.Script(html.slice(html.indexOf('    <script>')+12,html.lastIndexOf('</script>')));
@@ -183,7 +201,7 @@ test('late worksheet response cannot attach to a newly requested story', async (
     field('length').value='one paragraph';field('reading-level').value='beginner';
     let finishWorksheet;
     const tracker=core.createRequestTracker();
-    const context=vm.createContext({AbortSignal,ReaderCore:core,requests:tracker,pendingVowelReview:null,vowelReviewUI:null,storyPending:false,lockQuestionOptions:()=>{},worksheetAbort:null,currentRawStory:sample.text,
+    const context=vm.createContext({AbortSignal,ReaderCore:core,requests:tracker,pendingVowelReview:null,vowelReviewUI:null,storyPending:false,lockQuestionOptions:()=>{},worksheetAbort:null,currentRawStory:sample.text,currentResult:core.buildResult(sample.text,core.validateAnalysis(sample,profile)),currentWorksheet:null,
         readerDictaOptions:{keepqq:true},storyAudio:{suspend(){},sync(){}},AbortController,console:{error(){}},alert(){},
         document:{getElementById:field,querySelector(){return {style:{}};}},
         toggleLayoutLock(){},clearLineNumbers(){},closeQuestionEditor(){},showWorksheetPrintControls(){throw new Error('Stale worksheet became printable');},
@@ -193,9 +211,12 @@ test('late worksheet response cannot attach to a newly requested story', async (
             const body=JSON.parse(options.body);
             if(!body.readerVocabulary)return new Promise(resolve=>{finishWorksheet=()=>resolve({ok:true,json:async()=>({text:'Title\n1. Question?\n[LINE]\n[LINE]'})});});
             assert.equal(body.dictaGenre,'modern');
+            assert.equal(context.document.body.classList.contains('preview-pending'),true);
+            assert.equal(context.recordingReady,false);
             throw new Error('Simulated new story failure');
         }
     });
+    loadPreviewHelpers(context);
     vm.runInContext(html.slice(html.indexOf('        function readerServiceError'),html.indexOf('        document.querySelectorAll(\'input[name="vocab-mode-a"]\')')),context);
     vm.runInContext(html.slice(html.indexOf("        document.getElementById('generate-btn').addEventListener"),html.indexOf('        function parseAndRenderOutput')),context);
     vm.runInContext(html.slice(html.indexOf("        document.getElementById('generate-questions-btn').addEventListener"),html.indexOf('        // Initialize the Verb Matrices')),context);
@@ -205,6 +226,9 @@ test('late worksheet response cannot attach to a newly requested story', async (
     assert.equal(field('questions-output').innerHTML,'ORIGINAL');
     assert.equal(field('story-output').innerHTML,'ORIGINAL');
     assert.ok(field('reader-status').textContent.includes('Simulated new story failure'));
+    assert.equal(context.document.body.classList.contains('preview-pending'),false);
+    assert.equal(context.recordingReady,true);
+    assert.equal(field('generate-btn').disabled,false);
 });
 
 test('Dicta layout normalization cannot change the source paragraph breaks or punctuation', () => {

@@ -35,11 +35,14 @@ test('target answers are locked; proposed changes become context review, includi
  assert.equal(out.sentenceReview.vocalizationReview.items[0].kind,'context');
  assert.throws(()=>adapter.apply(data,packet.text.replace(data.questions[0].answer,'מַלַמֵּד')),/verified/);
 });
-test('context issues are preserved and unsupported consonant rewrites are rejected',async()=>{
+test('context issues are preserved and unsupported consonant rewrites retain a reviewable draft',async()=>{
  const data=fixture(),text=adapter.packet(data).text;
  const out=await reviewSentences(data,request,async()=>response(text,[{wordIndex:0,kind:'context',reason:'Plural answer does not agree with singular subject.'}]));
  assert.equal(out.sentenceReview.vocalizationReview.items[0].kind,'context');
- await assert.rejects(reviewSentences(data,request,async()=>response(text.replace('מוֹרָה','ילדים'))),/preserve/);
+ const retained=await reviewSentences(data,request,async()=>response(text.replace('מוֹרָה','ילדים')),{analyzer:async()=>{throw new Error('offline');}});
+ assert.equal(retained.questions[0].sentence,data.questions[0].sentence);
+ assert.equal(retained.questions[0].answer,data.questions[0].answer);
+ assert.equal(retained.sentenceReview.vocalizationReview.items.length,adapter.packet(data).words.length);
  await assert.rejects(reviewSentences(data,request,async()=>response(text,[{wordIndex:999,kind:'nikud',reason:'bad index'}])),/locations/);
 });
 test('production generation calls sentence review after form verification and rejects review failures',async()=>{

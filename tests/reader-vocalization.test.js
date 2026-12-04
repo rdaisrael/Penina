@@ -17,10 +17,28 @@ test('marks-only corrections reach text, word offsets, and footnotes together', 
     for (const word of result.words) assert.equal(result.text.slice(word.start, word.start + word.word.length), word.word);
 });
 
-test('rejects rewritten words, layout changes, uncertain readings, and invalid responses', async () => {
-    for (const text of [corrected.replace('ג', 'ס'), corrected + '.', corrected.replaceAll(' ', '\n')]) {
-        await assert.rejects(reviewVocalization(wrong, analysis, provider(text)), /preserve the wording/);
+test('preserves the draft for manual review when generated words cannot be aligned', async () => {
+    for (const text of [corrected.replace('ג', 'ס'), corrected + ' ספר', 'אחרי', '']) {
+        const pending = await reviewVocalization(wrong, analysis, provider(text));
+        assert.equal(pending.text, wrong);
+        assert.deepEqual(pending.issues.map(issue => issue.wordIndex), [0,1,2]);
+        const review = createChoiceReview(pending, analysis, wrong, []);
+        assert.deepEqual(review.items.map(item => item.word), core.words(wrong).map(word => word[0]));
     }
+});
+
+test('copies aligned vowels into original layout without generated formatting', async () => {
+    for (const text of [corrected + '.', corrected.replaceAll(' ', '\n'), '```\n' + corrected + '\n```']) {
+        const result = await reviewVocalization(wrong, analysis, provider(text));
+        assert.equal(result.text, corrected);
+        assert.deepEqual(result.issues, []);
+    }
+    const layout = '1. ' + wrong + '\r\n___ <br> English!';
+    const result = await reviewVocalization(layout, analysis, provider(corrected));
+    assert.equal(result.text, '1. ' + corrected + '\r\n___ <br> English!');
+});
+
+test('retains uncertain readings and rejects malformed responses and provider failures', async () => {
     const pending = await reviewVocalization(wrong, analysis, provider(corrected, true));
     assert.equal(pending.text,corrected);
     assert.equal(pending.issues[0].wordIndex,1);

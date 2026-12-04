@@ -157,3 +157,25 @@ test('Reader returns reviewed vowels and matching notes, and returns unfinished 
         }
     }
 });
+
+test('Reader preserves completed stories and review choices after reviewer wording changes', async () => {
+    const text = 'ספר\nהילד קורא ספר';
+    const pointed = 'סֵפֶר\nהַיֶּלֶד קוֹרֵא סֵפֶר';
+    const profile = {mode:'complete',words:[],verbs:[],nouns:[],adjs:[],forms:[]};
+    const words = text.split(/\s+/).map(word => ({word,mastered:false,translation:'meaning',match:'',form:''}));
+    const h = handler(async () => Response.json({data:[{str:text,nakdan:{options:[{w:pointed}]}}]}), async (prompt, options) => {
+        if (options.textFormat.name === 'reader_vocalization_review') {
+            return JSON.stringify({text:pointed.replace('הַיֶּלֶד','הַיַּלְדָּה'),needsReview:false,issues:[]});
+        }
+        return JSON.stringify({text,words,phrases:[]});
+    });
+    const res = await h.run({prompt:'Analyze story',readerVocabulary:profile});
+    assert.equal(res.code,200);
+    assert.equal(res.body.text,pointed);
+    assert.equal(res.body.vocalizationReview.items.length,words.length);
+    assert.equal(res.body.vocalizationReview.items[1].word,'הַיֶּלֶד');
+    assert.deepEqual(res.body.vocalizationReview.items[1].choices,['הַיֶּלֶד']);
+    for (const word of res.body.readerResult.words) {
+        assert.equal(res.body.text.slice(word.start,word.start+word.word.length),word.word);
+    }
+});

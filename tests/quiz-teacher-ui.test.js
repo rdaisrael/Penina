@@ -323,3 +323,16 @@ test('Correction arrow skips completed questions, focuses the next pending score
  handlers.click(event);assert.equal(actions.length,0);
  handlers.click({target:{closest:()=>null}});assert.equal(actions.length,0);
 });
+
+test('Archive ranges are cumulative and exactly 90 days stays in Last 90 Days',()=>{
+ const source=require('node:fs').readFileSync(require.resolve('../Penina-Quizzes/teacher/teacher.js'),'utf8');
+ const matches=require('node:vm').runInNewContext(source.slice(source.indexOf('function inArchiveRange('),source.indexOf('function render(archived'))+';inArchiveRange');
+ const now=Date.UTC(2026,11,5),day=86400000;
+ for(const [days,expected] of [[5,[true,true,true,false]],[30,[true,true,true,false]],[45,[false,true,true,false]],[75,[false,false,true,false]],[90,[false,false,true,false]],[91,[false,false,false,true]]]){
+  const assignment={postedAt:new Date(now-days*day).toISOString(),archivedAt:new Date(now).toISOString()};
+  assert.deepEqual(['30','60','90','older'].map(range=>matches(assignment,range,now)),expected);
+ }
+ const draft={postedAt:null,createdAt:new Date(now).toISOString()};
+ assert.equal(matches(draft,'30',now),false);
+ assert.equal(matches(draft,'undated',now),true);
+});

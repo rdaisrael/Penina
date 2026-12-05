@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
 test('Dashboard opens the denominator editor, totals changes, saves its revision, and keeps errors visible',async()=>{
  const elements=new Map(),calls=[];
- function element(tag){return {tag,children:[],value:'',textContent:'',append(...items){this.children.push(...items);},replaceChildren(...items){this.children=items;},setAttribute(k,v){this[k]=v;},addEventListener(){},reset(){},reportValidity(){return true;},showModal(){this.open=true;},close(){this.open=false;},querySelectorAll(selector){return this.children.flatMap(c=>[...((c.tag==='input' && (selector==='input' || selector==='input[type='+c.type+']') || (selector==='select' || selector==='select.'+c.className) && c.tag==='select')?[c]:[]),...(c.querySelectorAll?.(selector) || [])]);}};}
+ function element(tag){return {tag,children:[],value:'',textContent:'',append(...items){this.children.push(...items);},replaceChildren(...items){this.children=items;},setAttribute(k,v){this[k]=v;},addEventListener(){},reset(){},reportValidity(){return true;},showModal(){this.open=true;},close(){this.open=false;},querySelector(selector){return this.querySelectorAll(selector)[0];},querySelectorAll(selector){return this.children.flatMap(c=>[...((c.tag==='input' && (selector==='input' || selector==='input[type='+c.type+']' || selector==='input:checked' && c.checked) || c.tag==='fieldset' && selector==='fieldset.'+c.className || (selector==='select' || selector==='select.'+c.className) && c.tag==='select')?[c]:[]),...(c.querySelectorAll?.(selector) || [])]);}};}
  const $=id=>{if(!elements.has(id))elements.set(id,element());return elements.get(id);};
  let fail=false;
  const quiz={id:'custom-test',title:'Quiz <one>',revision:3,questions:[{prompt:'Explain <this>',potentialPoints:4,responseCount:3,extraCredit:false},{prompt:'Bonus',potentialPoints:2,extraCredit:true}]};
@@ -13,9 +13,12 @@ test('Dashboard opens the denominator editor, totals changes, saves its revision
  await card.children[1].onclick();assert.equal($('pointsDialog').open,true);assert.equal($('pointsQuiz').textContent,'Quiz <one>');
  const inputs=$('pointsQuestions').querySelectorAll('input[type=number]');assert.equal(inputs.length,2);assert.equal(inputs[0].value,4);
  inputs[0].value='5';inputs[0].oninput();assert.equal($('pointsTotal').textContent,'5 regular points possible · 2 extra-credit points');
- const categories=$('pointsQuestions').querySelectorAll('select.point-category');
- assert.deepEqual(categories.map(select=>select.value),['regular','extra']);
- categories[0].value='out';categories[1].value='regular';categories[0].onchange();
+ const [firstExtra,firstOut,secondExtra,secondOut]=$('pointsQuestions').querySelectorAll('input[type=checkbox]');
+ assert.deepEqual([firstExtra,firstOut,secondExtra,secondOut].map(box=>box.checked),[false,false,true,false]);
+ const toggle=box=>{box.checked=!box.checked;box.onchange();};
+ toggle(firstOut);toggle(firstExtra);assert.equal(firstOut.checked,false);
+ toggle(firstOut);assert.equal(firstExtra.checked,false);assert.equal(secondExtra.checked,true);
+ toggle(secondExtra);
  assert.equal($('pointsTotal').textContent,'2 regular points possible · 0 extra-credit points');
  await $('pointsForm').onsubmit({preventDefault(){}});assert.deepEqual(calls.at(-1),{action:'save-points',id:'custom-test',revision:3,points:[5,2],scoringModes:['total','total'],extraCredit:[false,false],thrownOut:[true,false]});assert.match($('pointsStatus').textContent,/Teacher overrides and manual marks are unchanged/);
  const modes=$('pointsQuestions').querySelectorAll('select.scoring-mode');assert.equal(modes.length,2);modes[0].value='response';modes[0].onchange();assert.equal($('pointsTotal').textContent,'2 regular points possible · 0 extra-credit points');

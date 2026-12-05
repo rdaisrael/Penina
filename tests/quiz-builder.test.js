@@ -1121,3 +1121,21 @@ test('Reclassifying published questions moves earned marks into extra credit',as
  assert.equal((await save(1,flags.map(()=>false))).data.revision,2);
  assert.equal((await h.builder.info(id)).maxPoints,7);
 });
+
+test('Thrown-out questions preserve earned base points and lower the denominator independently of extra credit',async()=>{
+ const h=harness(),id=await h.publish(),points=[2,1,1,2,1];
+ const save=(revision,thrownOut,extraCredit)=>h.call(h.builder.handle,h.req({action:'save-points',id,revision,points,thrownOut,extraCredit}));
+ const out=[true,true,false,false,false],extra=[false,false,true,false,false];
+ assert.equal((await save(0,out,extra)).code,200);
+ const quiz=await h.builder.published(id),answers=correctAnswers();
+ assert.equal((await h.builder.info(id)).maxPoints,3);
+ const correct=model.grade(quiz,answers,{scores:[1.5]});
+ assert.deepEqual([correct.baseScore,correct.baseMax,correct.extraScore,correct.total],[5.5,3,1,6.5]);
+ answers[1]=[];
+ assert.equal(model.grade(quiz,answers,{scores:[0]}).baseScore,3);
+ assert.equal(model.grade(quiz,answers,{scores:[0],overrides:{1:1}}).baseScore,4);
+ assert.equal((await save(1,out,out)).code,400);
+ assert.equal((await save(1,out.map(()=>true),extra.map(()=>false))).code,400);
+ assert.equal((await save(1,out.map(()=>false),extra)).data.revision,2);
+ assert.equal((await h.builder.info(id)).maxPoints,6);
+});

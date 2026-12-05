@@ -102,7 +102,7 @@ function renderSummary() {
         for(const r of online){const item=[...r.grading.automatic,...r.grading.manual].find(v=>v.index===index);counts[resultState(item)]++;}
         const parts=renderPartSummary({...q,number},index);
         const matches=q.type==='match' && !parts?`<div class="summary-matches"><span>Correct matches:</span><ul>${q.items.map((word,i)=>`<li><bdi dir="auto">${esc(word)}</bdi> — <bdi dir="auto">${esc(q.answer[i])}</bdi></li>`).join('')}</ul></div>`:'';
-        return `<tr><th scope="row"><span>Q${number}${q.extraCredit?' · Extra credit':''}</span><div class="summary-prompt" dir="auto">${esc(q.prompt)}</div>${matches}</th>${Object.values(counts).map(n=>`<td>${summaryCount(n)}</td>`).join('')}</tr>${parts}`;
+        return `<tr><th scope="row"><span>Q${number}${q.extraCredit?' · Extra credit':q.thrownOut?' · Thrown out (earns base points)':''}</span><div class="summary-prompt" dir="auto">${esc(q.prompt)}</div>${matches}</th>${Object.values(counts).map(n=>`<td>${summaryCount(n)}</td>`).join('')}</tr>${parts}`;
     }).join('');
 }
 function summaryCount(n) {
@@ -136,12 +136,12 @@ function renderResultsGrid() {
     const symbols={correct:'✓',incorrect:'✕',partial:'◐',pending:'…',missing:'—'};
     const head=document.getElementById('resultsHead');
     let number=0;
-    head.innerHTML='<tr><th scope="col">Student</th><th scope="col">Grade</th>'+questions.map((q,i)=>q.type==='section'?'':`<th scope="col"><button type="button" data-question="${i}" title="${esc(q.prompt)}" aria-label="Question ${++number}${q.extraCredit?', extra credit':''}: ${esc(q.prompt)}">${number}${q.extraCredit?'<span class="results-bonus">Bonus</span>':''}</button></th>`).join('')+'</tr>';
+    head.innerHTML='<tr><th scope="col">Student</th><th scope="col">Grade</th>'+questions.map((q,i)=>q.type==='section'?'':`<th scope="col"><button type="button" data-question="${i}" title="${esc(q.prompt)}" aria-label="Question ${++number}${q.extraCredit?', extra credit':''}: ${esc(q.prompt)}">${number}${q.extraCredit?'<span class="results-bonus">Bonus</span>':q.thrownOut?'<span class="results-bonus">Thrown out</span>':''}</button></th>`).join('')+'</tr>';
     const showQuestion=event=>{
         const button=event.target.closest('button[data-question]');
         if(!button)return;
         const index=Number(button.dataset.question),q=questions[index];
-        document.getElementById('resultsQuestion').textContent=`Question ${questions.slice(0,index+1).filter(q=>q.type!=='section').length}${q.extraCredit?' · Extra credit':''}: ${q.prompt}`;
+        document.getElementById('resultsQuestion').textContent=`Question ${questions.slice(0,index+1).filter(q=>q.type!=='section').length}${q.extraCredit?' · Extra credit':q.thrownOut?' · Thrown out (earns base points)':''}: ${q.prompt}`;
     };
     head.onmouseover=showQuestion;head.onfocusin=showQuestion;head.onclick=showQuestion;
     document.getElementById('resultsQuestion').textContent='Select a question number to read its text.';
@@ -270,7 +270,7 @@ document.getElementById('reports').addEventListener('submit',async event=>{
 });
 document.getElementById('export').addEventListener('click',()=>{
     const gradedQuestions=questions.filter(q=>q.type!=='section');
-    const columns = gradedQuestions.map((q,i)=>`${i+1}. ${q.extraCredit?'[Extra credit] ':''}${q.prompt}`);
+    const columns = gradedQuestions.map((q,i)=>`${i+1}. ${q.extraCredit?'[Extra credit] ':q.thrownOut?'[Thrown out] ':''}${q.prompt}`);
     // Prevent answers or names being interpreted as spreadsheet formulas.
     const csvCell = v => { let s = String(v); if (/^[\s]*[=+\-@]/.test(s)) s = "'" + s; return '"'+s.replace(/"/g,'""')+'"'; };
     const answerValues=r=>r.paper?gradedQuestions.map(()=>''):r.answers.flatMap((values,i)=>questions[i].type==='section'?[]:[questions[i].type==='recording'?(values[0]?'Recorded answer (listen in teacher tools)':'(No recording)'):values.join(' | ')]);

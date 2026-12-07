@@ -197,10 +197,11 @@
                             targets.forEach((target,i)=>{
                                 if(target.type==='arrow'){drawPictureArrow(ctx,target,left,top,item.width,imageHeight,targets.length>1?'ABCDE'[i]:'',.6);return;}
                                 const cx=left+target.x*item.width,cy=top+target.y*imageHeight;
-                                ctx.beginPath();ctx.arc(cx,cy,7,0,Math.PI*2);ctx.strokeStyle='#b42318';ctx.lineWidth=1.5;ctx.stroke();
+                                const rx=target.width ? target.width*item.width/2 : 7, ry=target.height ? target.height*imageHeight/2 : 7;
+                                ctx.beginPath();if(target.type==='rectangle')ctx.rect(cx-rx,cy-ry,rx*2,ry*2);else if(target.width)ctx.ellipse(cx,cy,rx,ry,0,0,Math.PI*2);else ctx.arc(cx,cy,7,0,Math.PI*2);ctx.strokeStyle='#b42318';ctx.lineWidth=1.5;ctx.stroke();
                                 if(targets.length>1){
                                     const {font,textAlign,textBaseline,direction}=ctx;
-                                    ctx.font='bold 8px Arial';ctx.textAlign='left';ctx.textBaseline='middle';ctx.direction='ltr';ctx.fillStyle='#b42318';ctx.fillText('ABCDE'[i],cx+10,cy);
+                                    ctx.font='bold 8px Arial';ctx.textAlign='left';ctx.textBaseline='middle';ctx.direction='ltr';ctx.fillStyle='#b42318';ctx.fillText('ABCDE'[i],cx+rx+3,cy);
                                     Object.assign(ctx,{font,textAlign,textBaseline,direction});
                                 }
                             });

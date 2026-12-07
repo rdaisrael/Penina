@@ -240,11 +240,13 @@
     const pictureTargets = picture => Array.isArray(picture?.targets) ? picture.targets : picture?.target ? [picture.target] : [];
     function validPictureTarget(target) {
         const point = value => value && [value.x, value.y].every(n => Number.isFinite(n) && n >= 0 && n <= 1);
-        return Boolean(point(target) && (target.type === undefined || target.type === 'arrow') &&
+        return Boolean(point(target) && (target.type === undefined || target.type === 'arrow' || target.type === 'rectangle') &&
+            ((target.width === undefined && target.height === undefined && target.type !== 'rectangle') ||
+                (target.type !== 'arrow' && [target.width, target.height].every(n => Number.isFinite(n) && n > 0 && n <= 1))) &&
             (target.type !== 'arrow' || (point(target.tail) && (target.x !== target.tail.x || target.y !== target.tail.y))));
     }
     function copyPictureTarget(target) {
-        return {x: target.x, y: target.y, ...(target.type === 'arrow' ? {type: 'arrow', tail: {x: target.tail.x, y: target.tail.y}} : {})};
+        return {x: target.x, y: target.y, ...(target.width !== undefined ? {width: target.width, height: target.height} : {}), ...(target.type === 'rectangle' ? {type: 'rectangle'} : {}), ...(target.type === 'arrow' ? {type: 'arrow', tail: {x: target.tail.x, y: target.tail.y}} : {})};
     }
     // These renderers are also embedded in downloaded study apps and printable sheets.
     // Keep them self-contained so those files continue to work offline.
@@ -261,7 +263,7 @@
         label = /^[A-E]$/.test(label) ? label : '';
         const cssClass = className === 'live-picture-target' ? className : 'study-picture-target';
         const letter = label && `<span aria-hidden="true" style="position:absolute;left:calc(100% + 5px);top:50%;transform:translateY(-50%);background:white;color:#b42318;font:700 12px/1 Arial,sans-serif">${label}</span>`;
-        return `<span class="${cssClass}" role="img" aria-label="${label ? 'Target '+label : 'Marked location'}" style="position:absolute;box-sizing:border-box;left:${target.x*100}%;top:${target.y*100}%;transform:translate(-50%,-50%);color:#b42318;background:transparent;border:2px solid #b42318;border-radius:50%;box-shadow:0 0 0 1px white;font:900 22px/1 system-ui;display:grid;place-items:center;width:26px;height:26px;pointer-events:none">${letter}</span>`;
+        return `<span class="${cssClass}" role="img" aria-label="${label ? 'Target '+label : 'Marked location'}" style="position:absolute;box-sizing:border-box;left:${target.x*100}%;top:${target.y*100}%;transform:translate(-50%,-50%);color:#b42318;background:transparent;border:2px solid #b42318;border-radius:${target.type === 'rectangle' ? '0' : '50%'};box-shadow:0 0 0 1px white;font:900 22px/1 system-ui;display:grid;place-items:center;width:${target.width ? target.width*100+'%' : '26px'};height:${target.height ? target.height*100+'%' : '26px'};pointer-events:none">${letter}</span>`;
     }
     function fullSizePictureButton(picture) {
         const button = document.createElement('button');
@@ -301,6 +303,7 @@
                     frame.insertAdjacentHTML('beforeend', arrowMarkup(target,label));
                     return;
                 }
+                if (target.width) {frame.insertAdjacentHTML('beforeend', targetMarkup(target, label)); return;}
                 const x = target.x * 100 + '%', y = target.y * 100 + '%';
                 const group = `<g class="study-picture-target" role="img" aria-label="${label ? 'Target '+label : 'Marked location'}">
                     <circle cx="${x}" cy="${y}" r="21" fill="none" stroke="white" stroke-width="14"/>

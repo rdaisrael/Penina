@@ -91,9 +91,25 @@
             if (labeled) marker.append(make('span','target-letter','ABCDE'[i]));
             marker.style.left = `${target.x * 100}%`;
             marker.style.top = `${target.y * 100}%`;
+            if (target.width) {
+                marker.style.width = `${target.width * 100}%`;
+                marker.style.height = `${target.height * 100}%`;
+            }
+            if (target.type === 'rectangle') marker.style.borderRadius = '0';
             marker.setAttribute('role', 'img');
             marker.setAttribute('aria-label', labeled ? `Target ${'ABCDE'[i]}` : 'Marked location');
             parent.append(marker);
+            if (i === selected) {
+                for (const direction of target.type === 'rectangle' ? ['e', 's', 'se'] : ['e']) {
+                    const handle = make('span', 'shape-resize-handle');
+                    handle.dataset.resize = direction;
+                    handle.tabIndex = 0;
+                    handle.setAttribute('role', 'button');
+                    handle.setAttribute('aria-label', direction === 'e' ? (target.type === 'rectangle' ? 'Resize width' : 'Resize circle') : direction === 's' ? 'Resize height' : 'Resize width and height');
+                    handle.style.cssText = `position:absolute;left:${direction.includes('e') ? '100%' : '50%'};top:${direction.includes('s') ? '100%' : '50%'}`;
+                    marker.append(handle);
+                }
+            }
         });
     }
     function pictureImage(value) {
@@ -110,15 +126,16 @@
         const targets = pictureTargets(picture);
         activeTarget = Math.max(0, Math.min(activeTarget, targets.length - 1));
         byId('remove-target').hidden = !targets.length;
-        const type = targets[activeTarget]?.type === 'arrow' ? 'Arrow' : 'Target';
+        const type = targets[activeTarget]?.type === 'arrow' ? 'Arrow' : targets[activeTarget]?.type === 'rectangle' ? 'Rectangle' : 'Target';
         byId('remove-target').textContent = `Remove ${type}${targets.length > 1 ? ' ' + 'ABCDE'[activeTarget] : ''}`;
         byId('add-target').disabled = targets.length >= 5;
         byId('add-arrow').disabled = targets.length >= 5;
+        byId('add-rectangle') && (byId('add-rectangle').disabled = targets.length >= 5);
         byId('arrow-end-label').hidden = type !== 'Arrow';
         surface.setAttribute('aria-label', `Move ${type === 'Arrow' ? 'arrow ' + byId('arrow-end').value : 'target'}. Click a spot, or use the arrow keys.`);
         byId('target-select-label').hidden = targets.length < 2;
         byId('target-select').replaceChildren(...targets.map((target, i) => {
-            const option = make('option', '', `${target.type === 'arrow' ? 'Arrow' : 'Target'} ${'ABCDE'[i]}`); option.value = i; return option;
+            const option = make('option', '', `${target.type === 'arrow' ? 'Arrow' : target.type === 'rectangle' ? 'Rectangle' : 'Target'} ${'ABCDE'[i]}`); option.value = i; return option;
         }));
         byId('target-select').value = activeTarget;
         if (picture) {
@@ -575,7 +592,7 @@
         updateTarget(target?.type === 'arrow' && byId('arrow-end').value === 'tail' ? {...target, tail: point} : {...target, ...point});
     }
     byId('target-surface').addEventListener('click', event => {
-        if (!picture) return;
+        if (!picture || suppressResizeClick || event.target.closest('[data-resize]')) return;
         const box = byId('target-surface').querySelector('img').getBoundingClientRect();
         if (!box.width || !box.height) return;
         const nearby = point => Math.hypot(event.clientX - box.left - point.x * box.width, event.clientY - box.top - point.y * box.height) <= 16;
@@ -588,7 +605,52 @@
         }
         updatePoint({x: Math.max(0, Math.min(1, (event.clientX - box.left) / box.width)), y: Math.max(0, Math.min(1, (event.clientY - box.top) / box.height))});
     });
+    let resizeDrag = null, suppressResizeClick = false;
+    function resizeShape(target, direction, width, height, box) {
+        if (target.type !== 'rectangle') {
+            const diameter = Math.max(12, Math.min(width * box.width, box.width, box.height));
+            width = diameter / box.width; height = diameter / box.height;
+        }
+        updateTarget({...target, width: Math.max(.01, Math.min(1, width)), height: Math.max(.01, Math.min(1, height))});
+    }
+    byId('target-surface').addEventListener('pointerdown', event => {
+        const handle = event.target.closest('[data-resize]');
+        if (!handle) return;
+        event.preventDefault();
+        const surface = byId('target-surface'), box = surface.querySelector('img').getBoundingClientRect();
+        const target = pictureTargets(picture)[activeTarget], bounds = handle.parentElement.getBoundingClientRect();
+        resizeDrag = {id: event.pointerId, direction: handle.dataset.resize, target, box,
+            x: event.clientX, y: event.clientY, width: bounds.width / box.width, height: bounds.height / box.height};
+        suppressResizeClick = true;
+        surface.setPointerCapture(event.pointerId);
+    });
+    byId('target-surface').addEventListener('pointermove', event => {
+        if (!resizeDrag || event.pointerId !== resizeDrag.id) return;
+        const d = resizeDrag;
+        resizeShape(d.target, d.direction, d.width + (d.direction.includes('e') ? 2 * (event.clientX - d.x) / d.box.width : 0),
+            d.height + (d.direction.includes('s') ? 2 * (event.clientY - d.y) / d.box.height : 0), d.box);
+    });
+    for (const name of ['pointerup', 'pointercancel']) byId('target-surface').addEventListener(name, event => {
+        if (!resizeDrag || event.pointerId !== resizeDrag.id) return;
+        resizeDrag = null;
+        if (byId('target-surface').hasPointerCapture(event.pointerId)) byId('target-surface').releasePointerCapture(event.pointerId);
+        setTimeout(() => {suppressResizeClick = false;}, 0);
+    });
     byId('target-surface').addEventListener('keydown', event => {
+        const handle = event.target.closest('[data-resize]');
+        if (handle && ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)) {
+            event.preventDefault();
+            const box = byId('target-surface').querySelector('img').getBoundingClientRect();
+            const bounds = handle.parentElement.getBoundingClientRect(), direction = handle.dataset.resize;
+            const target = pictureTargets(picture)[activeTarget], step = event.shiftKey ? 20 : 2;
+            const dx = event.key === 'ArrowRight' ? step : event.key === 'ArrowLeft' ? -step : 0;
+            const dy = event.key === 'ArrowDown' ? step : event.key === 'ArrowUp' ? -step : 0;
+            resizeShape(target, direction, (bounds.width + (target.type !== 'rectangle' ? dx || dy : direction.includes('e') ? dx : 0)) / box.width,
+                (bounds.height + (direction.includes('s') ? dy : 0)) / box.height, box);
+            byId('target-surface').querySelector(`[data-resize="${direction}"]`)?.focus();
+            return;
+        }
+
         if (!picture || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', ' '].includes(event.key)) return;
         event.preventDefault();
         const marker = pictureTargets(picture)[activeTarget];
@@ -600,17 +662,20 @@
         target.x = Math.max(0, Math.min(1, target.x)); target.y = Math.max(0, Math.min(1, target.y));
         updatePoint({x: target.x, y: target.y});
     });
-    function addTarget(arrow = false) {
+    function addTarget(arrow = false, rectangle = false) {
         const targets = pictureTargets(picture).map(target => ({...target}));
         if (!picture || targets.length >= 5) return;
         activeTarget = targets.length;
         const [x, y] = [[.5,.5],[.7,.5],[.3,.5],[.5,.3],[.5,.7]][activeTarget];
+        const box = byId('target-surface').querySelector('img').getBoundingClientRect();
+        const side = Math.min(box.width, box.height) * .25;
         byId('arrow-end').value = 'tip';
-        setTargets([...targets, {x, y, ...(arrow ? {type: 'arrow', tail: {x: x - .2, y: y - .2}} : {})}]);
+        setTargets([...targets, {x, y, ...(rectangle ? {type: 'rectangle', width: side / box.width || .25, height: side / box.height || .25} : {}), ...(arrow ? {type: 'arrow', tail: {x: x - .2, y: y - .2}} : {})}]);
         byId('target-surface').focus();
     }
     byId('add-target').addEventListener('click', () => addTarget());
     byId('add-arrow').addEventListener('click', () => addTarget(true));
+    byId('add-rectangle')?.addEventListener('click', () => addTarget(false, true));
     byId('remove-target').addEventListener('click', () => {
         const targets = pictureTargets(picture).filter((_, i) => i !== activeTarget);
         setTargets(targets);

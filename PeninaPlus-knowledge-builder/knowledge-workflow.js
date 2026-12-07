@@ -388,14 +388,15 @@
                 await window.PeninaKnowledgeSpreadsheet.loadExcel();
                 const deck = getDeck(), workbook = new window.ExcelJS.Workbook();
                 const sheet = workbook.addWorksheet('Knowledge Cards');
-                const headers = ['Question','Answer','Additional Information','Picture','Picture Description',...['A','B','C','D','E'].flatMap(label => [`Target ${label} X (%)`, `Target ${label} Y (%)`]), ...['English','Hebrew'].flatMap(lang => [1,2,3,4,5].map(n => `${lang} Distractor ${n}`)), ...['A','B','C','D','E'].flatMap(label => [`Marker ${label} Type`, `Arrow ${label} Tail X (%)`, `Arrow ${label} Tail Y (%)`])];
+                const headers = ['Question','Answer','Additional Information','Picture','Picture Description',...['A','B','C','D','E'].flatMap(label => [`Target ${label} X (%)`, `Target ${label} Y (%)`]), ...['English','Hebrew'].flatMap(lang => [1,2,3,4,5].map(n => `${lang} Distractor ${n}`)), ...['A','B','C','D','E'].flatMap(label => [`Marker ${label} Type`, `Arrow ${label} Tail X (%)`, `Arrow ${label} Tail Y (%)`]), ...['A','B','C','D','E'].flatMap(label => [`Marker ${label} Width (%)`, `Marker ${label} Height (%)`])];
                 sheet.columns = headers.map((header, i) => ({header, width: i < 3 ? 42 : i === 3 ? 24 : 25}));
                 sheet.getRow(1).font = {bold:true,color:{argb:'FFFFFFFF'}}; sheet.getRow(1).fill = {type:'pattern',pattern:'solid',fgColor:{argb:'FF0056B3'}};
                 for (const card of deck.cards) {
                     const row = sheet.addRow([card.question,card.answer,card.additionalInformation,'',card.picture?.alt || '',
                         ...Array.from({length:5}, (_, i) => {const target=pictureTargets(card.picture)[i]; return target ? [Math.round(target.x * 10000) / 100, Math.round(target.y * 10000) / 100] : ['', ''];}).flat(),
                         ...['english','hebrew'].flatMap(language => Array.from({length:5}, (_, i) => card.distractors?.[language]?.[i] || '')),
-                        ...Array.from({length:5}, (_, i) => {const target=pictureTargets(card.picture)[i]; return target ? [target.type === 'arrow' ? 'Arrow' : 'Target', ...(target.type === 'arrow' ? [Math.round(target.tail.x * 10000) / 100, Math.round(target.tail.y * 10000) / 100] : ['', ''])] : ['', '', ''];}).flat()]);
+                        ...Array.from({length:5}, (_, i) => {const target=pictureTargets(card.picture)[i]; return target ? [target.type === 'arrow' ? 'Arrow' : target.type === 'rectangle' ? 'Rectangle' : 'Target', ...(target.type === 'arrow' ? [Math.round(target.tail.x * 10000) / 100, Math.round(target.tail.y * 10000) / 100] : ['', ''])] : ['', '', ''];}).flat(),
+                        ...Array.from({length:5}, (_, i) => {const target=pictureTargets(card.picture)[i]; return target?.width ? [target.width*100, target.height*100] : ['', ''];}).flat()]);
                     row.alignment = {vertical:'top',wrapText:true}; row.height = card.picture ? 120 : 75;
                     ['question','answer','additionalInformation'].forEach((field, index) => {
                         const format = window.PeninaKnowledgeCards.normalizeTextFormat(card[field],card.textFormatting?.[field]);
@@ -415,8 +416,9 @@
                         targets.forEach((target, i) => {
                             if(target.type==='arrow'){drawPictureArrow(ctx,target,gutter,top,width,height,targets.length>1?'ABCDE'[i]:'');return;}
                             const x=gutter+target.x*width,y=top+target.y*height;
-                            ctx.beginPath();ctx.arc(x,y,12,0,Math.PI*2);ctx.strokeStyle='#d92323';ctx.lineWidth=3;ctx.stroke();
-                            if(targets.length>1){ctx.fillStyle='#b42318';ctx.font='bold 12px Arial';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText('ABCDE'[i],x+19,y);}
+                            const rx=target.width ? target.width*width/2 : 12, ry=target.height ? target.height*height/2 : 12;
+                            ctx.beginPath();if(target.type==='rectangle')ctx.rect(x-rx,y-ry,rx*2,ry*2);else ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.strokeStyle='#d92323';ctx.lineWidth=3;ctx.stroke();
+                            if(targets.length>1){ctx.fillStyle='#b42318';ctx.font='bold 12px Arial';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText('ABCDE'[i],x+rx+7,y);}
                         });
                         const id = workbook.addImage({base64:canvas.toDataURL('image/png'),extension:'png'});
                         const scale = Math.min(155/canvas.width,145/canvas.height);

@@ -115,3 +115,17 @@ test('shared sheets, games, quizzes and offline apps retain arrow geometry', asy
     assert.match(app,/function arrowMarkup/);
     for(const match of app.matchAll(/<script>\n([\s\S]*?)<\/script>/g))assert.doesNotThrow(()=>new vm.Script(match[1]));
 });
+
+
+test('resized circles and rectangles retain dimensions through normalization and shared rendering', () => {
+    const shapes = [{x:.5,y:.5,width:.3,height:.6}, {type:'rectangle',x:.4,y:.4,width:.5,height:.2}];
+    const normalized = normalizeDeck(deck({...picture,targets:shapes}));
+    assert.deepEqual(normalized.cards[0].picture.targets,shapes);
+    const html = study.pictureMarkup(normalized.cards[0].picture);
+    assert(html.includes('width:30%;height:60%'));
+    assert(html.includes('width:50%;height:20%'));
+    assert(html.includes('border-radius:0;'));
+    for (const invalid of [{...shapes[0],width:-1},{...shapes[0],height:NaN},{type:'rectangle',x:.5,y:.5}]) {
+        assert.throws(()=>normalizeDeck(deck({...picture,targets:[invalid]})), /target/);
+    }
+});

@@ -78,12 +78,19 @@
         targets.forEach((target, i) => {
             const labeled = targets.length > 1;
             if (target.type === 'arrow') {
-                parent.insertAdjacentHTML('beforeend', arrowMarkup(target, labeled ? 'ABCDE'[i] : ''));
-                if (i === selected) {
-                    const point = byId('arrow-end').value === 'tail' ? target.tail : target;
-                    const handle = make('span', 'arrow-handle');
-                    handle.style.left = `${point.x * 100}%`; handle.style.top = `${point.y * 100}%`;
-                    handle.setAttribute('aria-hidden', 'true'); parent.append(handle);
+                parent.insertAdjacentHTML('beforeend', arrowMarkup(target, 'ABCDE'[i]));
+                if (selected >= 0) {
+                    for (const end of ['tip', 'tail']) {
+                        const point = end === 'tail' ? target.tail : target;
+                        const handle = make('span', 'arrow-drag-handle');
+                        handle.dataset.move = i; handle.dataset.end = end;
+                        handle.style.left = `${point.x * 100}%`; handle.style.top = `${point.y * 100}%`;
+                        handle.tabIndex = 0;
+                        handle.setAttribute('role', 'button');
+                        handle.setAttribute('aria-label', `Drag arrow ${'ABCDE'[i]} ${end}`);
+                        if (end === 'tail') handle.textContent = 'ABCDE'[i];
+                        parent.append(handle);
+                    }
                 }
                 return;
             }
@@ -98,6 +105,7 @@
             if (target.type === 'rectangle') marker.style.borderRadius = '0';
             marker.setAttribute('role', 'img');
             marker.setAttribute('aria-label', labeled ? `Target ${'ABCDE'[i]}` : 'Marked location');
+            if (selected >= 0) {marker.dataset.move = i; marker.classList.add('movable-marker');}
             parent.append(marker);
             if (i === selected) {
                 for (const direction of target.type === 'rectangle' ? ['e', 's', 'se'] : ['e']) {
@@ -118,7 +126,43 @@
         image.alt = value.alt || (pictureTargets(value).length ? 'Card picture with markers' : 'Card picture');
         return image;
     }
+    const marginPictures = new Map();
+    async function withPictureMargin(value) {
+        if (value.hasMarkerMargin) return value;
+        if (!marginPictures.has(value.src)) marginPictures.set(value.src, (async () => {
+            const image = new Image(); image.src = value.src; await image.decode();
+            const px = Math.max(32, Math.round(image.naturalWidth * .12));
+            const py = Math.max(32, Math.round(image.naturalHeight * .12));
+            const canvas = document.createElement('canvas');
+            const scale = Math.min(1, Math.sqrt(40000000 / ((image.naturalWidth + px * 2) * (image.naturalHeight + py * 2))));
+            canvas.width = Math.floor((image.naturalWidth + px * 2) * scale);
+            canvas.height = Math.floor((image.naturalHeight + py * 2) * scale);
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = 'white'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(image, px * scale, py * scale, image.naturalWidth * scale, image.naturalHeight * scale);
+            return {src: canvas.toDataURL('image/png'), sx: image.naturalWidth * scale / canvas.width,
+                sy: image.naturalHeight * scale / canvas.height, ox: px * scale / canvas.width, oy: py * scale / canvas.height};
+        })());
+        let data;
+        try {data = await marginPictures.get(value.src);} catch (error) {marginPictures.delete(value.src); throw error;}
+        const point = p => ({x: data.ox + p.x * data.sx, y: data.oy + p.y * data.sy});
+        const targets = pictureTargets(value).map(t => ({...t, ...point(t),
+            ...(t.tail ? {tail: point(t.tail)} : {}), ...(t.width ? {width: t.width * data.sx, height: t.height * data.sy} : {})}));
+        return {...value, src: data.src, hasMarkerMargin: true, target: targets[0] || null,
+            ...(value.targets ? {targets} : {})};
+    }
+    let marginPending = null;
     function renderEditorPicture() {
+        if (picture && !picture.hasMarkerMargin && !studentMode && marginPending !== picture) {
+            const original = picture;
+            marginPending = original;
+            withPictureMargin(original).then(value => {
+                if (picture !== original) return;
+                picture = value; dirty = true; renderEditorPicture(); persist();
+            }).catch(() => {if (picture === original) message('Could not add picture margins. Please reload the picture.', true);})
+              .finally(() => {if (marginPending === original) marginPending = null;});
+        }
+
         const surface = byId('target-surface');
         surface.replaceChildren();
         byId('picture-editor').hidden = !picture;
@@ -132,7 +176,7 @@
         byId('add-arrow').disabled = targets.length >= 5;
         byId('add-rectangle') && (byId('add-rectangle').disabled = targets.length >= 5);
         byId('arrow-end-label').hidden = type !== 'Arrow';
-        surface.setAttribute('aria-label', `Move ${type === 'Arrow' ? 'arrow ' + byId('arrow-end').value : 'target'}. Click a spot, or use the arrow keys.`);
+        surface.setAttribute('aria-label', `Move ${type === 'Arrow' ? 'arrow ' + byId('arrow-end').value : 'target'}. Drag its handle, or use the arrow keys.`);
         byId('target-select-label').hidden = targets.length < 2;
         byId('target-select').replaceChildren(...targets.map((target, i) => {
             const option = make('option', '', `${target.type === 'arrow' ? 'Arrow' : target.type === 'rectangle' ? 'Rectangle' : 'Target'} ${'ABCDE'[i]}`); option.value = i; return option;
@@ -149,7 +193,7 @@
         uploading = false;
         byId('save-card').disabled = false;
         byId('picture-file').value = '';
-        picture = {src: source.src, alt: source.alt || '', target: null};
+        picture = {src: source.src, alt: source.alt || '', target: null, ...(source.hasMarkerMargin ? {hasMarkerMargin: true} : {})};
         activeTarget = 0;
         byId('picture-alt').value = picture.alt;
         dirty = true;
@@ -237,7 +281,7 @@
         });
     }
     function commitEditor() {
-        if (uploading) {message('Please wait for the picture to finish loading.', true); return false;}
+        if (uploading || (picture && marginPending === picture)) {message('Please wait for the picture to finish loading.', true); return false;}
         if (!dirty) return true;
         if (!byId('card-form').reportValidity()) return false;
         const fields = readText(), question = fields.question.text, answer = fields.answer.text;
@@ -554,12 +598,14 @@
             const image = new Image(); image.src = src; await image.decode();
             if (version !== uploadVersion) return;
             if (image.naturalWidth * image.naturalHeight > 40000000) throw new Error('Choose a picture with no more than 40 million pixels.');
-            picture = {src, alt: byId('picture-alt').value, target: null};
+            const padded = await withPictureMargin({src, alt: byId('picture-alt').value, target: null});
+            if (version !== uploadVersion) return;
+            picture = padded;
             activeTarget = 0;
             dirty = true;
             renderEditorPicture();
             persist();
-            message('Picture added. Click a spot to add a target, or choose Add Arrow.');
+            message('Picture added. White margins are ready; add a marker, then drag it into place.');
         } catch (error) {
             if (version === uploadVersion) message(error.message || 'This picture could not be read. Try another image file.', true);
         } finally {
@@ -619,21 +665,8 @@
         const target = pictureTargets(picture)[activeTarget];
         updateTarget(target?.type === 'arrow' && byId('arrow-end').value === 'tail' ? {...target, tail: point} : {...target, ...point});
     }
-    byId('target-surface').addEventListener('click', event => {
-        if (!picture || suppressResizeClick || event.target.closest('[data-resize]')) return;
-        const box = byId('target-surface').querySelector('img').getBoundingClientRect();
-        if (!box.width || !box.height) return;
-        const nearby = point => Math.hypot(event.clientX - box.left - point.x * box.width, event.clientY - box.top - point.y * box.height) <= 16;
-        const targets = pictureTargets(picture);
-        const hit = targets.findIndex(target => nearby(target) || (target.type === 'arrow' && nearby(target.tail)));
-        if (hit >= 0) {
-            activeTarget = hit;
-            byId('arrow-end').value = targets[hit].type === 'arrow' && nearby(targets[hit].tail) ? 'tail' : 'tip';
-            renderEditorPicture(); return;
-        }
-        updatePoint({x: Math.max(0, Math.min(1, (event.clientX - box.left) / box.width)), y: Math.max(0, Math.min(1, (event.clientY - box.top) / box.height))});
-    });
-    let resizeDrag = null, suppressResizeClick = false;
+    // Blank clicks leave existing markers in place; use Add controls to create markers.
+    let resizeDrag = null, moveDrag = null;
     function resizeShape(target, direction, width, height, box) {
         if (target.type !== 'rectangle') {
             const diameter = Math.max(12, Math.min(width * box.width, box.width, box.height));
@@ -642,29 +675,51 @@
         updateTarget({...target, width: Math.max(.01, Math.min(1, width)), height: Math.max(.01, Math.min(1, height))});
     }
     byId('target-surface').addEventListener('pointerdown', event => {
+        if (event.button !== 0) return;
         const handle = event.target.closest('[data-resize]');
-        if (!handle) return;
+        const mover = event.target.closest('[data-move]');
+        if (!handle && !mover) return;
+        if (!handle) {
+            event.preventDefault();
+            const surface = byId('target-surface'), box = surface.querySelector('img').getBoundingClientRect();
+            activeTarget = Number(mover.dataset.move);
+            const end = mover.dataset.end || 'tip';
+            byId('arrow-end').value = end;
+            const marker = pictureTargets(picture)[activeTarget];
+            moveDrag = {id: event.pointerId, end, marker, box, x: event.clientX, y: event.clientY};
+            surface.setPointerCapture(event.pointerId);
+            renderEditorPicture();
+            return;
+        }
         event.preventDefault();
         const surface = byId('target-surface'), box = surface.querySelector('img').getBoundingClientRect();
         const target = pictureTargets(picture)[activeTarget], bounds = handle.parentElement.getBoundingClientRect();
         resizeDrag = {id: event.pointerId, direction: handle.dataset.resize, target, box,
             x: event.clientX, y: event.clientY, width: bounds.width / box.width, height: bounds.height / box.height};
-        suppressResizeClick = true;
         surface.setPointerCapture(event.pointerId);
     });
     byId('target-surface').addEventListener('pointermove', event => {
+        if (moveDrag && event.pointerId === moveDrag.id) {
+            const d = moveDrag, point = d.end === 'tail' ? d.marker.tail : d.marker;
+            const next = {x: Math.max(0, Math.min(1, point.x + (event.clientX - d.x) / d.box.width)),
+                y: Math.max(0, Math.min(1, point.y + (event.clientY - d.y) / d.box.height))};
+            updateTarget(d.end === 'tail' ? {...d.marker, tail: next} : {...d.marker, ...next});
+            return;
+        }
         if (!resizeDrag || event.pointerId !== resizeDrag.id) return;
         const d = resizeDrag;
         resizeShape(d.target, d.direction, d.width + (d.direction.includes('e') ? 2 * (event.clientX - d.x) / d.box.width : 0),
             d.height + (d.direction.includes('s') ? 2 * (event.clientY - d.y) / d.box.height : 0), d.box);
     });
     for (const name of ['pointerup', 'pointercancel']) byId('target-surface').addEventListener(name, event => {
-        if (!resizeDrag || event.pointerId !== resizeDrag.id) return;
-        resizeDrag = null;
+        if (event.pointerId !== resizeDrag?.id && event.pointerId !== moveDrag?.id) return;
+        resizeDrag = null; moveDrag = null;
         if (byId('target-surface').hasPointerCapture(event.pointerId)) byId('target-surface').releasePointerCapture(event.pointerId);
-        setTimeout(() => {suppressResizeClick = false;}, 0);
+
     });
     byId('target-surface').addEventListener('keydown', event => {
+        const mover = event.target.closest('[data-move]');
+        if (mover) {activeTarget = Number(mover.dataset.move); byId('arrow-end').value = mover.dataset.end || 'tip';}
         const handle = event.target.closest('[data-resize]');
         if (handle && ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)) {
             event.preventDefault();
@@ -689,6 +744,7 @@
         if (event.key === 'ArrowDown') target.y += step;
         target.x = Math.max(0, Math.min(1, target.x)); target.y = Math.max(0, Math.min(1, target.y));
         updatePoint({x: target.x, y: target.y});
+        if (mover) byId('target-surface').querySelector(`[data-move="${activeTarget}"]${mover.dataset.end ? `[data-end="${mover.dataset.end}"]` : ''}`)?.focus();
     });
     function addTarget(arrow = false, rectangle = false) {
         const targets = pictureTargets(picture).map(target => ({...target}));

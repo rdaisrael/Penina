@@ -74,6 +74,25 @@ const server = http.createServer((req, res) => {
             await page.mouse.move(box.x+box.width/2+dx, box.y+box.height/2+dy, {steps:5});
             await page.mouse.up();
         }
+        const padded = (await readSaved()).editor.picture;
+        assert.equal(padded.hasMarkerMargin,true);
+        const pixels = await page.locator('#target-surface img').evaluate(img => {
+            const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;
+            const ctx=c.getContext('2d');ctx.drawImage(img,0,0);
+            return [[1,c.height/2],[c.width-2,c.height/2],[c.width/2,1],[c.width/2,c.height-2]].map(([x,y])=>Array.from(ctx.getImageData(x,y,1,1).data));
+        });
+        assert.deepEqual(pixels,Array(4).fill([255,255,255,255]));
+        async function dragMarker(selector, x, y) {
+            const handle=page.locator(selector);await handle.scrollIntoViewIfNeeded();
+            const h=await handle.boundingBox(), image=await page.locator('#target-surface img').boundingBox();
+            await page.mouse.move(h.x+h.width/2,h.y+h.height/2);await page.mouse.down();
+            await page.mouse.move(image.x+image.width*x,image.y+image.height*y,{steps:8});await page.mouse.up();
+        }
+        const originalTarget=(await readSaved()).editor.picture.target;
+        await page.locator('#target-surface img').click({position:{x:15,y:15}});
+        assert.deepEqual((await readSaved()).editor.picture.target,originalTarget,'empty clicks do not relocate targets');
+        await dragMarker('#target-surface .movable-marker',.6,.45);
+        assert(Math.abs((await readSaved()).editor.picture.target.x-.6)<.01);
         const originalImage = await page.locator('#target-surface img').boundingBox();
         await page.locator('#enlarge-editor-picture').click();
         assert(await page.locator('#picture-editor-dialog').isVisible());
@@ -92,6 +111,8 @@ const server = http.createServer((req, res) => {
         assert(Math.abs(reducedImage.width-originalImage.width)<1);
         assert.deepEqual((await readSaved()).editor.picture.target,circle);
         await page.locator('#add-rectangle').click();
+        await dragMarker('#target-surface .movable-marker[data-move="1"]',.65,.45);
+        assert(Math.abs((await readSaved()).editor.picture.targets[1].x-.65)<.01);
         const before = (await readSaved()).editor.picture.targets[1];
         await dragHandle('e', 25, 0);
         let rectangle = (await readSaved()).editor.picture.targets[1];
@@ -105,12 +126,28 @@ const server = http.createServer((req, res) => {
         rectangle = (await readSaved()).editor.picture.targets[1];
         assert(rectangle.width > taller.width);
         assert.equal(rectangle.type,'rectangle');
+        await page.locator('#add-arrow').click();
+        const initialArrow=(await readSaved()).editor.picture.targets[2];
+        for (const [x,y] of [[.96,.5],[.5,.04],[.5,.96]]) {
+            await dragMarker('#target-surface [data-move="2"][data-end="tail"]',x,y);
+            const endpoint=(await readSaved()).editor.picture.targets[2].tail;
+            assert(Math.abs(endpoint.x-x)<.01 && Math.abs(endpoint.y-y)<.01,'each margin accepts the arrow tail');
+        }
+        await dragMarker('#target-surface [data-move="2"][data-end="tail"]',.04,.5);
+        let arrow=(await readSaved()).editor.picture.targets[2];
+        assert(Math.abs(arrow.tail.x-.04)<.01,'tail can move into the white margin');
+        assert.equal(arrow.x,initialArrow.x);assert.equal(arrow.y,initialArrow.y);
+        const tail={...arrow.tail};
+        await dragMarker('#target-surface [data-move="2"][data-end="tip"]',.7,.6);
+        arrow=(await readSaved()).editor.picture.targets[2];
+        assert(Math.abs(arrow.x-.7)<.01);assert.deepEqual(arrow.tail,tail);
         await page.locator('#save-card').click();
         const saved = (await readSaved()).deck;
-        assert.deepEqual(saved.cards[0].picture.targets, [circle,rectangle]);
+        assert.deepEqual(saved.cards[0].picture.targets, [circle,rectangle,arrow]);
         await page.reload();
         await page.waitForFunction(() => !document.querySelector('.app').inert);
-        assert.deepEqual((await readSaved()).deck.cards[0].picture.targets,[circle,rectangle]);
+        assert.deepEqual((await readSaved()).deck.cards[0].picture.targets,[circle,rectangle,arrow]);
+        assert.equal((await readSaved()).deck.cards[0].picture.src,padded.src,'reopening does not add margins again');
         await page.getByRole('button', {name: 'Resume Last Draft'}).click();
         await page.locator('nav [data-stage="study"]').click();
         assert.equal(await page.locator('#card-content .target-marker').nth(1).evaluate(el=>el.style.borderRadius),'0px');
@@ -124,6 +161,8 @@ const server = http.createServer((req, res) => {
         student.on('pageerror',error=>errors.push(error.message));
         await student.goto(origin+'/student.html');
         assert.equal(await student.locator('#card-content .target-marker').nth(1).evaluate(el=>el.style.borderRadius),'0px');
+        assert.equal(await student.locator('#card-content .arrow-label').textContent(),'C');
+        assert(Math.abs(await student.locator('#card-content .arrow-label').evaluate(el=>parseFloat(el.style.left))-arrow.tail.x*100)<.001);
         await student.close();
         await page.locator('nav [data-stage="edit"]').click();
         await page.setViewportSize({width:390,height:900});
@@ -140,8 +179,21 @@ const server = http.createServer((req, res) => {
         await page.locator('#enlarge-editor-picture').click();
         assert(await page.locator('#picture-editor-dialog').isVisible());
         await page.locator('#close-picture-editor').click();
+        await page.locator('#picture-editor #target-surface img').waitFor({state:'visible'});
+        const legacyTargets=[{x:.25,y:.75,width:.2,height:.4},{type:'arrow',x:.8,y:.6,tail:{x:.1,y:.1}}];
+        const legacy={...saved,cards:[{...saved.cards[0],picture:{src:source,alt:'Old diagram',target:legacyTargets[0],targets:legacyTargets}}]};
+        await page.locator('#draft-file').setInputFiles({name:'older-draft.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(legacy))});
+        await page.locator('#confirm-dialog [value="confirm"]').click();
+        await page.waitForFunction(()=>document.querySelector('#editor-message').textContent==='Opened 1 cards.');
+        await page.waitForFunction(src=>document.querySelector('#target-surface img')?.src!==src,source);
+        const migrated=(await readSaved()).editor.picture;
+        assert.equal(migrated.hasMarkerMargin,true);
+        // The 480x240 fixture receives 58px horizontal and 32px vertical margins.
+        assert(Math.abs(migrated.targets[0].x-(58+.25*480)/596)<1e-10);
+        assert(Math.abs(migrated.targets[0].width-.2*480/596)<1e-10);
+        assert(Math.abs(migrated.targets[1].tail.y-(32+.1*240)/304)<1e-10);
         assert.deepEqual(errors,[]);
-        console.log('Passed: drag circle sizing, independent rectangle dimensions, keyboard sizing, save/reload, study, enlargement, print, student export and mobile layout.');
+        console.log('Passed: four picture margins, blank-click stability, marker dragging, independent arrow endpoints, resizing, old-picture migration, save/reload, study, print, student export and mobile popup layout.');
     } finally {
         if (browser) await browser.close();
         await new Promise(resolve => server.close(resolve));

@@ -252,7 +252,7 @@
     // Keep them self-contained so those files continue to work offline.
     function arrowMarkup(target, label = '') {
         if (target?.type !== 'arrow' || ![target.x, target.y, target.tail?.x, target.tail?.y].every(n => Number.isFinite(n) && n >= 0 && n <= 1)) return '';
-        label = /^[A-E1-5]$/.test(label) ? label : '';
+        label = /^[A-E1-5]$/.test(label) ? label : 'A';
         const id = 'picture-arrow-' + Math.random().toString(36).slice(2);
         const line = `x1="${target.tail.x * 100}%" y1="${target.tail.y * 100}%" x2="${target.x * 100}%" y2="${target.y * 100}%"`;
         return `<svg class="picture-arrow" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" role="img" aria-label="Arrow${label ? ' ' + label : ' pointing to marked location'}" style="position:absolute;inset:0;overflow:visible;pointer-events:none"><defs><marker id="${id}" markerWidth="16" markerHeight="16" refX="12" refY="8" orient="auto" markerUnits="userSpaceOnUse"><path d="M3 3 L12 8 L3 13" fill="none" stroke="white" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 3 L12 8 L3 13" fill="none" stroke="#d92323" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></marker></defs><line ${line} stroke="white" stroke-width="7" stroke-linecap="round"/><line ${line} stroke="#d92323" stroke-width="3" stroke-linecap="round" marker-end="url(#${id})"/></svg>` +
@@ -318,6 +318,7 @@
         return button;
     }
     function drawPictureArrow(ctx, target, left, top, width, height, label = '', scale = 1) {
+        label ||= 'A';
         const x = left + target.x * width, y = top + target.y * height;
         const tx = left + target.tail.x * width, ty = top + target.tail.y * height;
         const angle = Math.atan2(y - ty, x - tx), head = Math.min(12 * scale, Math.hypot(x - tx, y - ty) * .45);
@@ -361,6 +362,7 @@
                     return copyPictureTarget(target);
                 });
                 picture = {src: card.picture.src, alt: text(card.picture.alt), target: targets[0] || null,
+                    ...(card.picture.hasMarkerMargin === true ? {hasMarkerMargin: true} : {}),
                     ...(targets.length > 1 ? {targets} : {})};
             }
             const distractors = {};

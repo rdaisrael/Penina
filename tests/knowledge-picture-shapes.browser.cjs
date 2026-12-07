@@ -74,11 +74,19 @@ const server = http.createServer((req, res) => {
             await page.mouse.move(box.x+box.width/2+dx, box.y+box.height/2+dy, {steps:5});
             await page.mouse.up();
         }
+        const originalImage = await page.locator('#target-surface img').boundingBox();
+        await page.locator('#enlarge-editor-picture').click();
+        const enlargedImage = await page.locator('#target-surface img').boundingBox();
+        assert(Math.abs(enlargedImage.width-originalImage.width*2)<1);
         await dragHandle('e', 40, 0);
         const circle = (await readSaved()).editor.picture.target;
-        assert(circle.width > .15, JSON.stringify(circle));
+        assert(circle.width > .05, JSON.stringify(circle));
         const bounds = await page.locator('#target-surface .target-marker').boundingBox();
         assert(Math.abs(bounds.width-bounds.height)<1, 'circle stays circular');
+        await page.locator('#enlarge-editor-picture').click();
+        const reducedImage = await page.locator('#target-surface img').boundingBox();
+        assert(Math.abs(reducedImage.width-originalImage.width)<1);
+        assert.deepEqual((await readSaved()).editor.picture.target,circle);
         await page.locator('#add-rectangle').click();
         const before = (await readSaved()).editor.picture.targets[1];
         await dragHandle('e', 25, 0);
@@ -116,6 +124,9 @@ const server = http.createServer((req, res) => {
         await page.locator('nav [data-stage="edit"]').click();
         await page.setViewportSize({width:390,height:900});
         await page.locator('#target-select').selectOption('1');
+        const mobileImage = await page.locator('#target-surface img').boundingBox();
+        await page.locator('#enlarge-editor-picture').click();
+        assert(Math.abs((await page.locator('#target-surface img').boundingBox()).width-mobileImage.width*2)<1);
         await dragHandle('se', 10, 10);
         assert(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1));
         assert.deepEqual(errors,[]);

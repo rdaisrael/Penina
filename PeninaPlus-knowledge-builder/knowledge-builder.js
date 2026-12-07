@@ -581,6 +581,18 @@
         targets[activeTarget] = target;
         setTargets(targets);
     }
+    byId('enlarge-editor-picture')?.addEventListener('click', event => {
+        const surface = byId('target-surface'), image = surface.querySelector('img');
+        if (!image) return;
+        const enlarged = !surface.classList.contains('editor-enlarged');
+        const width = image.getBoundingClientRect().width;
+        if (!width) return;
+        surface.style.width = enlarged ? `${width * 2}px` : '';
+        surface.classList.toggle('editor-enlarged', enlarged);
+        event.currentTarget.textContent = enlarged ? 'Reduce picture' : 'Enlarge picture';
+        event.currentTarget.setAttribute('aria-pressed', String(enlarged));
+        byId('target-viewport').scrollTo(0, 0);
+    });
     byId('target-select').addEventListener('change', event => {
         activeTarget = Number(event.target.value);
         byId('arrow-end').value = 'tip';

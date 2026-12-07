@@ -80,16 +80,23 @@
             if (target.type === 'arrow') {
                 parent.insertAdjacentHTML('beforeend', arrowMarkup(target, 'ABCDE'[i]));
                 if (selected >= 0) {
-                    for (const end of ['whole', 'tip', 'tail']) {
-                        const point = end === 'whole' ? {x: (target.x + target.tail.x) / 2, y: (target.y + target.tail.y) / 2} : end === 'tail' ? target.tail : target;
+                    const svg = parent.querySelectorAll('.picture-arrow')[parent.querySelectorAll('.picture-arrow').length - 1];
+                    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                    for (const [name, value] of Object.entries({x1: `${target.tail.x * 100}%`, y1: `${target.tail.y * 100}%`,
+                        x2: `${target.x * 100}%`, y2: `${target.y * 100}%`, stroke: 'transparent', 'stroke-width': '18',
+                        class: 'arrow-move-line', tabindex: '0', role: 'button', 'aria-label': `Move whole arrow ${'ABCDE'[i]}`})) line.setAttribute(name, value);
+                    line.dataset.move = i; line.dataset.end = 'whole';
+                    svg.setAttribute('role', 'group');
+                    svg.append(line);
+                    for (const end of ['tip', 'tail']) {
+                        const point = end === 'tail' ? target.tail : target;
                         const handle = make('span', 'arrow-drag-handle');
                         handle.dataset.move = i; handle.dataset.end = end;
                         handle.style.left = `${point.x * 100}%`; handle.style.top = `${point.y * 100}%`;
                         handle.tabIndex = 0;
                         handle.setAttribute('role', 'button');
-                        handle.setAttribute('aria-label', end === 'whole' ? `Move whole arrow ${'ABCDE'[i]}` : `Drag arrow ${'ABCDE'[i]} ${end}`);
+                        handle.setAttribute('aria-label', `Drag arrow ${'ABCDE'[i]} ${end}`);
                         if (end === 'tail') handle.textContent = 'ABCDE'[i];
-                        if (end === 'whole') handle.textContent = '✥';
                         parent.append(handle);
                     }
                 }

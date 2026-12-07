@@ -144,6 +144,10 @@ const server = http.createServer((req, res) => {
         const vector={x:arrow.x-arrow.tail.x,y:arrow.y-arrow.tail.y};
         const center=page.locator('#target-surface [data-move="2"][data-end="whole"]');
         assert.equal(await center.evaluate(el=>getComputedStyle(el).cursor),'grab');
+        assert.equal(await center.evaluate(el=>el.tagName),'line');
+        assert.equal(await center.getAttribute('stroke'),'transparent');
+        assert.equal(await page.locator('#target-surface .arrow-drag-handle[data-end="whole"]').count(),0);
+        assert.equal(await center.evaluate(el=>{const r=el.getBoundingClientRect();return document.elementFromPoint(r.x+r.width*.3,r.y+r.height*.3)===el;}),true,'arrow line is draggable away from its midpoint');
         await dragMarker('#target-surface [data-move="2"][data-end="whole"]',.47,.45);
         let moved=(await readSaved()).editor.picture.targets[2];
         assert(Math.abs(moved.x-arrow.x-.1)<.01 && Math.abs(moved.y-arrow.y+.1)<.01);

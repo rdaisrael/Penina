@@ -91,4 +91,4 @@ dialog{border:1px solid var(--line);border-radius:14px;padding:20px;color:var(--
 
 .target-surface img{user-select:none;-webkit-user-drag:none}.target-surface .movable-marker{pointer-events:auto;cursor:grab;touch-action:none}.arrow-drag-handle{position:absolute;transform:translate(-50%,-50%);width:26px;height:26px;border:2px solid #0056b3;background:#fff;color:#b42318;border-radius:50%;font:700 16px/22px Arial;text-align:center;cursor:grab;touch-action:none;z-index:2}.arrow-drag-handle[data-end=tip]{width:18px;height:18px;background:#0056b344}.arrow-drag-handle:focus{outline:3px solid #0056b3;outline-offset:2px}
 
-.arrow-drag-handle[data-end=whole]{width:24px;height:24px;color:#0056b3;font-size:19px;line-height:20px;border-radius:5px;z-index:1}.arrow-drag-handle:active,.target-surface .movable-marker:active{cursor:grabbing}
+.arrow-move-line{pointer-events:stroke;cursor:grab;touch-action:none}.arrow-move-line:focus-visible{stroke:#0056b355}.arrow-move-line:active{cursor:grabbing}.arrow-drag-handle:active,.target-surface .movable-marker:active{cursor:grabbing}

@@ -76,6 +76,8 @@ const server = http.createServer((req, res) => {
         }
         const originalImage = await page.locator('#target-surface img').boundingBox();
         await page.locator('#enlarge-editor-picture').click();
+        assert(await page.locator('#picture-editor-dialog').isVisible());
+        assert.equal(await page.locator('#picture-editor-dialog #add-rectangle').count(),1);
         const enlargedImage = await page.locator('#target-surface img').boundingBox();
         assert(Math.abs(enlargedImage.width-originalImage.width*2)<1);
         await dragHandle('e', 40, 0);
@@ -83,7 +85,9 @@ const server = http.createServer((req, res) => {
         assert(circle.width > .05, JSON.stringify(circle));
         const bounds = await page.locator('#target-surface .target-marker').boundingBox();
         assert(Math.abs(bounds.width-bounds.height)<1, 'circle stays circular');
-        await page.locator('#enlarge-editor-picture').click();
+        await page.locator('#close-picture-editor').click();
+        await page.locator('#picture-editor-dialog').waitFor({state:'hidden'});
+        await page.locator('#picture-editor #target-surface img').waitFor({state:'visible'});
         const reducedImage = await page.locator('#target-surface img').boundingBox();
         assert(Math.abs(reducedImage.width-originalImage.width)<1);
         assert.deepEqual((await readSaved()).editor.picture.target,circle);
@@ -129,6 +133,13 @@ const server = http.createServer((req, res) => {
         assert(Math.abs((await page.locator('#target-surface img').boundingBox()).width-mobileImage.width*2)<1);
         await dragHandle('se', 10, 10);
         assert(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1));
+        await page.keyboard.press('Escape');
+        await page.locator('#picture-editor-dialog').waitFor({state:'hidden'});
+        await page.locator('#picture-editor #target-surface img').waitFor({state:'visible'});
+        assert.equal(await page.locator('#picture-editor #add-rectangle').count(),1);
+        await page.locator('#enlarge-editor-picture').click();
+        assert(await page.locator('#picture-editor-dialog').isVisible());
+        await page.locator('#close-picture-editor').click();
         assert.deepEqual(errors,[]);
         console.log('Passed: drag circle sizing, independent rectangle dimensions, keyboard sizing, save/reload, study, enlargement, print, student export and mobile layout.');
     } finally {

@@ -581,17 +581,33 @@
         targets[activeTarget] = target;
         setTargets(targets);
     }
-    byId('enlarge-editor-picture')?.addEventListener('click', event => {
+    // Move the existing controls into the dialog so editing uses the same state and handlers.
+    const pictureEditorHomes = [];
+    byId('enlarge-editor-picture')?.addEventListener('click', () => {
         const surface = byId('target-surface'), image = surface.querySelector('img');
-        if (!image) return;
-        const enlarged = !surface.classList.contains('editor-enlarged');
+        const dialog = byId('picture-editor-dialog');
+        if (!image || dialog.open) return;
         const width = image.getBoundingClientRect().width;
         if (!width) return;
-        surface.style.width = enlarged ? `${width * 2}px` : '';
-        surface.classList.toggle('editor-enlarged', enlarged);
-        event.currentTarget.textContent = enlarged ? 'Reduce picture' : 'Enlarge picture';
-        event.currentTarget.setAttribute('aria-pressed', String(enlarged));
+        for (const node of [byId('target-viewport'), document.querySelector('#picture-editor .target-controls'), byId('marker-help')]) {
+            const home = document.createComment('Picture editor control');
+            node.before(home);
+            pictureEditorHomes.push({node, home});
+            byId('picture-editor-popup-content').append(node);
+        }
+        surface.style.width = `${width * 2}px`;
+        surface.classList.add('editor-enlarged');
+        dialog.showModal();
         byId('target-viewport').scrollTo(0, 0);
+    });
+    byId('close-picture-editor')?.addEventListener('click', () => byId('picture-editor-dialog').close());
+    byId('picture-editor-dialog')?.addEventListener('close', () => {
+        for (const {node, home} of pictureEditorHomes.splice(0)) home.replaceWith(node);
+        const surface = byId('target-surface');
+        surface.classList.remove('editor-enlarged');
+        surface.style.width = '';
+        byId('target-viewport').scrollTo(0, 0);
+        byId('enlarge-editor-picture').focus({preventScroll: true});
     });
     byId('target-select').addEventListener('change', event => {
         activeTarget = Number(event.target.value);

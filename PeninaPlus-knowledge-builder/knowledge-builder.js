@@ -80,15 +80,16 @@
             if (target.type === 'arrow') {
                 parent.insertAdjacentHTML('beforeend', arrowMarkup(target, 'ABCDE'[i]));
                 if (selected >= 0) {
-                    for (const end of ['tip', 'tail']) {
-                        const point = end === 'tail' ? target.tail : target;
+                    for (const end of ['whole', 'tip', 'tail']) {
+                        const point = end === 'whole' ? {x: (target.x + target.tail.x) / 2, y: (target.y + target.tail.y) / 2} : end === 'tail' ? target.tail : target;
                         const handle = make('span', 'arrow-drag-handle');
                         handle.dataset.move = i; handle.dataset.end = end;
                         handle.style.left = `${point.x * 100}%`; handle.style.top = `${point.y * 100}%`;
                         handle.tabIndex = 0;
                         handle.setAttribute('role', 'button');
-                        handle.setAttribute('aria-label', `Drag arrow ${'ABCDE'[i]} ${end}`);
+                        handle.setAttribute('aria-label', end === 'whole' ? `Move whole arrow ${'ABCDE'[i]}` : `Drag arrow ${'ABCDE'[i]} ${end}`);
                         if (end === 'tail') handle.textContent = 'ABCDE'[i];
+                        if (end === 'whole') handle.textContent = '✥';
                         parent.append(handle);
                     }
                 }
@@ -666,6 +667,13 @@
         updateTarget(target?.type === 'arrow' && byId('arrow-end').value === 'tail' ? {...target, tail: point} : {...target, ...point});
     }
     // Blank clicks leave existing markers in place; use Add controls to create markers.
+    function translateArrow(marker, dx, dy) {
+        // Clamp the shared offset so neither endpoint leaves the picture or changes the arrow's shape.
+        dx = Math.max(-Math.min(marker.x, marker.tail.x), Math.min(1 - Math.max(marker.x, marker.tail.x), dx));
+        dy = Math.max(-Math.min(marker.y, marker.tail.y), Math.min(1 - Math.max(marker.y, marker.tail.y), dy));
+        return {...marker, x: marker.x + dx, y: marker.y + dy,
+            tail: {x: marker.tail.x + dx, y: marker.tail.y + dy}};
+    }
     let resizeDrag = null, moveDrag = null;
     function resizeShape(target, direction, width, height, box) {
         if (target.type !== 'rectangle') {
@@ -700,7 +708,12 @@
     });
     byId('target-surface').addEventListener('pointermove', event => {
         if (moveDrag && event.pointerId === moveDrag.id) {
-            const d = moveDrag, point = d.end === 'tail' ? d.marker.tail : d.marker;
+            const d = moveDrag;
+            if (d.end === 'whole') {
+                updateTarget(translateArrow(d.marker, (event.clientX - d.x) / d.box.width, (event.clientY - d.y) / d.box.height));
+                return;
+            }
+            const point = d.end === 'tail' ? d.marker.tail : d.marker;
             const next = {x: Math.max(0, Math.min(1, point.x + (event.clientX - d.x) / d.box.width)),
                 y: Math.max(0, Math.min(1, point.y + (event.clientY - d.y) / d.box.height))};
             updateTarget(d.end === 'tail' ? {...d.marker, tail: next} : {...d.marker, ...next});
@@ -742,8 +755,12 @@
         if (event.key === 'ArrowRight') target.x += step;
         if (event.key === 'ArrowUp') target.y -= step;
         if (event.key === 'ArrowDown') target.y += step;
-        target.x = Math.max(0, Math.min(1, target.x)); target.y = Math.max(0, Math.min(1, target.y));
-        updatePoint({x: target.x, y: target.y});
+        if (marker?.type === 'arrow' && byId('arrow-end').value === 'whole') {
+            updateTarget(translateArrow(marker, target.x - marker.x, target.y - marker.y));
+        } else {
+            target.x = Math.max(0, Math.min(1, target.x)); target.y = Math.max(0, Math.min(1, target.y));
+            updatePoint({x: target.x, y: target.y});
+        }
         if (mover) byId('target-surface').querySelector(`[data-move="${activeTarget}"]${mover.dataset.end ? `[data-end="${mover.dataset.end}"]` : ''}`)?.focus();
     });
     function addTarget(arrow = false, rectangle = false) {

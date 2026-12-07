@@ -141,6 +141,24 @@ const server = http.createServer((req, res) => {
         await dragMarker('#target-surface [data-move="2"][data-end="tip"]',.7,.6);
         arrow=(await readSaved()).editor.picture.targets[2];
         assert(Math.abs(arrow.x-.7)<.01);assert.deepEqual(arrow.tail,tail);
+        const vector={x:arrow.x-arrow.tail.x,y:arrow.y-arrow.tail.y};
+        const center=page.locator('#target-surface [data-move="2"][data-end="whole"]');
+        assert.equal(await center.evaluate(el=>getComputedStyle(el).cursor),'grab');
+        await dragMarker('#target-surface [data-move="2"][data-end="whole"]',.47,.45);
+        let moved=(await readSaved()).editor.picture.targets[2];
+        assert(Math.abs(moved.x-arrow.x-.1)<.01 && Math.abs(moved.y-arrow.y+.1)<.01);
+        assert(Math.abs(moved.x-moved.tail.x-vector.x)<1e-10);
+        assert(Math.abs(moved.y-moved.tail.y-vector.y)<1e-10);
+        await center.press('ArrowRight');
+        let nudged=(await readSaved()).editor.picture.targets[2];
+        assert(Math.abs(nudged.x-moved.x-.005)<1e-10);
+        assert(Math.abs(nudged.tail.x-moved.tail.x-.005)<1e-10);
+        await dragMarker('#target-surface [data-move="2"][data-end="whole"]',.97,.45);
+        arrow=(await readSaved()).editor.picture.targets[2];
+        assert.equal(arrow.x,1,'whole arrow stops at picture edge');
+        assert(Math.abs(arrow.x-arrow.tail.x-vector.x)<1e-10);
+        assert(Math.abs(arrow.y-arrow.tail.y-vector.y)<1e-10);
+
         await page.locator('#save-card').click();
         const saved = (await readSaved()).deck;
         assert.deepEqual(saved.cards[0].picture.targets, [circle,rectangle,arrow]);

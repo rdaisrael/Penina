@@ -1539,12 +1539,9 @@
                     const data = await readApiResponse(response, 'reading', onProgress);
 
                     if (!requests.isStory(requestId)) return;
-                    const accepted = await resolveVowelReview(data, parseAndRenderOutput,
-                        () => requests.isStory(requestId), () => {
-                            if (includeWorksheet) document.getElementById('generate-questions-btn').click();
-                            if (includeAudio) storyAudio.create();
-                        }, undefined, 'reading');
-                    if (!accepted) return;
+                    // Keep generation moving; saved Dicta alternatives remain available
+                    // by clicking a word in the completed reading.
+                    parseAndRenderOutput(data);
                     status.textContent = 'Reading ready. Vocabulary edits apply when you Generate again.' + (data.readerResult.spellingChanges.length ? ` Dicta used standard pointed spelling in ${data.readerResult.spellingChanges.length} word(s), adjusting vowel letters.` : '');
                 } else {
                     // Pathway A Original Story
@@ -1585,12 +1582,9 @@
                     const data = await readApiResponse(response, 'reading', onProgress);
 
                     if (!requests.isStory(requestId)) return;
-                    const accepted = await resolveVowelReview(data, parseAndRenderOutput,
-                        () => requests.isStory(requestId), () => {
-                            if (includeWorksheet) document.getElementById('generate-questions-btn').click();
-                            if (includeAudio) storyAudio.create();
-                        }, undefined, 'reading');
-                    if (!accepted) return;
+                    // Keep generation moving; saved Dicta alternatives remain available
+                    // by clicking a word in the completed reading.
+                    parseAndRenderOutput(data);
                     status.textContent = 'Reading ready. Vocabulary edits apply when you Generate again.' + (data.readerResult.spellingChanges.length ? ` Dicta used standard pointed spelling in ${data.readerResult.spellingChanges.length} word(s), adjusting vowel letters.` : '');
                 }
                 readingReady = true;
@@ -2550,9 +2544,8 @@
                     document.getElementById('question-edit-status').textContent = '';
                     renderStoryToScreen();
                 };
-                const accepted = await resolveVowelReview(data, showWorksheet,
-                    () => requests.isWorksheet(requestId) && !storyPending, undefined, worksheetAbort.signal);
-                if (accepted) status.textContent = 'Worksheet ready.';
+                showWorksheet(data);
+                status.textContent = 'Worksheet ready. Click any Hebrew word in the reading or questions to review its nikkud.';
 
             } catch (error) {
                 console.error(error);

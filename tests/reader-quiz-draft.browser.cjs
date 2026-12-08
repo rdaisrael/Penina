@@ -2,6 +2,16 @@
 const {chromium}=require('playwright');
 const path=require('node:path'),assert=require('node:assert/strict'),crypto=require('node:crypto');
 const model=require('../lib/quiz-builder-model'),audio=require('../Penina-Quizzes/question-audio');
+const core=require('../PeninaPlus-Reader/reader-core');
+const story='ספר\n'+'פסקה ראשונה כאן. '.repeat(14)+'\n\n'+'פסקה שניה כאן. '.repeat(14);
+function generationFixture(text) {
+ text=text.trim();
+ const profile={mode:'complete',words:[],verbs:[],nouns:[],adjs:[],forms:[]};
+ const words=core.words(text).map(([word])=>({word,mastered:false,translation:'meaning',match:'',form:''}));
+ const readerResult=core.buildResult(text,core.validateAnalysis({text,words},profile));
+ readerResult.vowelChoices=words.map(({word})=>[word]);
+ return {text,readerResult,vocalizationReview:{items:[{wordIndex:0,kind:'nikud',word:'ספר',choices:['סֵפֶר']}]}};
+}
 const repo=path.resolve(__dirname,'..'),origin='https://reader.test';
 (async()=>{
  const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_EXECUTABLE,args:['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream']});
@@ -11,6 +21,12 @@ const repo=path.resolve(__dirname,'..'),origin='https://reader.test';
   await page.route('**/*',async route=>{
    const url=new URL(route.request().url());
    if(url.origin!==origin)return route.abort();
+   if(url.pathname==='/api/generate') {
+    const body=route.request().postDataJSON();
+    const targets=core.worksheetPlan(story,2).targets;
+    const text=body.worksheetVocabulary ? `ספר\n1. [SECTION ${targets[0]}] מה קרה?\n[LINE]\n[LINE]\n2. [SECTION ${targets[1]}] מה בסוף?\n[LINE]\n[LINE]` : story;
+    return route.fulfill({json:generationFixture(text)});
+   }
    if(url.pathname==='/api/game-scores'){
     if(url.searchParams.get('game')==='quiz-account')return route.fulfill({json:{name:'Teacher',role:'teacher'}});
     assert.equal(url.searchParams.get('game'),'quiz-builder');
@@ -41,13 +57,18 @@ const repo=path.resolve(__dirname,'..'),origin='https://reader.test';
   await page.locator('#include-worksheet').check();assert(await page.locator('#quiz-draft-section').isVisible());
   assert.equal(await page.locator('#quiz-draft-options').isVisible(),false);
   await page.locator('#include-quiz-draft').check();assert(await page.locator('#quiz-draft-options').isVisible());
-  await page.evaluate(()=>{
-   const text='ספר\nפסקה ראשונה\nפסקה שניה',profile={mode:'complete',words:[],verbs:[],nouns:[],adjs:[],forms:[]};
-   const words=ReaderCore.words(text).map(([word])=>({word,mastered:false,translation:'meaning',match:'',form:''}));
-   parseAndRenderOutput({text,readerResult:ReaderCore.buildResult(text,ReaderCore.validateAnalysis({text,words},profile))});
-   currentWorksheet={worksheet:{title:'Book',questions:[{number:1,text:'First?',lines:2,section:1},{number:2,text:'Last?',lines:2,section:0}],notes:[]},lang:'English',placement:'sections',sections:text.split('\n').slice(1)};
-   renderStoryToScreen();
-  });
+  await page.locator('#vocab-file-a').setInputFiles(path.join(repo,'PeninaPlus-Reader/David_Mastered_Vocabulary.xlsx'));
+  await page.waitForFunction(()=>uploadedVocabA!==null);
+  await page.locator('#theme').fill('ספר');
+  await page.locator('#questions-lang').selectOption('Hebrew');
+  await page.locator('#question-count').selectOption('2');
+  await page.locator('input[name="question-placement"][value="sections"]').check();
+  await page.locator('#generate-btn').click();
+  await page.waitForFunction(()=>currentWorksheet && !storyPending && !document.body.classList.contains('preview-pending')).catch(async error=>{throw new Error(error.message+'; '+await page.locator('#reader-status').textContent()+'; '+errors.join('; '));});
+  assert.equal(await page.locator('#vowel-review-dialog').isVisible(),false);
+  assert.equal(await page.locator('#questions-output').isVisible(),true);
+  assert.equal(await page.locator('#teacher-story-recordings').isVisible(),true);
+  assert.equal(await page.locator('#teacher-story-recording-slots section').count(),2);
   const send=page.locator('#send-quiz-draft');assert(await send.isDisabled());
   for(let i=0;i<2;i++) {
    const slot=page.locator('#teacher-story-recording-slots section').nth(i);

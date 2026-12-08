@@ -102,7 +102,7 @@ test('Reader records repair versus service retry without logging input or changi
     for (const retry of [false, true]) {
         const reports = [], stages = [], signal = new AbortController().signal; let calls = 0, clock = 0;
         const result = await generateReaderAnalysis('private topic', profile, undefined, async (_, options) => {
-            assert.equal(options.timeoutMs, 110000); assert.equal(options.maxAttempts, 1);
+            assert.equal(options.timeoutMs, calls === 0 ? 180000 : 110000); assert.equal(options.maxAttempts, 1);
             assert.equal(options.signal, signal);
             clock += ++calls === 1 ? 90000 : 86000;
             if (calls === 1) {

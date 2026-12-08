@@ -37,15 +37,17 @@ test('6, 12, 24 and 30 questions are generated together and fully checked, inclu
         for(const q of result.questions.filter(q=>['sentence','writing'].includes(q.exercise)))assert.equal(q.sentenceWords.length,2);
     }
 });
-test('Binyan uses the same per-call timeout and structured-output allowance as Penina Hebrew Reader',async()=>{
+test('Binyan retains its timeout while sharing Reader structured-output and attempt limits',async()=>{
     const stop=new Error('capture only');let readerOptions,binyanOptions;
     await assert.rejects(generateReaderAnalysis('Analyze',{
         mode:'upload',words:[],verbs:[],nouns:[],adjs:[],forms:[]
     },'כותרת\nהוא כאן.',async(prompt,options)=>{readerOptions=options;throw stop;}),error=>error===stop);
     await assert.rejects(generateWorksheet(input(),async(prompt,options)=>{binyanOptions=options;throw stop;},()=>assert.fail('no verification')),error=>error===stop);
-    for(const field of ['timeoutMs','maxOutputTokens','maxAttempts'])assert.equal(binyanOptions[field],readerOptions[field]);
+    assert.equal(binyanOptions.timeoutMs,110000);
+    assert.equal(readerOptions.timeoutMs,180000);
+    for(const field of ['maxOutputTokens','maxAttempts'])assert.equal(binyanOptions[field],readerOptions[field]);
 });
-test('one transient failure retries the complete request with a fresh Reader-length allowance',async()=>{
+test('one transient failure retries the complete request with a fresh 110-second allowance',async()=>{
     const request=input(24),prompts=[],reports=[];let clock=0,checks=0;
     const result=await generateWorksheet(request,async(prompt,options)=>{
         prompts.push(prompt);assert.equal(options.timeoutMs,110000);

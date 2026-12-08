@@ -111,6 +111,14 @@ module.exports = async function (req, res) {
                 const {reviewVocalization, createChoiceReview, wordChoices} = require('../lib/reader-vocalization');
                 const review = await reviewVocalization(result.text, analysis, generateOpenAIText, {
                     signal:output.signal, storyContext, genre:genreToUse
+                }).catch(error => {
+                    if (error.code !== 'OPENAI_TIMEOUT' || output.signal?.aborted) throw error;
+                    // The story and word alignment have already passed validation.
+                    // Reuse the manual-review path instead of losing the draft;
+                    // every word must be reviewed before accepting this reading.
+                    console.info('Reader vowel review timed out; retaining draft for manual review');
+                    return {text:result.text, issues:analysis.words.map((_, wordIndex) => ({wordIndex, kind:'nikud',
+                        reason:'The automatic vowel review timed out. Check this word’s vowels in context before accepting.'}))};
                 });
                 result.readerResult = reader.buildResult(result.text, analysis, dictaData.data, review.text);
                 result.readerResult.vowelChoices = wordChoices(review.text, result.text, dictaData.data);

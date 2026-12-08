@@ -44,7 +44,7 @@ function handler(fetchImpl, generate = async () => 'ספר\nהילד קורא ס
     const logs = [], requests = [];
     const context = vm.createContext({
         module: {exports: {}}, process: {env: {DICTA_API_KEY: 'test-secret-key'}}, AbortSignal,
-        console: {error: (...args) => logs.push(args)},
+        console: {error: (...args) => logs.push(args), info: () => {}},
         require(name) {
             if (name === '../lib/openai-text') return {generateOpenAIText: generate};
             if (name === '../lib/reader-response') return require('../lib/reader-response');
@@ -177,5 +177,33 @@ test('Reader preserves completed stories and review choices after reviewer wordi
     assert.deepEqual(res.body.vocalizationReview.items[1].choices,['הַיֶּלֶד']);
     for (const word of res.body.readerResult.words) {
         assert.equal(res.body.text.slice(word.start,word.start+word.word.length),word.word);
+    }
+});
+
+test('a final vowel-review timeout preserves the validated story and requires manual review of every word', async () => {
+    const text = 'ספר\nהילד קורא ספר';
+    const pointed = 'סֵפֶר\nהַיֶּלֶד קוֹרֵא סֵפֶר';
+    const profile = {mode:'complete',words:[],verbs:[],nouns:[],adjs:[],forms:[]};
+    const words = text.split(/\s+/).map(word => ({word,mastered:false,translation:'meaning',match:'',form:''}));
+    for (const code of ['OPENAI_TIMEOUT', 'OPENAI_CANCELLED', 'OPENAI_NETWORK']) {
+        const h = handler(async () => Response.json({data:[{str:text,nakdan:{options:[{w:pointed}]}}]}), async (_, options) => {
+            if (options.textFormat.name === 'reader_vocalization_review') {
+                throw Object.assign(new Error('Review failed'), {code});
+            }
+            return JSON.stringify({text,words,phrases:[]});
+        });
+        const res = await h.run({prompt:'Analyze story',readerVocabulary:profile});
+        if (code !== 'OPENAI_TIMEOUT') {
+            assert.equal(res.code, 500);
+            assert.equal(res.body.text, undefined);
+            continue;
+        }
+        assert.equal(res.code, 200);
+        assert.equal(res.body.text, pointed);
+        assert.deepEqual(res.body.vocalizationReview.items.map(item => item.wordIndex), [0,1,2,3]);
+        assert.match(res.body.vocalizationReview.items[0].reason, /timed out.*before accepting/);
+        for (const word of res.body.readerResult.words) {
+            assert.equal(pointed.slice(word.start, word.start + word.word.length), word.word);
+        }
     }
 });

@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
+const {providerResult}=require('./helpers/reader-provider');
 
 const html = fs.readFileSync(require.resolve('../PeninaPlus-Reader/index.html'), 'utf8');
 const context = vm.createContext({TextDecoder});
@@ -115,10 +116,10 @@ test('Hebrew worksheet generation analyzes the generated questions against the r
         match:word === 'ספר' ? word : '', form:''
     }));
     const h = handler(async () => Response.json({data:[{str:text}]}), async (prompt, options) => {
-        if (!options.textFormat) return text;
+        if (!options.textFormat || options.textFormat.name==='reader_draft') return JSON.stringify({text});
         if (options.textFormat.name === 'reader_vocalization_review') return JSON.stringify({text,needsReview:false,issues:[]});
-        assert.ok(prompt.includes(text));
-        return JSON.stringify({text,words,phrases:[]});
+        assert.ok(prompt.includes(JSON.stringify(text)));
+        return providerResult({text,words,phrases:[]},options);
     });
     const res = await h.run({prompt:'Create a Hebrew worksheet',worksheetVocabulary:profile});
     assert.equal(res.code,200);
@@ -141,7 +142,7 @@ test('Reader returns reviewed vowels and matching notes, and returns unfinished 
                 assert.ok(prompt.includes('meal context'));
                 return JSON.stringify({text:corrected, needsReview,issues:needsReview?[{wordIndex:2,kind:'nikud',reason:'Choose the intended reading.'}]:[]});
             }
-            return JSON.stringify({text,words,phrases:[]});
+            return providerResult({text,words,phrases:[]},options);
         });
         const res = await h.run({prompt:'Analyze story',readerVocabulary:profile});
         assert.equal(reviews,1);
@@ -167,7 +168,7 @@ test('Reader preserves completed stories and review choices after reviewer wordi
         if (options.textFormat.name === 'reader_vocalization_review') {
             return JSON.stringify({text:pointed.replace('הַיֶּלֶד','הַיַּלְדָּה'),needsReview:false,issues:[]});
         }
-        return JSON.stringify({text,words,phrases:[]});
+        return providerResult({text,words,phrases:[]},options);
     });
     const res = await h.run({prompt:'Analyze story',readerVocabulary:profile});
     assert.equal(res.code,200);
@@ -190,7 +191,7 @@ test('a final vowel-review timeout preserves the validated story and requires ma
             if (options.textFormat.name === 'reader_vocalization_review') {
                 throw Object.assign(new Error('Review failed'), {code});
             }
-            return JSON.stringify({text,words,phrases:[]});
+            return providerResult({text,words,phrases:[]},options);
         });
         const res = await h.run({prompt:'Analyze story',readerVocabulary:profile});
         if (code !== 'OPENAI_TIMEOUT') {

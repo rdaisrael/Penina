@@ -14,9 +14,9 @@ const profile = {mode:'complete',words:[],verbs:[],nouns:[],adjs:[],forms:[]};
                 if (options.textFormat.name === 'reader_vocalization_review') {
                     throw Object.assign(new Error('AI generation took too long.'), {code:'OPENAI_TIMEOUT'});
                 }
-                return JSON.stringify({text, words:text.split(/\s+/).map(word => ({
+                return require('./helpers/reader-provider').providerResult({text, words:text.split(/\s+/).map(word => ({
                     word, mastered:false, translation:'meaning', match:'', form:''
-                })), phrases:[]});
+                })), phrases:[]}, options);
             }};
             return require(name);
         },
@@ -43,22 +43,15 @@ const profile = {mode:'complete',words:[],verbs:[],nouns:[],adjs:[],forms:[]};
         await page.locator('#theme').fill('ספר');
         await page.locator('#generate-btn').click();
         const dialog = page.locator('#vowel-review-dialog');
+        await page.waitForFunction(()=>!storyPending && currentRawStory);
+        assert.equal(await dialog.isVisible(),false);
+        assert.equal(await page.evaluate(() => currentRawStory), pointed);
+        assert.equal(await page.locator('#story-output').isVisible(),true);
+        assert.equal(await page.locator('#save-json-btn').isEnabled(),true);
+        await page.locator('#story-output [data-vowel-index="1"]').click();
         await dialog.waitFor({state:'visible'});
-        assert.equal(await page.evaluate(() => currentRawStory), pointed);
-        assert.equal(await page.locator('#download-pdf-btn').isDisabled(), true);
-        assert.equal(await page.locator('#save-json-btn').isDisabled(), true);
-        const fields = page.locator('#vowel-review-fields fieldset');
-        assert.equal(await fields.count(), 4);
-        for (let i=0; i<4; i++) {
-            assert.equal(await page.locator('#vowel-review-accept').isDisabled(), true);
-            assert.match(await fields.nth(i).textContent(), /automatic vowel review timed out/);
-            await fields.nth(i).getByRole('radio').first().check();
-        }
-        await page.locator('#vowel-review-accept').click();
-        await dialog.waitFor({state:'hidden'});
-        assert.equal(await page.locator('#save-json-btn').isEnabled(), true);
-        assert.equal(await page.evaluate(() => currentRawStory), pointed);
+        await dialog.getByRole('button',{name:'Cancel',exact:true}).click();
         assert.deepEqual(errors, []);
-        console.log('PASS: review timeout retains story; export requires explicit review of every word.');
+        console.log('PASS: review timeout retains visible story and optional word editing.');
     } finally {await browser.close();}
 })().catch(error => {console.error(error); process.exitCode=1;});

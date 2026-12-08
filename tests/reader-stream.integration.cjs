@@ -16,7 +16,7 @@ const analysis = {text,words:['כותרת','ספר'].map(word => ({word,mastered
 const completed = [], diagnostics = [];
 let scenario = 'repair';
 function handler() {
-    let calls = 0;
+    let calls = 0, batches = 0;
     const mode = scenario;
     const context = vm.createContext({module:{exports:{}},process:{env:{DICTA_API_KEY:'local-only'}},AbortSignal,
         console:{info:(...args)=>diagnostics.push(args),error:(...args)=>diagnostics.push(args)},
@@ -29,7 +29,8 @@ function handler() {
                 await wait(900, undefined, {signal:options.signal});
                 calls++;
                 if (options.textFormat?.name === 'reader_vocalization_review') return JSON.stringify({text,needsReview:false,issues:[]});
-                return JSON.stringify(calls === 1 || mode === 'invalid' ? {...analysis,words:[]} : analysis);
+                if(options.textFormat.name==='reader_word_batch' && (++batches===1 || mode==='invalid'))return JSON.stringify({words:{},phrases:[]});
+                return require('./helpers/reader-provider').providerResult(analysis,options);
             }};
             throw new Error(name);
         },
@@ -94,8 +95,8 @@ const close = server => new Promise(resolve=>{server.close(resolve);server.close
             body:JSON.stringify({prompt:'Analyze',readerVocabulary:profile})});
         assert.equal(silent.status,524);
         assert.match(await silent.text(),/Proxy timed out/);
-        await wait(1700);
-        assert.deepEqual(completed[0],{calls:3,mode:'repair',status:200});
+        await wait(2800);
+        assert.deepEqual(completed[0],{calls:4,mode:'repair',status:200});
 
         browser = await chromium.launch({headless:true,executablePath:process.env.CHROME_EXECUTABLE});
         const page = await browser.newPage({viewport:{width:1200,height:1000}});
@@ -116,9 +117,9 @@ const close = server => new Promise(resolve=>{server.close(resolve);server.close
         await page.waitForFunction(()=>document.getElementById('reader-status').textContent.startsWith('Reading ready.'));
         assert.ok(Date.now()-started>1250,'successful delivery crosses the proxy idle cutoff');
         assert.equal(await page.evaluate(()=>currentRawStory),text);
-        assert.equal(completed.at(-1).calls,3);
+        assert.equal(completed.at(-1).calls,4);
 
-        for(const [mode,message] of [['invalid','Word analysis does not match'],['dicta-failure','Hebrew vowel service is temporarily unavailable']]) {
+        for(const [mode,message] of [['invalid','word group is incomplete'],['dicta-failure','Hebrew vowel service is temporarily unavailable']]) {
             scenario = mode;
             await page.locator('#include-worksheet').check();
             const previous = completed.length;

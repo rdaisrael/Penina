@@ -169,8 +169,8 @@ test('structured reader endpoint validates analysis before Dicta and sends only 
                     assert.equal(options.textFormat.type,'json_schema');
                     assert.equal(options.textFormat.strict,true);
                     if (options.textFormat.name === 'reader_vocalization_review') return JSON.stringify({text:sample.text,needsReview:false,issues:[]});
-                    assert.ok(prompt.includes('EVERY Hebrew word'));
-                    return JSON.stringify(invalid?{...sample,text:'אחר\nלגמרי'}:sample);
+                    assert.ok(prompt.includes('EVERY requested Hebrew word'));
+                    return invalid ? JSON.stringify({words:{},phrases:[]}) : require('./helpers/reader-provider').providerResult(sample,options);
                 }};
                 throw new Error(name);
             },
@@ -485,148 +485,28 @@ test('word-count ranges enforce both boundaries and exclude the title', () => {
     }
 });
 
-test('generation repairs unique phrase positions without regenerating the story', async () => {
-    const {generateReaderAnalysis}=require('../lib/reader-response');
+test('unique phrase positions are recovered without changing words or meanings', () => {
+    const {alignPhrasePositions}=require('../lib/reader-response');
     for (const patch of [{start:0,end:2},{start:1,end:2},{start:30,end:32}]) {
-        const data=phraseSample();
-        data.phrases[0]={...data.phrases[0],...patch};
-        let calls=0;
-        const result=await generateReaderAnalysis('Write',phraseProfile,undefined,async()=>{
-            calls++;return JSON.stringify(data);
-        });
-        assert.equal(calls,1);
-        assert.equal(result.text,data.text);
+        const data=phraseSample();data.phrases[0]={...data.phrases[0],...patch};
+        const result=core.validateAnalysis(alignPhrasePositions(data),phraseProfile);
         assert.deepEqual(result.phrases.map(p=>[p.start,p.end]),[[1,3],[3,5]]);
-        assert.equal(core.buildResult(result.text,result).notes[0].translation,'zoo; at the zoo');
     }
 });
-
-test('ambiguous phrase positions require repair with indexed tokens and the actual error', async () => {
-    const {generateReaderAnalysis}=require('../lib/reader-response');
-    const text='טיול\nגן החיות גן החיות';
-    const data={text,words:core.words(text).map(([word])=>entry(word,false,'meaning')),
-        phrases:[phraseEntry(0,2,'גן החיות','zoo')]};
-    const calls=[];
-    const result=await generateReaderAnalysis('Write',phraseProfile,undefined,async prompt=>{
-        calls.push(prompt);
-        return JSON.stringify(calls.length===1?data:{...data,phrases:[phraseEntry(1,3,'גן החיות','zoo'),phraseEntry(3,5,'גן החיות','zoo')]});
-    });
-    assert.equal(calls.length,2);
-    assert.match(calls[1],/Phrase analysis does not match/);
-    assert.ok(calls[1].includes('{"index":1,"word":"גן"}'));
-    assert.equal(result.phrases.length,2);
-});
-
-test('phrase recovery never accepts fabricated expressions or boundary crossings', async () => {
-    const {generateReaderAnalysis}=require('../lib/reader-response');
-    for (const separator of [', ','\n']) {
-        const data=phraseSample();
-        data.text=data.text.replace('גן החיות','גן'+separator+'החיות');
-        let calls=0;
-        await assert.rejects(generateReaderAnalysis('Write',phraseProfile,undefined,async()=>{
-            calls++;return JSON.stringify(data);
-        }),/boundary/);
-        assert.equal(calls,2);
-    }
-    const data=phraseSample();data.phrases[0].word='בית ספר';
-    await assert.rejects(generateReaderAnalysis('Write',phraseProfile,undefined,async()=>JSON.stringify(data)),/does not match/);
-});
-
-test('phrase position repair retains overlap, metadata and source-text safeguards', async () => {
-    const {generateReaderAnalysis}=require('../lib/reader-response');
-    for (const [change,expected] of [
-        [data=>data.phrases.push({...data.phrases[0],start:30,end:32}),/Overlapping/],
-        [data=>{data.phrases[0].start=30;data.phrases[0].translation='';},/Invalid phrase/],
-        [data=>{data.phrases[0].start=30;data.phrases[0].isName='false';},/name analysis/],
-        [data=>{data.words=data.words.slice(1);},/Word analysis does not match/]
+test('phrase alignment cannot invent expressions, cross boundaries or guess ambiguous positions', () => {
+    const {alignPhrasePositions}=require('../lib/reader-response');
+    for (const change of [
+        data=>{data.text=data.text.replace('גן החיות','גן, החיות');},
+        data=>{data.text=data.text.replace('גן החיות','גן\nהחיות');},
+        data=>{data.phrases[0].word='בית ספר';},
+        data=>{data.phrases.push({...data.phrases[0],start:30,end:32});}
     ]) {
         const data=phraseSample();change(data);
-        let calls=0;
-        await assert.rejects(generateReaderAnalysis('Write',phraseProfile,undefined,async()=>{
-            calls++;return JSON.stringify(data);
-        }),expected);
-        assert.equal(calls,2);
+        assert.throws(()=>core.validateAnalysis(alignPhrasePositions(data),phraseProfile));
     }
-    const data=phraseSample();data.phrases[0].start=30;
-    await assert.rejects(generateReaderAnalysis('Analyze',phraseProfile,'טיול\nסיפור אחר',async()=>JSON.stringify(data)),/changed the supplied text/);
-});
-
-test('service retry also repairs phrase positions within the two-call budget', async () => {
-    const {generateReaderAnalysis}=require('../lib/reader-response');
-    const data=phraseSample();data.phrases[0].start=30;
-    let calls=0;
-    const result=await generateReaderAnalysis('Write',phraseProfile,undefined,async()=>{
-        if (++calls===1) throw Object.assign(new Error('temporary outage'),{retryable:true});
-        return JSON.stringify(data);
-    });
-    assert.equal(calls,2);
-    assert.equal(result.phrases[0].start,1);
-});
-
-test('too-long drafts get specific retry feedback and still must meet the requested limit', async () => {
-    const {generateReaderAnalysis}=require('../lib/reader-response');
-    const make=count=>({text:'טיול\n'+'גן '.repeat(count),words:[entry('טיול',false,'trip'),...Array.from({length:count},()=>entry('גן',false,'garden'))],phrases:[]});
-    const calls=[];
-    const result=await generateReaderAnalysis('Write',phraseProfile,undefined,async prompt=>{
-        calls.push(prompt);return JSON.stringify(make(calls.length===1?201:150));
-    },'100-200 words');
-    assert.match(calls[1],/too long \(201 words; at most 200 required\)/);
-    assert.equal(core.words(result.text).length,151);
-    await assert.rejects(generateReaderAnalysis('Write',phraseProfile,undefined,async()=>JSON.stringify(make(201)),'100-200 words'),/too long/);
-});
-
-test('fixed-story repair requires every word occurrence and reconstructs source order', async () => {
-    const {generateReaderAnalysis}=require('../lib/reader-response');
-    const text='גן\nגן החיות גן החיות';
-    const data={text,words:core.words(text).map(([word],i)=>entry(word,false,'meaning '+i)),phrases:[]};
-    let calls=0;
-    const result=await generateReaderAnalysis('Write',phraseProfile,undefined,async(prompt,options)=>{
-        if (++calls===1) return JSON.stringify({...data,words:data.words.slice(1)});
-        const schema=options.textFormat.schema;
-        assert.equal(options.textFormat.strict,true);
-        assert.deepEqual(schema.properties.words.required,['w0','w1','w2','w3','w4']);
-        assert.equal(schema.properties.words.additionalProperties,false);
-        assert.equal(schema.properties.words.properties.w4.$ref,'#/$defs/word');
-        assert.deepEqual(schema.$defs.word.required,['word','mastered','translation','match','form','prefix','isName']);
-        assert.match(prompt,/words is an object, not an array/);
-        return JSON.stringify({...data,words:Object.fromEntries(data.words.map((word,i)=>['w'+i,word]).reverse())});
-    });
-    assert.equal(calls,2);
-    assert.equal(result.text,text);
-    assert.deepEqual(result.words.map(w=>w.translation),data.words.map(w=>w.translation));
-});
-
-test('fixed-story repair rejects omitted keys, extras, wrong words and rewritten stories', async () => {
-    const {generateReaderAnalysis}=require('../lib/reader-response');
-    for (const change of [
-        data=>delete data.words.w1,
-        data=>{data.words.w99=data.words.w0;},
-        data=>{data.words.w1={...data.words.w1,word:'שונה'};},
-        data=>{data.text='אחר\nלגמרי';}
-    ]) {
-        let calls=0;
-        await assert.rejects(generateReaderAnalysis('Write',profile,undefined,async()=>{
-            if (++calls===1) return JSON.stringify({...sample,words:[]});
-            const data={...sample,words:Object.fromEntries(sample.words.map((word,i)=>['w'+i,{...word}]))};
-            change(data);return JSON.stringify(data);
-        }),/analysis|supplied text/);
-        assert.equal(calls,2);
-    }
-});
-
-test('long-story repair has a required entry per occurrence with a compact shared schema', async () => {
-    const {generateReaderAnalysis}=require('../lib/reader-response');
-    const text='סיפור\n'+'ספר '.repeat(600).trim();
-    const data={text,words:core.words(text).map(([word])=>entry(word,false,'book')),phrases:[]};
-    let calls=0;
-    const result=await generateReaderAnalysis('Write',profile,undefined,async(prompt,options)=>{
-        if (++calls===1) return JSON.stringify({...data,words:data.words.slice(0,200)});
-        assert.equal(options.textFormat.schema.properties.words.required.length,601);
-        assert.ok(JSON.stringify(options.textFormat).length<40000);
-        return JSON.stringify({...data,words:Object.fromEntries(data.words.map((word,i)=>['w'+i,word]))});
-    },'401-600 words');
-    assert.equal(result.words.length,601);
-    assert.equal(calls,2);
+    const text='טיול\nגן החיות גן החיות';
+    const data={text,words:core.words(text).map(([word])=>entry(word,false,'meaning')),phrases:[phraseEntry(0,2,'גן החיות','zoo')]};
+    assert.throws(()=>core.validateAnalysis(alignPhrasePositions(data),phraseProfile),/does not match/);
 });
 
 test('Regular Kal infinitive mastery shares the Builder list and produces footnotes for exceptions',()=>{

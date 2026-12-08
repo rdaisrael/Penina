@@ -96,25 +96,22 @@ test('truncated or malformed streams never become a reading, including silent EO
     await assert.rejects(read(new Response(stream, {headers})), error => error === aborted);
 });
 
-test('Reader records repair versus service retry without logging input or changing the two-call policy', async () => {
-    const profile = {mode: 'complete', words: ['ספר'], verbs: [], nouns: [], adjs: [], forms: []};
-    const data = {text: 'כותרת\nספר', words: ['כותרת', 'ספר'].map(word => ({word, mastered: false, translation: 'meaning', match: '', form: ''})), phrases: []};
-    for (const retry of [false, true]) {
-        const reports = [], stages = [], signal = new AbortController().signal; let calls = 0, clock = 0;
-        const result = await generateReaderAnalysis('private topic', profile, undefined, async (_, options) => {
-            assert.equal(options.timeoutMs, calls === 0 ? 180000 : 110000); assert.equal(options.maxAttempts, 1);
-            assert.equal(options.signal, signal);
-            clock += ++calls === 1 ? 90000 : 86000;
-            if (calls === 1) {
-                if (retry) throw Object.assign(new Error('private provider body'), {retryable: true, code: 'OPENAI_NETWORK'});
-                return JSON.stringify({...data, words: []});
+test('Reader reports group repair and service retry without logging document content', async () => {
+    const {providerResult}=require('./helpers/reader-provider');
+    const profile={mode:'complete',words:[],verbs:[],nouns:[],adjs:[],forms:[]};
+    const data={text:'כותרת\nספר',words:['כותרת','ספר'].map(word=>({word,mastered:false,translation:'meaning',match:'',form:''})),phrases:[]};
+    for(const retry of [false,true]) {
+        let calls=0;const reports=[],stages=[];
+        const result=await generateReaderAnalysis('private topic',profile,data.text,async(_,options)=>{
+            if(++calls===1) {
+                if(retry)throw Object.assign(new Error('private provider body'),{retryable:true,code:'OPENAI_NETWORK'});
+                return JSON.stringify({words:{},phrases:[]});
             }
-            return JSON.stringify(data);
-        }, undefined, {signal, now: () => clock, onStage: stage => stages.push(stage), onGeneration: report => reports.push(report)});
-        assert.equal(calls, 2); assert.equal(result.words.length, 2);
-        assert.deepEqual(reports.map(report => report.stage), ['generation', retry ? 'generation-retry' : 'analysis-repair']);
-        assert.deepEqual(reports.map(report => report.durationMs), [90000, 86000]);
+            return providerResult(data,options);
+        },undefined,{onStage:s=>stages.push(s),onGeneration:r=>reports.push(r)});
+        assert.equal(calls,2);assert.equal(result.words.length,2);
+        assert.deepEqual(reports.map(r=>r.stage),['analysis','analysis-repair']);
         assert.ok(stages.includes('analysis-validation'));
-        assert.doesNotMatch(JSON.stringify(reports), /private|ספר|כותרת|meaning/);
+        assert.doesNotMatch(JSON.stringify(reports),/private|ספר|כותרת|meaning/);
     }
 });

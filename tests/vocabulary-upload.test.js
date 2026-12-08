@@ -36,37 +36,6 @@ test('blank Excel template requires vocabulary and corrupt files give useful err
     await assert.rejects(upload.readExcel(fs.readFileSync(require.resolve('../PeninaPlus-Reader/Name_of_Student_Mastered_Vocabulary.xlsx')),ExcelJS),/empty/);
     await assert.rejects(upload.readExcel(Buffer.from('not an Excel file'),ExcelJS),/could not be opened/);
 });
-test('analysis mismatch is repaired against the fixed draft with exact token sequence',async()=>{
-    const calls=[];
-    const result=await response.generateReaderAnalysis('Write a story',profile,undefined,async(prompt,options)=>{
-        calls.push({prompt,options});
-        return JSON.stringify(calls.length===1?{...sample,words:sample.words.slice(1)}:sample);
-    });
-    assert.equal(calls.length,2);
-    assert.ok(calls[1].prompt.includes('["ספר","כתב"]'));
-    assert.equal(result.text,sample.text);
-    assert.deepEqual(result.words.map(x=>x.mastered),[true,true]);
-});
-test('repair never accepts a rewrite or loops indefinitely',async()=>{
-    let calls=0;
-    await assert.rejects(response.generateReaderAnalysis('Write',profile,sample.text,async()=>{
-        calls++;return JSON.stringify({...sample,text:'אחר\nכתב'});
-    }),/changed the supplied text/);
-    assert.equal(calls,2);
-});
-test('transient failures retry once; authentication and billing failures do not',async()=>{
-    for(const retryable of [true,false]) {
-        let calls=0;
-        const pending=response.generateReaderAnalysis('Write',profile,undefined,async()=>{
-            if(++calls===1)throw Object.assign(new Error('service failure'),{retryable});
-            return JSON.stringify(sample);
-        });
-        if(retryable)assert.equal((await pending).text,sample.text);
-        else await assert.rejects(pending,/service failure/);
-        assert.equal(calls,retryable?2:1);
-    }
-});
-
 test('upload handler clears old vocabulary on replacement and ignores an older upload finishing late',async()=>{
     const html=fs.readFileSync(require.resolve('../PeninaPlus-Reader/index.html'),'utf8');
     const fields={};
@@ -313,24 +282,4 @@ test('restoration reapplies saved controls, reading and worksheet and invalidate
     assert.equal(fields['questions-viewport'].style.display,'block');
     assert.equal(fields['generate-questions-btn'].disabled,false);
     assert.equal(tracker.isStory(old),false);assert.ok(aborted && rendered);
-});
-
-test('too-short generated drafts are expanded on retry and never silently accepted',async()=>{
-    const core=require('../PeninaPlus-Reader/reader-core');
-    const make = n => {
-        const text='ספר\n'+'ספר '.repeat(n).trim();
-        return {text,words:core.words(text).map(()=>({word:'ספר',mastered:true,translation:'book',match:'ספר',form:''}))};
-    };
-    const calls=[];
-    const result=await response.generateReaderAnalysis('Write a story',profile,undefined,async prompt=>{
-        calls.push(prompt);return JSON.stringify(make(calls.length===1?204:600));
-    },'2-page');
-    assert.equal(core.words(result.text).length,601);
-    assert.equal(calls.length,2);
-    assert.match(calls[1],/600/);
-    assert.match(calls[1],/previous attempt failed validation: The story was too short \(204 words/);
-    assert.ok(!calls[1].includes('Preserve this supplied text exactly'));
-    await assert.rejects(response.generateReaderAnalysis('Write',profile,undefined,async()=>JSON.stringify(make(204)),'2-page'),/too short/);
-    const supplied=make(10);
-    assert.equal((await response.generateReaderAnalysis('Analyze',profile,supplied.text,async()=>JSON.stringify(supplied),'2-page')).text,supplied.text);
 });

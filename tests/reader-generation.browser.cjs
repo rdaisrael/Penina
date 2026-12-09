@@ -23,6 +23,7 @@ function data(text){return {text,words:core.words(text).map(([word])=>({word,mas
        if(isQuestions&&failQuestions)throw Object.assign(new Error('AI generation took too long.'),{code:'OPENAI_TIMEOUT',retryable:true});
        if(options.textFormat.name==='reader_draft'){if(!isQuestions)storyDrafts++;return providerResult(data(text),options);}
        if(options.textFormat.name==='reader_vocalization_review')return JSON.stringify({text,needsReview:false,issues:[]});
+       if(options.textFormat.name==='reader_halacha_review')return providerResult(data(text),options);
        if(++batches===1){repairs++;return JSON.stringify({words:{},phrases:[]});}
        return providerResult(data(text),options);
       }};

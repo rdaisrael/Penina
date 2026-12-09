@@ -48,7 +48,10 @@ module.exports = async function (req, res) {
                 });
                 textToVowelize = analysis.text;
             } else {
-                textToVowelize = await generateOpenAIText(prompt, {signal: output.signal});
+                textToVowelize = await require('../lib/reader-halacha').generateReviewedStory(prompt, generateOpenAIText, {
+                    signal: output.signal,
+                    onStage: value => {stage = value; output.progress(stage);}
+                });
             }
         }
 

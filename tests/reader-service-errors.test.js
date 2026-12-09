@@ -41,7 +41,8 @@ test('Reader preserves cancellation during response parsing for stale worksheets
         caught => caught === error);
 });
 
-function handler(fetchImpl, generate = async () => 'ספר\nהילד קורא ספר') {
+function handler(fetchImpl, generate = async (_,options) => options.textFormat?.name==='reader_halacha_review'
+    ? JSON.stringify({approved:true,issues:[]}) : 'ספר\nהילד קורא ספר') {
     const logs = [], requests = [];
     const context = vm.createContext({
         module: {exports: {}}, process: {env: {DICTA_API_KEY: 'test-secret-key'}}, AbortSignal,
@@ -50,6 +51,7 @@ function handler(fetchImpl, generate = async () => 'ספר\nהילד קורא ס
             if (name === '../lib/openai-text') return {generateOpenAIText: generate};
             if (name === '../lib/reader-response') return require('../lib/reader-response');
             if (name === '../lib/reader-stream') return require('../lib/reader-stream');
+            if (name === '../lib/reader-halacha') return require('../lib/reader-halacha');
             if (name === '../lib/reader-vocalization') return require('../lib/reader-vocalization');
             if (name === '../lib/dicta-nikkud') return require('../lib/dicta-nikkud');
             throw new Error(name);

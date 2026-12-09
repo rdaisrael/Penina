@@ -1,5 +1,6 @@
 // Encode existing semantic fixtures using the production draft/batch contracts.
 function providerResult(data, options) {
+    if(options.textFormat?.name==='reader_halacha_review')return JSON.stringify({approved:true,issues:[]});
     if(options.textFormat?.name==='reader_draft')return JSON.stringify({text:data.text});
     if(options.textFormat?.name!=='reader_word_batch')return JSON.stringify(data);
     const keys=options.textFormat.schema.properties.words.required;

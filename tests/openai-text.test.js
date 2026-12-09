@@ -88,8 +88,10 @@ test('reader passes generated text to Dicta and stops on generation failure', as
             require(name) {
                 if (name === '../lib/reader-response') return require('../lib/reader-response');
                 if (name === '../lib/reader-stream') return require('../lib/reader-stream');
+                if (name === '../lib/reader-halacha') return require('../lib/reader-halacha');
             if (name === '../lib/dicta-nikkud') return dicta;
-                if (name === '../lib/openai-text') return { generateOpenAIText: async prompt => {
+                if (name === '../lib/openai-text') return { generateOpenAIText: async (prompt,options) => {
+                    if(options.textFormat?.name==='reader_halacha_review')return JSON.stringify({approved:true,issues:[]});
                     assert.equal(prompt, 'write story');
                     if (fail) throw new Error('generation failed');
                     return 'כל ילד';

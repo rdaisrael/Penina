@@ -9,6 +9,26 @@ const fixture=(count=120)=>{
 };
 const timeout=()=>Object.assign(new Error('AI generation took too long.'),{code:'OPENAI_TIMEOUT',retryable:true});
 
+test('English transliteration classification survives batched analysis for generated and supplied text',async()=>{
+ const text='אינטרנט\nפודקאסט הוט דוג מחשב';
+ const data={text,words:core.words(text).map(([word],i)=>({word,mastered:i<2,translation:i===4?'computer':'English word',
+  match:i<2?'__english_transliteration__':'',form:''})),
+  phrases:[{start:2,end:4,word:'הוט דוג',mastered:true,translation:'hot dog',match:'__english_transliteration__',form:'',isName:false}]};
+ for(const source of [undefined,text]) {
+  const analysis=await generateReaderAnalysis('Read', {...profile,mode:'upload',words:[]},source,async(prompt,options)=>{
+   if(options.textFormat.name==='reader_word_batch') {
+    assert.match(prompt,/match=__english_transliteration__/);
+    assert.match(prompt,/פנס meaning flashlight is not English fans/);
+    assert.match(prompt,/Do not use this exception for Hebrew-derived verb conjugations, proper names, or uncertain cases/);
+   }
+   return providerResult(data,options);
+  });
+  const result=core.buildResult(text,analysis);
+  assert.deepEqual(result.words.map(w=>w.mastered),[true,true,true,true,false]);
+  assert.deepEqual(result.notes.map(n=>n.translation),['computer']);
+ }
+});
+
 test('long stories are generated once, then every repeated occurrence is analyzed in bounded concurrent groups',async()=>{
  const data=fixture(600),calls=[];let active=0,peak=0;
  const result=await generateReaderAnalysis('Story',profile,undefined,async(prompt,options)=>{

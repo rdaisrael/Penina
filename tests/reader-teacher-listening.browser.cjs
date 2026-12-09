@@ -67,6 +67,10 @@ const metadata={id,title:'ספר',voice:'teacher-v1',clips,audioUrl:clips[0].aud
     assert.equal(await page.locator('#story-output .story-listening-qr').isVisible(),true);
     assert.ok(!(await qr.innerText()).includes('answer the questions'));
    }
+   if(button==='print-questions-only-btn') {
+    assert.deepEqual(await page.locator('#questions-output .recording-section-label').allTextContents(),['Section 1','Section 2 — Whole-story review']);
+    assert.equal(await page.locator('#questions-output .worksheet-reading-section').count(),0);
+   }
    await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
    await page.emulateMedia({media:'screen'});
   }

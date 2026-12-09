@@ -7,7 +7,7 @@ ReaderStoryAudio.createControls = function({getStory, isStoryPending, onChange, 
     const panel = document.querySelector('.story-audio-tools');
     const speedControl = document.getElementById('story-audio-speed-control');
     const playback = api.bindPlaybackSpeed(player, document.getElementById('story-audio-speed'));
-    let pendingRecording = null;
+    let pendingRecording = null, recordingLabels = [];
     let saved = null, run = 0, abort = null, busy = false;
     function sync() {
         button.disabled = busy || isStoryPending() || !getStory() || !!saved;
@@ -17,7 +17,7 @@ ReaderStoryAudio.createControls = function({getStory, isStoryPending, onChange, 
     }
     function reset() {
         run++; abort?.abort(); abort = null; busy = false; saved = null;
-        pendingRecording = null; playback.reset(); status.textContent = ''; sync();
+        pendingRecording = null; recordingLabels = []; playback.reset(); status.textContent = ''; sync();
     }
     function suspend() { run++; abort?.abort(); abort = null; busy = false; sync(); }
     async function checkedResponse(response, text, expectedVoice = api.VOICE) {
@@ -39,6 +39,7 @@ ReaderStoryAudio.createControls = function({getStory, isStoryPending, onChange, 
         await playback.load(data.audioUrl,{signal:abort.signal});
         if (request !== run || text !== api.normalize(getStory())) return;
         saved = {id:data.id,voice:data.voice,sourceText:text};
+        recordingLabels = data.voice === 'teacher-v1' ? (data.clips || []).map(clip => clip.label) : [];
         listen.href = api.listeningPath(data.id);
         download.href = data.audioUrl + '?download=1';
         download.download = data.voice === 'teacher-v1' ? 'Penina-Recording.wav' : 'Penina-Story.mp3';
@@ -97,5 +98,5 @@ ReaderStoryAudio.createControls = function({getStory, isStoryPending, onChange, 
         label.append(heading,help,link); block.append(image,label); return block;
     }
     sync();
-    return {create,reset,suspend,sync,restore,qrBlock,isBusy:() => busy,getSaved:() => saved ? {...saved} : null};
+    return {create,reset,suspend,sync,restore,qrBlock,getRecordingLabels:() => [...recordingLabels],isBusy:() => busy,getSaved:() => saved ? {...saved} : null};
 };

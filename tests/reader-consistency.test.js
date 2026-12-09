@@ -440,6 +440,88 @@ test('personal and possessive pronouns and את are understood without model app
     assert.equal(result.notes[0].word,'ספר');
 });
 
+test('English transliterations retain mastery, emphasis and no footnotes without uploaded entries', () => {
+    const text='אינטרנט\nבָּאִינְטֶרְנֶט טלוויזיות פודקאסט אינטרנט מחשב פנס';
+    const data={text,words:core.words(text).map(([word],i)=>({
+        ...entry(word,true,['internet','on the internet','televisions','podcast','internet','computer','flashlight'][i],
+            i<5?'__english_transliteration__':''),prefix:i===1?'ב':''
+    }))};
+    for (const mode of ['complete','pos','upload']) {
+        const vocabulary={...profile,mode,words:[]};
+        const checked=core.validateAnalysis(data,vocabulary,text);
+        // Server and browser may both validate the same analysis.
+        const result=core.buildResult(text,core.validateAnalysis(checked,vocabulary,text));
+        assert.deepEqual(result.words.map(w=>w.mastered),[true,true,true,true,true,false,false]);
+        assert.deepEqual(result.words.map(w=>w.noteId),[null,null,null,null,null,1,2]);
+        assert.deepEqual(result.notes.map(n=>n.translation),['computer','flashlight']);
+        const output=renderer({'bold-words':{checked:true},'highlight-words':{checked:true}}).formatStory(result.text,result.words);
+        assert.ok(output.includes('font-weight: bold'));
+        assert.ok(output.includes('color: #123456'));
+    }
+});
+
+test('English exception requires affirmative classification and cannot approve a verb form or name', () => {
+    const text='אינטרנט\nפודקאסט כתב דייוויד ספר';
+    const data={text,words:[
+        entry('אינטרנט',false,'internet','__english_transliteration__'),
+        entry('פודקאסט',true,'podcast','__invented_exception__'),
+        entry('כתב',true,'wrote','__english_transliteration__','פעל שלם|עבר'),
+        {...entry('דייוויד',true,'David','__english_transliteration__'),isName:true},
+        entry('ספר',true,'book','__pronoun__')
+    ]};
+    const result=core.buildResult(text,core.validateAnalysis(data,{...profile,mode:'upload',words:[],verbs:['כתב']}));
+    assert.deepEqual(result.words.map(w=>w.mastered),[false,false,false,false,false]);
+    assert.deepEqual(result.words.map(w=>w.noteId),[1,2,3,null,4]);
+});
+
+test('whole English expressions can be mastered but known components do not approve Hebrew phrases', () => {
+    const text='אני\nהוט דוג בית ספר';
+    const data={text,words:core.words(text).map(([word])=>entry(word,true,'meaning',word)),phrases:[
+        {start:1,end:3,word:'הוט דוג',translation:'hot dog',mastered:true,match:'__english_transliteration__',form:''},
+        {start:3,end:5,word:'בית ספר',translation:'school',mastered:true,match:'',form:''}
+    ]};
+    const result=core.buildResult(text,core.validateAnalysis(data,{...profile,words:['בית','ספר']}));
+    assert.deepEqual(result.words.map(w=>w.mastered),[true,true,true,false,false]);
+    assert.deepEqual(result.notes.map(n=>n.translation),['school']);
+});
+
+test('weekday names and prefixed phrases need no spreadsheet entries or footnotes', async () => {
+    const days=['יום ראשון','בְּיוֹם שֵׁנִי','יום שלישי','יום רביעי','יום חמישי','וביום שישי','יום ששי','יום שבת'];
+    const text='אני\n'+days.join('. ')+'. בשבת ראשון';
+    const data={text,words:core.words(text).map(([word])=>entry(word,false,'meaning')),phrases:days.map((word,i)=>({
+        start:1+i*2,end:3+i*2,word,mastered:true,translation:'weekday',match:'__weekday__',form:''
+    }))};
+    for (const item of data.words.slice(-2)) Object.assign(item,{mastered:true,match:'__weekday__'});
+    for (const mode of ['complete','pos','upload']) {
+        const vocabulary={...profile,mode,words:[]};
+        const analysis=core.validateAnalysis(data,vocabulary);
+        const result=core.buildResult(text,core.validateAnalysis(analysis,vocabulary));
+        assert.ok(result.words.every(word=>word.mastered));
+        assert.equal(result.notes.length,0);
+    }
+    const {generateReaderAnalysis}=require('../lib/reader-response');
+    const {providerResult}=require('./helpers/reader-provider');
+    const analysis=await generateReaderAnalysis('Read',{...profile,mode:'upload',words:[]},text,async(prompt,options)=>{
+        assert.match(prompt,/Always return a phrase spanning both words of a day name containing יום/);
+        return providerResult(data,options);
+    });
+    assert.equal(core.buildResult(text,analysis).notes.length,0);
+});
+
+test('weekday exception does not grant mastery to ordinary ordinals, day, invented matches or verbs', () => {
+    const text='יום\nשני ספר שבת ראשון';
+    const data={text,words:[
+        entry('יום',true,'day','__weekday__'),
+        entry('שני',false,'second'),
+        entry('ספר',true,'book','__weekday__'),
+        entry('שבת',true,'ceased','__weekday__','פעל שלם|עבר'),
+        {...entry('ראשון',true,'a proper name','__weekday__'),isName:true}
+    ]};
+    const result=core.buildResult(text,core.validateAnalysis(data,{...profile,mode:'upload',words:[]}));
+    assert.ok(result.words.every(word=>!word.mastered));
+    assert.deepEqual(result.notes.map(note=>note.translation),['day','second','book','ceased']);
+});
+
 test('pointed prefix metadata is normalized without stripping lexical letters', () => {
  const text='בספר\nספר';
  const data={text,words:[{...entry('בספר',false,'in a book'),prefix:' בְּ '},entry('ספר',false,'book')]};

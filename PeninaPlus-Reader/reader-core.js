@@ -13,6 +13,13 @@
     const escapeHtml = text => String(text).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     // את covers both the personal pronoun and the understood direct-object marker.
     const pronouns = new Set('אני אתה את הוא היא אנחנו אנו אתם אתן הם הן שלי שלך שלו שלה שלנו שלכם שלכן שלהם שלהן'.split(' '));
+    // Like contextual name recognition, English transliterations are identified
+    // by the analyzer, including prefixed/inflected words and whole expressions.
+    const englishTransliteration = item => item.match === '__english_transliteration__'
+        && item.form === '' && item.isName !== true;
+    // The marker distinguishes Sunday/Monday etc. from unrelated ordinal uses.
+    const weekday = item => item.match === '__weekday__' && item.form === '' && item.isName !== true
+        && /^[ובכלמשה]*(?:יום )?(?:ראשון|שני|שלישי|רביעי|חמישי|שישי|ששי|שבת)$/.test(normalizePhrase(item.word));
     const regularInfinitivePair = 'פעל שלם|שם הפועל';
     const canonicalForm = form => String(form).replace(/\s*\([^)]*\)/g, '').trim();
     function standardInfinitiveAllowed(item, profile) {
@@ -64,7 +71,8 @@
             const prefix = /^[לבשה]*$/.test(candidatePrefix) && surface.startsWith(candidatePrefix) && candidatePrefix.length < surface.length ? candidatePrefix : '';
             if (item.isName !== undefined && typeof item.isName !== 'boolean') throw new Error('Invalid word name analysis. Please generate again.');
             const match = normalizePhrase(item.match);
-            const known = (!match.includes(' ') && entries.includes(match)) || (item.match === '__pronoun__' && pronouns.has(normalizeWord(item.word)));
+            const known = (!match.includes(' ') && entries.includes(match)) || (item.match === '__pronoun__' && pronouns.has(normalizeWord(item.word)))
+                || englishTransliteration(item) || weekday(item);
             const verbAllowed = (normalized.mode === 'complete' || !normalized.verbs.includes(match) || normalized.forms.includes(item.form))
                 && standardInfinitiveAllowed({...item, prefix}, normalized);
             // Recover literal vocabulary matches the model missed, ignoring nikkud.
@@ -93,7 +101,7 @@
             }
             if (phrase.isName !== undefined && typeof phrase.isName !== 'boolean') throw new Error('Invalid phrase name analysis. Please generate again.');
             const match = normalizePhrase(phrase.match);
-            const known = match.includes(' ') && entries.includes(match);
+            const known = (match.includes(' ') && entries.includes(match)) || englishTransliteration(phrase) || weekday(phrase);
             const verbAllowed = normalized.mode === 'complete' || !normalized.verbs.includes(match) || normalized.forms.includes(phrase.form);
             return {...phrase, isName: phrase.isName === true, mastered: phrase.mastered && known && verbAllowed};
         });

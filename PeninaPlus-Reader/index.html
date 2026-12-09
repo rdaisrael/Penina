@@ -2423,7 +2423,24 @@
             output.classList.remove('paginated');
             const direction = lang === 'English' ? 'ltr' : 'rtl';
             const font = document.getElementById(lang === 'English' ? 'en-font-choice' : 'font-choice').value;
-            const renderQuestions = questions => questions.length ? `<div class="section-questions" dir="${direction}" style="text-align:${direction === 'ltr' ? 'left' : 'right'};font-family:${ReaderCore.escapeHtml(font)}">` + questions.map(q => `<div class="worksheet-question"><span class="worksheet-question-text">${Number(q.number) + '. ' + renderQuestionText(q.text, q.noteIds, lang === 'Hebrew' ? q.number : undefined)}</span><br>` + '<div class="write-in-line"></div>'.repeat(q.lines) + '</div><div class="worksheet-question-gap"></div>').join('') + '</div>' : '';
+            const recordingLabels = storyAudio.getRecordingLabels();
+            const boundaries = placement === 'sections'
+                ? [...new Set(worksheet.questions.map(q => q.section).filter(n => Number.isInteger(n) && n > 0 && n <= currentWorksheet.sections.length))].sort((a, b) => a - b) : [];
+            if (placement === 'sections' && !boundaries.includes(currentWorksheet.sections.length)) boundaries.push(currentWorksheet.sections.length);
+            const questionLabel = q => {
+                if (!recordingLabels.length) return '';
+                const index = recordingLabels.length === 1 ? 0 : q.section === 0 ? recordingLabels.length - 1 : boundaries.indexOf(q.section);
+                const label = recordingLabels[index] || '';
+                return label && q.section === 0 && recordingLabels.length > 1 ? `${label} — Whole-story review` : label;
+            };
+            let previousLabel = '';
+            const sectionHeading = q => {
+                const label = questionLabel(q);
+                if (label === previousLabel) return '';
+                previousLabel = label;
+                return label ? `<h3 class="recording-section-label" dir="ltr" style="text-align:left">${ReaderCore.escapeHtml(label)}</h3>` : '';
+            };
+            const renderQuestions = questions => questions.length ? `<div class="section-questions" dir="${direction}" style="text-align:${direction === 'ltr' ? 'left' : 'right'};font-family:${ReaderCore.escapeHtml(font)}">` + questions.map(q => `<div class="worksheet-question">${sectionHeading(q)}<span class="worksheet-question-text">${Number(q.number) + '. ' + renderQuestionText(q.text, q.noteIds, lang === 'Hebrew' ? q.number : undefined)}</span><br>` + '<div class="write-in-line"></div>'.repeat(q.lines) + '</div><div class="worksheet-question-gap"></div>').join('') + '</div>' : '';
             const integrated = placement === 'sections' && !document.body.classList.contains('print-questions-only');
             document.body.classList.toggle('integrated-worksheet', integrated);
             output.dir = direction;

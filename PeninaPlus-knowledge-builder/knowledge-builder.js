@@ -453,6 +453,26 @@
             byId(`${rating}-count`).textContent = deck.cards.filter(item => ratings[item.id] === rating).length;
         }
     }
+    // Keep the original coordinate system for overlays and zoom. Only hide the
+    // unused lower margin added by withPictureMargin on the stacked card.
+    function unusedBottomSpace(image, renderedHeight, padding, picture) {
+        if (!picture?.hasMarkerMargin) return 0;
+        const h = image.naturalHeight;
+        // Allow for rounding when recovering the original 12% (minimum 32px)
+        // border from the padded dimensions, including older saved pictures.
+        const border = Math.max(Math.min(32, h / 2), Math.floor(h * .12 / 1.24) - 1);
+        let bottom = renderedHeight * (1 - border / h) + 2;
+        for (const target of pictureTargets(picture)) {
+            if (target.tail) {
+                bottom = Math.max(bottom, Math.max(target.y, target.tail.y) * renderedHeight + 16);
+            } else {
+                const center = target.y * renderedHeight;
+                const radius = target.height ? target.height * renderedHeight / 2 : 14;
+                bottom = Math.max(bottom, center + Math.max(radius, 8) + 2);
+            }
+        }
+        return Math.max(0, Math.floor(renderedHeight + padding - bottom));
+    }
     function fitStudyPicture() {
         const image = byId('card-content').querySelector('.picture-button img');
         if (!image?.naturalWidth) return;
@@ -477,7 +497,12 @@
         row.classList.toggle('stacked-picture', !split);
         const size = Math.max(1, split ? beside : stacked);
         row.style.gridTemplateColumns = split ? `${size+x}px minmax(0,1fr)` : 'minmax(0,1fr)';
-        row.style.gridTemplateRows = split ? 'minmax(0,1fr)' : `${size/aspect+y}px minmax(0,1fr)`;
+        const padding = parseFloat(pad.paddingBottom);
+        const trim = split ? 0 : unusedBottomSpace(image, size / aspect, padding, pictureForSide(studyCard().picture, showingAnswer));
+        const holder = image.parentElement;
+        holder.style.clipPath = trim > padding ? `inset(-100% -100% ${trim-padding}px)` : '';
+        holder.style.marginBottom = trim ? `-${trim}px` : '';
+        row.style.gridTemplateRows = split ? 'minmax(0,1fr)' : `${size/aspect+y-trim}px minmax(0,1fr)`;
         image.style.width = size + 'px';
     }
     function fitStudy() {

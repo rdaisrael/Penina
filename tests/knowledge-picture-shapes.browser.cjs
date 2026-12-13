@@ -93,7 +93,7 @@ const server = http.createServer((req, res) => {
         assert.deepEqual(pixels,Array(4).fill([255,255,255,255]));
         async function dragMarker(selector, x, y) {
             const handle=page.locator(selector);await handle.scrollIntoViewIfNeeded();
-            const h=await handle.boundingBox(), image=await page.locator('#target-surface img').boundingBox();
+            const h=await handle.boundingBox(), image=await handle.evaluate(el=>el.closest('.target-surface').querySelector('img').getBoundingClientRect().toJSON());
             await page.mouse.move(h.x+h.width/2,h.y+h.height/2);await page.mouse.down();
             await page.mouse.move(image.x+image.width*x,image.y+image.height*y,{steps:8});await page.mouse.up();
         }
@@ -239,6 +239,10 @@ const server = http.createServer((req, res) => {
             await view.locator('#card-content img').evaluate(img=>img.decode());
             const picture = await view.locator('#card-content .card-picture-group').boundingBox();
             const text = await view.locator('#card-content .card-text').boundingBox();
+            const image = await view.locator('#card-content img').boundingBox();
+            // The original 240px picture ends at row 272 of the padded 304px file.
+            const contentGap = text.y - image.y - image.height * 272 / 304;
+            assert(contentGap >= 7 && contentGap <= 10, 'Gap after original picture was '+contentGap);
             const gap = text.y - picture.y - picture.height;
             assert(Math.abs(gap-6)<1, 'Caption gap was '+gap);
         }
@@ -307,6 +311,15 @@ const server = http.createServer((req, res) => {
         assert(await page.locator('#picture-editor-dialog').isVisible());
         await page.locator('#close-picture-editor').click();
         await page.locator('#picture-editor #target-surface img').waitFor({state:'visible'});
+        await dragMarker('#answer-target-surface [data-end="tail"]',.45,1);
+        await page.locator('nav [data-stage="study"]').click();
+        await page.locator('#flashcard').press('Space');
+        await page.locator('#card-content img').evaluate(img=>img.decode());
+        const badge = await page.locator('#card-content .arrow-label').last().boundingBox();
+        const caption = await page.locator('#card-content .card-text').boundingBox();
+        const badgeGap = caption.y - badge.y - badge.height;
+        assert(badgeGap >= 5 && badgeGap <= 13, 'Space below bottom arrow was '+badgeGap);
+        await page.locator('nav [data-stage="edit"]').click();
         const legacyTargets=[{x:.25,y:.75,width:.2,height:.4},{type:'arrow',x:.8,y:.6,tail:{x:.1,y:.1}}];
         const legacy={...saved,cards:[{...saved.cards[0],picture:{src:source,alt:'Old diagram',target:legacyTargets[0],targets:legacyTargets}}]};
         await page.locator('#draft-file').setInputFiles({name:'older-draft.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(legacy))});

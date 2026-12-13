@@ -129,3 +129,14 @@ test('resized circles and rectangles retain dimensions through normalization and
         assert.throws(()=>normalizeDeck(deck({...picture,targets:[invalid]})), /target/);
     }
 });
+
+test('corner cuts survive shared rendering and cannot cross the opposite side', () => {
+    const shape = {type:'rectangle',x:.5,y:.5,width:.6,height:.4,cuts:[[0,0],[.4,.5],[0,0],[0,0]]};
+    const normalized = normalizeDeck(deck({...picture,targets:[shape]})).cards[0].picture;
+    assert.deepEqual(normalized.target,shape);
+    assert.notEqual(normalized.target.cuts[1],shape.cuts[1]);
+    assert.match(study.pictureMarkup(normalized), /<polygon points="0,0 60,0 60,50 100,50/);
+    for (const cuts of [[], [[0,0],[.4,.5],[0,0],[.7,.2]], [[0,0],[-.1,.5],[0,0],[0,0]]]) {
+        assert.throws(()=>normalizeDeck(deck({...picture,targets:[{...shape,cuts}]})), /target/);
+    }
+});

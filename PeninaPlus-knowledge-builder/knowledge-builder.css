@@ -83,7 +83,7 @@ dialog{border:1px solid var(--line);border-radius:14px;padding:20px;color:var(--
 
 .target-surface:has(.target-marker,.picture-arrow){max-width:calc(100% - 80px)}
 
-.shape-resize-handle{width:16px;height:16px;border:2px solid white;background:#0056b3;transform:translate(-50%,-50%);pointer-events:auto;touch-action:none;cursor:ew-resize;z-index:2;box-shadow:0 0 0 1px #0056b3}.shape-resize-handle[data-resize=s]{cursor:ns-resize}.shape-resize-handle[data-resize=se]{cursor:nwse-resize}.shape-resize-handle:focus{outline:3px solid #0056b3;outline-offset:3px}
+.shape-resize-handle{width:16px;height:16px;border:2px solid white;background:#0056b3;transform:translate(-50%,-50%);pointer-events:auto;touch-action:none;cursor:ew-resize;z-index:2;box-shadow:0 0 0 1px #0056b3}.shape-resize-handle:focus{outline:3px solid #0056b3;outline-offset:3px}
 
 .target-viewport{contain:inline-size;min-width:0;max-width:100%;max-height:70vh;overflow:auto;overscroll-behavior:contain}.target-viewport .target-surface.editor-enlarged{display:block;max-width:none;margin:20px 40px}.target-viewport .target-surface.editor-enlarged img{width:100%;max-width:none;max-height:none;height:auto}
 
@@ -92,3 +92,13 @@ dialog{border:1px solid var(--line);border-radius:14px;padding:20px;color:var(--
 .target-surface img{user-select:none;-webkit-user-drag:none}.target-surface .movable-marker{pointer-events:auto;cursor:grab;touch-action:none}.arrow-drag-handle{position:absolute;transform:translate(-50%,-50%);width:26px;height:26px;border:2px solid #0056b3;background:#fff;color:#b42318;border-radius:50%;font:700 16px/22px Arial;text-align:center;cursor:grab;touch-action:none;z-index:2}.arrow-drag-handle[data-end=tip]{width:18px;height:18px;background:#0056b344}.arrow-drag-handle:focus{outline:3px solid #0056b3;outline-offset:2px}
 
 .arrow-move-line{pointer-events:stroke;cursor:grab;touch-action:none}.arrow-move-line:focus-visible{stroke:#0056b355}.arrow-move-line:active{cursor:grabbing}.arrow-drag-handle:active,.target-surface .movable-marker:active{cursor:grabbing}
+.shape-resize-handle{position:absolute}
+.rectangle-marker .shape-resize-handle{width:13px;height:13px}
+.rectangle-marker .shape-resize-handle[data-resize^=n],.rectangle-marker .shape-resize-handle[data-resize^=s]{cursor:ns-resize}
+.rectangle-marker .shape-resize-handle:not(.corner-cut-handle){z-index:3}
+.rectangle-marker .corner-cut-handle{border-radius:50%;background:white;border-color:#0056b3;box-shadow:0 0 0 1px white}
+.target-surface .rectangle-marker.selected-target{outline:none}
+.target-surface .rectangle-marker.selected-target .target-letter{left:calc(100% + 12px)}
+.target-marker.cut-marker{border:0;box-shadow:none}
+.target-surface .movable-marker.cut-marker{pointer-events:none}
+.target-surface .movable-marker.cut-marker polygon{pointer-events:all}

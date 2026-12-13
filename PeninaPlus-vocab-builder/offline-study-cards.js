@@ -1,6 +1,6 @@
 (function () {
     'use strict';
-    const {arrowMarkup, targetMarkup, pictureTargets, fullSizePictureButton, normalizeTextFormat, formattedTextHTML, hebrewPhraseRanges, protectHebrew, fitCardLines} = typeof module !== 'undefined' && module.exports ? require('../PeninaPlus-knowledge-builder/cards') : window.PeninaKnowledgeCards;
+    const {arrowMarkup, validCuts, rectanglePoints, rectangleOutline, targetMarkup, pictureTargets, fullSizePictureButton, normalizeTextFormat, formattedTextHTML, hebrewPhraseRanges, protectHebrew, fitCardLines} = typeof module !== 'undefined' && module.exports ? require('../PeninaPlus-knowledge-builder/cards') : window.PeninaKnowledgeCards;
 
     const fullscreenControl = typeof module !== 'undefined' && module.exports ? require('./game-fullscreen') : window.mountGameFullscreen;
 
@@ -1614,6 +1614,9 @@ return ()=>{destroyed=true;flightResize?.disconnect();stop();abort.abort();docum
 <script>${fullscreenControl.toString()}
 ${mountGameReader.toString()}
 ${arrowMarkup.toString()}
+${validCuts.toString()}
+${rectanglePoints.toString()}
+${rectangleOutline.toString()}
 ${targetMarkup.toString()}
 ${appendStudyPicture.toString()}
 ${normalizeTextFormat.toString()}
@@ -1735,6 +1738,9 @@ ${Object.keys(groups).length ? '<button id="gamify" class="gamify-button" type="
 <script id="peninaCardData" type="application/json">${cardData}</script>
 <script>
 ${arrowMarkup.toString()}
+${validCuts.toString()}
+${rectanglePoints.toString()}
+${rectangleOutline.toString()}
 ${targetMarkup.toString()}
 ${normalizeTextFormat.toString()}
 ${formattedTextHTML.toString()}

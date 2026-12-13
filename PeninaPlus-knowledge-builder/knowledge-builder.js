@@ -1,7 +1,7 @@
 /* Flashcard authoring, review, and printable layouts. */
 (() => {
     'use strict';
-    const {FORMAT, normalizeDeck, hasInformation, printSheets, pictureTargets, validPictureTarget, arrowMarkup} = window.PeninaKnowledgeCards;
+    const {FORMAT, normalizeDeck, hasInformation, printSheets, pictureTargets, validPictureTarget, rectangleOutline, arrowMarkup} = window.PeninaKnowledgeCards;
     const byId = id => document.getElementById(id);
     const {formattedTextHTML, fitCardLines} = window.PeninaKnowledgeCards;
     const editors = Object.fromEntries(['question','answer','additionalInformation'].map(field =>
@@ -110,23 +110,58 @@
                 marker.style.width = `${target.width * 100}%`;
                 marker.style.height = `${target.height * 100}%`;
             }
-            if (target.type === 'rectangle') marker.style.borderRadius = '0';
+            if (target.type === 'rectangle') {
+                marker.style.borderRadius = '0';
+                marker.classList.add('rectangle-marker');
+                if (target.cuts) {
+                    marker.classList.add('cut-marker');
+                    marker.insertAdjacentHTML('beforeend', rectangleOutline(target.cuts));
+                }
+            }
             marker.setAttribute('role', 'img');
             marker.setAttribute('aria-label', labeled ? `Target ${'ABCDE'[i]}` : 'Marked location');
             if (selected >= 0) {marker.dataset.move = i; marker.classList.add('movable-marker');}
             parent.append(marker);
             if (i === selected) {
-                for (const direction of target.type === 'rectangle' ? ['e', 's', 'se'] : ['e']) {
-                    const handle = make('span', 'shape-resize-handle');
-                    handle.dataset.resize = direction;
-                    handle.tabIndex = 0;
-                    handle.setAttribute('role', 'button');
-                    handle.setAttribute('aria-label', direction === 'e' ? (target.type === 'rectangle' ? 'Resize width' : 'Resize circle') : direction === 's' ? 'Resize height' : 'Resize width and height');
-                    handle.style.cssText = `position:absolute;left:${direction.includes('e') ? '100%' : '50%'};top:${direction.includes('s') ? '100%' : '50%'}`;
-                    marker.append(handle);
-                }
+                if (target.type === 'rectangle') addRectangleHandles(marker, target);
+                else addHandle(marker, 'e', 1, .5, 'Resize circle');
             }
         });
+    }
+    function addHandle(marker, direction, x, y, label) {
+        const handle = make('span', 'shape-resize-handle');
+        handle.dataset.resize = direction;
+        if (direction.length === 2) handle.classList.add('corner-cut-handle');
+        handle.tabIndex = 0;
+        handle.setAttribute('role', 'button');
+        handle.setAttribute('aria-label', label);
+        handle.title = label;
+        handle.style.left = `${x * 100}%`;
+        handle.style.top = `${y * 100}%`;
+        marker.append(handle);
+    }
+    const sides = {n: 'top', e: 'right', s: 'bottom', w: 'left'};
+    const corners = ['nw','ne','se','sw'];
+    const emptyCuts = () => corners.map(() => [0,0]);
+    function addRectangleHandles(marker, target) {
+        const cuts = target.cuts || emptyCuts();
+        for (const side of Object.keys(sides)) {
+            const horizontal = side === 'n' || side === 's';
+            const axis = horizontal ? 0 : 1;
+            const ends = horizontal ? ['w','e'] : ['n','s'];
+            const pairs = ends.map(end => cuts[corners.findIndex(c => c.includes(side) && c.includes(end))]);
+            const start = pairs[0][axis], finish = 1 - pairs[1][axis];
+            function place(key, along, depth, label) {
+                const across = side === 'n' || side === 'w' ? depth : 1 - depth;
+                addHandle(marker, key, horizontal ? along : across, horizontal ? across : along, label);
+            }
+            place(side, (start + finish) / 2, 0, `Move ${sides[side]} edge`);
+            ends.forEach((end,i) => {
+                const depth = pairs[i][1-axis];
+                const along = depth ? (i ? (1+finish)/2 : start/2) : start + (finish-start)*(i ? 5 : 1)/6;
+                place(side+end, along, depth, `Move ${sides[end]} section of ${sides[side]} edge`);
+            });
+        }
     }
     function pictureImage(value) {
         const image = make('img');
@@ -682,12 +717,45 @@
             tail: {x: marker.tail.x + dx, y: marker.tail.y + dy}};
     }
     let resizeDrag = null, moveDrag = null;
-    function resizeShape(target, direction, width, height, box) {
-        if (target.type !== 'rectangle') {
-            const diameter = Math.max(12, Math.min(width * box.width, box.width, box.height));
-            width = diameter / box.width; height = diameter / box.height;
+    function resizeCircle(target, pixels, box) {
+        const diameter = Math.max(12, Math.min(pixels, box.width, box.height));
+        updateTarget({...target, width: diameter / box.width, height: diameter / box.height});
+    }
+    function resizeRectangle(target, direction, dx, dy, box) {
+        const [side, end] = direction;
+        const vertical = side === 'e' || side === 'w';
+        const sign = side === 'e' || side === 's' ? 1 : -1;
+        const dimension = vertical ? 'width' : 'height';
+        const center = vertical ? 'x' : 'y';
+        const delta = sign * (vertical ? dx : dy) / box[dimension];
+        if (!delta) return updateTarget(target);
+        if (!end) {
+            const anchor = target[center] - sign * target[dimension] / 2;
+            const limit = Math.min(1, sign > 0 ? 1 - anchor : anchor);
+            const size = Math.min(limit, Math.max(Math.min(target[dimension], 36 / box[dimension]), target[dimension] + delta));
+            updateTarget({...target, [dimension]: size, [center]: anchor + sign * size / 2});
+            return;
         }
-        updateTarget({...target, width: Math.max(.01, Math.min(1, width)), height: Math.max(.01, Math.min(1, height))});
+        const cuts = target.cuts?.map(pair => pair.slice()) || emptyCuts();
+        const pair = cuts[corners.findIndex(c => c.includes(side) && c.includes(end))];
+        const axis = vertical ? 0 : 1;
+        // Start a right-angle step halfway along the edge. The adjacent
+        // side's round handle then adjusts its other dimension.
+        function available(edge, index) {
+            const opposite = cuts.filter((_,i) => !corners[i].includes(edge));
+            return .9 - Math.max(...opposite.map(p => p[index]));
+        }
+        const depth = Math.min(available(side, axis), pair[axis] - delta / target[dimension]);
+        if (!pair[axis] && depth <= 0) return updateTarget(target);
+        if (depth <= 0) pair.fill(0);
+        else {
+            pair[axis] = depth;
+            pair[1-axis] ||= Math.min(.5, available(end, 1-axis));
+            if (pair[1-axis] <= 0) return;
+        }
+        const next = {...target, cuts};
+        if (!cuts.some(([x]) => x)) delete next.cuts;
+        updateTarget(next);
     }
     byId('target-surface').addEventListener('pointerdown', event => {
         if (event.button !== 0) return;
@@ -710,7 +778,7 @@
         const surface = byId('target-surface'), box = surface.querySelector('img').getBoundingClientRect();
         const target = pictureTargets(picture)[activeTarget], bounds = handle.parentElement.getBoundingClientRect();
         resizeDrag = {id: event.pointerId, direction: handle.dataset.resize, target, box,
-            x: event.clientX, y: event.clientY, width: bounds.width / box.width, height: bounds.height / box.height};
+            x: event.clientX, y: event.clientY, width: bounds.width};
         surface.setPointerCapture(event.pointerId);
     });
     byId('target-surface').addEventListener('pointermove', event => {
@@ -728,8 +796,9 @@
         }
         if (!resizeDrag || event.pointerId !== resizeDrag.id) return;
         const d = resizeDrag;
-        resizeShape(d.target, d.direction, d.width + (d.direction.includes('e') ? 2 * (event.clientX - d.x) / d.box.width : 0),
-            d.height + (d.direction.includes('s') ? 2 * (event.clientY - d.y) / d.box.height : 0), d.box);
+        const dx = event.clientX - d.x, dy = event.clientY - d.y;
+        if (d.target.type === 'rectangle') resizeRectangle(d.target, d.direction, dx, dy, d.box);
+        else resizeCircle(d.target, d.width + 2 * dx, d.box);
     });
     for (const name of ['pointerup', 'pointercancel']) byId('target-surface').addEventListener(name, event => {
         if (event.pointerId !== resizeDrag?.id && event.pointerId !== moveDrag?.id) return;
@@ -748,8 +817,8 @@
             const target = pictureTargets(picture)[activeTarget], step = event.shiftKey ? 20 : 2;
             const dx = event.key === 'ArrowRight' ? step : event.key === 'ArrowLeft' ? -step : 0;
             const dy = event.key === 'ArrowDown' ? step : event.key === 'ArrowUp' ? -step : 0;
-            resizeShape(target, direction, (bounds.width + (target.type !== 'rectangle' ? dx || dy : direction.includes('e') ? dx : 0)) / box.width,
-                (bounds.height + (direction.includes('s') ? dy : 0)) / box.height, box);
+            if (target.type === 'rectangle') resizeRectangle(target, direction, dx, dy, box);
+            else resizeCircle(target, bounds.width + (dx || dy), box);
             byId('target-surface').querySelector(`[data-resize="${direction}"]`)?.focus();
             return;
         }
@@ -776,7 +845,8 @@
         activeTarget = targets.length;
         const [x, y] = [[.5,.5],[.7,.5],[.3,.5],[.5,.3],[.5,.7]][activeTarget];
         const box = byId('target-surface').querySelector('img').getBoundingClientRect();
-        const side = Math.min(box.width, box.height) * .25;
+        const shortest = Math.min(box.width, box.height);
+        const side = rectangle ? Math.min(shortest * .55, Math.max(84, shortest * .25)) : shortest * .25;
         byId('arrow-end').value = 'tip';
         setTargets([...targets, {x, y, ...(rectangle ? {type: 'rectangle', width: side / box.width || .25, height: side / box.height || .25} : {}), ...(arrow ? {type: 'arrow', tail: {x: x - .2, y: y - .2}} : {})}]);
         byId('target-surface').focus();

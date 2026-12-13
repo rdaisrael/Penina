@@ -1,7 +1,7 @@
 /* Teacher practice/share tools and the student practice view. */
 (() => {
     'use strict';
-    const {validChoices, practiceCards, choiceKey, binaryDistractor, distractorSlots, planDistractors, formattedTextHTML, fitCardLines, pictureTargets, drawPictureArrow} = window.PeninaKnowledgeCards;
+    const {validChoices, practiceCards, choiceKey, binaryDistractor, distractorSlots, planDistractors, formattedTextHTML, fitCardLines, pictureTargets, rectanglePoints, drawPictureArrow} = window.PeninaKnowledgeCards;
     const byId = id => document.getElementById(id);
     const make = (tag, className, text) => {
         const node = document.createElement(tag); if (className) node.className = className;
@@ -417,7 +417,13 @@
                             if(target.type==='arrow'){drawPictureArrow(ctx,target,gutter,top,width,height,targets.length>1?'ABCDE'[i]:'');return;}
                             const x=gutter+target.x*width,y=top+target.y*height;
                             const rx=target.width ? target.width*width/2 : 12, ry=target.height ? target.height*height/2 : 12;
-                            ctx.beginPath();if(target.type==='rectangle')ctx.rect(x-rx,y-ry,rx*2,ry*2);else ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.strokeStyle='#d92323';ctx.lineWidth=3;ctx.stroke();
+                            ctx.beginPath();
+                            if (target.cuts) {
+                                for (const [u,v] of rectanglePoints(target.cuts)) ctx.lineTo(x-rx+2*rx*u,y-ry+2*ry*v);
+                                ctx.closePath();
+                            } else if (target.type === 'rectangle') ctx.rect(x-rx,y-ry,rx*2,ry*2);
+                            else ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);
+                            ctx.strokeStyle='#d92323';ctx.lineWidth=3;ctx.stroke();
                             if(targets.length>1){ctx.fillStyle='#b42318';ctx.font='bold 12px Arial';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText('ABCDE'[i],x+rx+7,y);}
                         });
                         const id = workbook.addImage({base64:canvas.toDataURL('image/png'),extension:'png'});

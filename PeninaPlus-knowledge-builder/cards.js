@@ -238,15 +238,33 @@
         return mode === 'hebrew' ? /[א-ת]/u.test(choice) : /[a-z]/i.test(choice) && !/[א-ת]/u.test(choice);
     }
     const pictureTargets = picture => Array.isArray(picture?.targets) ? picture.targets : picture?.target ? [picture.target] : [];
+    // Fractional corner cutouts, clockwise from top left. Keep a continuous
+    // horizontal and vertical strip so opposite notches cannot cross.
+    function validCuts(cuts) {
+        if (!Array.isArray(cuts) || cuts.length !== 4 || !cuts.every(pair =>
+            Array.isArray(pair) && pair.length === 2 && pair.every(n => Number.isFinite(n) && n >= 0))) return false;
+        const [nw, ne, se, sw] = cuts;
+        return Math.max(nw[0],sw[0]) + Math.max(ne[0],se[0]) < 1 &&
+            Math.max(nw[1],ne[1]) + Math.max(sw[1],se[1]) < 1;
+    }
+    function rectanglePoints([[a,b],[c,d],[e,f],[g,h]]) {
+        return [[a,0],[1-c,0],[1-c,d],[1,d],[1,1-f],[1-e,1-f],
+            [1-e,1],[g,1],[g,1-h],[0,1-h],[0,b],[a,b]];
+    }
+    function rectangleOutline(cuts) {
+        const points = rectanglePoints(cuts).map(([x,y]) => `${100*x},${100*y}`).join(' ');
+        const polygon = (color, width) => `<polygon points="${points}" fill="transparent" stroke="${color}" stroke-width="${width}" vector-effect="non-scaling-stroke"/>`;
+        return `<svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;overflow:visible">${polygon('white',5)}${polygon('#d92323',2.5)}</svg>`;
+    }
     function validPictureTarget(target) {
         const point = value => value && [value.x, value.y].every(n => Number.isFinite(n) && n >= 0 && n <= 1);
-        return Boolean(point(target) && (target.type === undefined || target.type === 'arrow' || target.type === 'rectangle') &&
+        return Boolean(point(target) && (target.cuts === undefined || (target.type === 'rectangle' && validCuts(target.cuts))) && (target.type === undefined || target.type === 'arrow' || target.type === 'rectangle') &&
             ((target.width === undefined && target.height === undefined && target.type !== 'rectangle') ||
                 (target.type !== 'arrow' && [target.width, target.height].every(n => Number.isFinite(n) && n > 0 && n <= 1))) &&
             (target.type !== 'arrow' || (point(target.tail) && (target.x !== target.tail.x || target.y !== target.tail.y))));
     }
     function copyPictureTarget(target) {
-        return {x: target.x, y: target.y, ...(target.width !== undefined ? {width: target.width, height: target.height} : {}), ...(target.type === 'rectangle' ? {type: 'rectangle'} : {}), ...(target.type === 'arrow' ? {type: 'arrow', tail: {x: target.tail.x, y: target.tail.y}} : {})};
+        return {x: target.x, y: target.y, ...(target.cuts ? {cuts: target.cuts.map(pair => pair.slice())} : {}), ...(target.width !== undefined ? {width: target.width, height: target.height} : {}), ...(target.type === 'rectangle' ? {type: 'rectangle'} : {}), ...(target.type === 'arrow' ? {type: 'arrow', tail: {x: target.tail.x, y: target.tail.y}} : {})};
     }
     // These renderers are also embedded in downloaded study apps and printable sheets.
     // Keep them self-contained so those files continue to work offline.
@@ -263,7 +281,8 @@
         label = /^[A-E]$/.test(label) ? label : '';
         const cssClass = className === 'live-picture-target' ? className : 'study-picture-target';
         const letter = label && `<span aria-hidden="true" style="position:absolute;left:calc(100% + 5px);top:50%;transform:translateY(-50%);background:white;color:#b42318;font:700 12px/1 Arial,sans-serif">${label}</span>`;
-        return `<span class="${cssClass}" role="img" aria-label="${label ? 'Target '+label : 'Marked location'}" style="position:absolute;box-sizing:border-box;left:${target.x*100}%;top:${target.y*100}%;transform:translate(-50%,-50%);color:#b42318;background:transparent;border:2px solid #b42318;border-radius:${target.type === 'rectangle' ? '0' : '50%'};box-shadow:0 0 0 1px white;font:900 22px/1 system-ui;display:grid;place-items:center;width:${target.width ? target.width*100+'%' : '26px'};height:${target.height ? target.height*100+'%' : '26px'};pointer-events:none">${letter}</span>`;
+        const shaped = target.type === 'rectangle' && target.cuts && validCuts(target.cuts);
+        return `<span class="${cssClass}" role="img" aria-label="${label ? 'Target '+label : 'Marked location'}" style="position:absolute;box-sizing:border-box;left:${target.x*100}%;top:${target.y*100}%;transform:translate(-50%,-50%);color:#b42318;background:transparent;border:2px solid #b42318;border-radius:${target.type === 'rectangle' ? '0' : '50%'};box-shadow:0 0 0 1px white;font:900 22px/1 system-ui;display:grid;place-items:center;width:${target.width ? target.width*100+'%' : '26px'};height:${target.height ? target.height*100+'%' : '26px'};pointer-events:none;${shaped ? 'border:none;box-shadow:none' : ''}">${shaped ? rectangleOutline(target.cuts) : ''}${letter}</span>`;
     }
     function fullSizePictureButton(picture) {
         const button = document.createElement('button');
@@ -394,5 +413,5 @@
         }
         return pages;
     }
-    return {questionAutoDirection, normalizeTextFormat, formattedTextHTML, hebrewPhraseRanges, protectHebrew, fitCardLines, FORMAT, normalizeDeck, hasInformation, printSheets, choiceKey, validChoices, practiceCards, binaryDistractor, distractorSlots, planDistractors, answerLanguage, matchesAnswerWording, matchesDistractorLanguage, pictureTargets, validPictureTarget, copyPictureTarget, arrowMarkup, targetMarkup, fullSizePictureButton, drawPictureArrow};
+    return {questionAutoDirection, normalizeTextFormat, formattedTextHTML, hebrewPhraseRanges, protectHebrew, fitCardLines, FORMAT, normalizeDeck, hasInformation, printSheets, choiceKey, validChoices, practiceCards, binaryDistractor, distractorSlots, planDistractors, answerLanguage, matchesAnswerWording, matchesDistractorLanguage, pictureTargets, validPictureTarget, copyPictureTarget, validCuts, rectanglePoints, rectangleOutline, arrowMarkup, targetMarkup, fullSizePictureButton, drawPictureArrow};
 });

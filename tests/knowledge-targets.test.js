@@ -1,5 +1,5 @@
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), vm = require('node:vm');
-const {normalizeDeck, pictureTargets} = require('../PeninaPlus-knowledge-builder/cards');
+const {normalizeDeck, pictureTargets, pictureForSide} = require('../PeninaPlus-knowledge-builder/cards');
 const study = require('../PeninaPlus-vocab-builder/offline-study-cards');
 const sheets = require('../PeninaPlus-vocab-builder/vocabulary-sheets');
 const vocab = require('../lib/quiz-vocabulary'), model = require('../lib/quiz-builder-model');
@@ -138,5 +138,20 @@ test('corner cuts survive shared rendering and cannot cross the opposite side', 
     assert.match(study.pictureMarkup(normalized), /<polygon points="0,0 60,0 60,50 100,50/);
     for (const cuts of [[], [[0,0],[.4,.5],[0,0],[.7,.2]], [[0,0],[-.1,.5],[0,0],[0,0]]]) {
         assert.throws(()=>normalizeDeck(deck({...picture,targets:[{...shape,cuts}]})), /target/);
+    }
+});
+
+test('answer pictures are optional and can have an independent set of zero to five markers', () => {
+    assert.equal(pictureForSide(picture,true),null);
+    for (const answerTargets of [[], [{type:'arrow',x:.7,y:.3,tail:{x:.2,y:.2}}], targets]) {
+        const saved = normalizeDeck(deck({...picture,answerTargets})).cards[0].picture;
+        assert.deepEqual(pictureTargets(pictureForSide(saved,false)),targets);
+        const answer = pictureForSide(saved,true);
+        assert.equal(answer.src,picture.src);
+        assert.deepEqual(pictureTargets(answer),answerTargets);
+        assert.equal(answer.target,answer.targets[0] || null);
+    }
+    for (const answerTargets of [null, [...targets,targets[0]], [{x:2,y:0}]]) {
+        assert.throws(()=>normalizeDeck(deck({...picture,answerTargets})),/answer picture targets/);
     }
 });

@@ -36,7 +36,13 @@ dialog{border:1px solid var(--line);border-radius:14px;padding:20px;color:var(--
 .card-picture-group{display:grid;grid-template-columns:minmax(0,1fr);width:100%;justify-items:center;align-content:center;min-width:0;max-width:100%;box-sizing:border-box;gap:4px}
 .card-picture-group.has-markers{padding:20px 40px}
 .picture-new-tab{font:600 12px/1.25 Arial,sans-serif;padding:4px 8px;min-height:24px;text-decoration:underline}
-#flashcard .card-picture-group .picture-button img{max-height:176px}
+#flashcard.picture-card{height:clamp(350px,52vh,560px);padding:52px 14px 14px}
+#flashcard.picture-card #card-content{height:100%;max-height:none}
+#flashcard .has-picture{gap:10px;align-content:center}
+#flashcard .has-picture .card-text{min-height:0;max-height:100%;overflow:hidden}
+#flashcard .card-picture-group .picture-button img{max-height:none}
+#flashcard .picture-new-tab{position:absolute;top:12px;left:50%;transform:translateX(-50%);white-space:nowrap}
+#print-pages .paper-card .card-content.has-picture{grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:12px}
 @media print{.picture-new-tab{display:none}}
 
 .target-controls{flex-wrap:wrap;align-items:end}.target-controls label{margin:0;min-width:90px;font-size:13px}.target-controls select{display:block;margin-top:5px}
@@ -102,3 +108,7 @@ dialog{border:1px solid var(--line);border-radius:14px;padding:20px;color:var(--
 .target-marker.cut-marker{border:0;box-shadow:none}
 .target-surface .movable-marker.cut-marker{pointer-events:none}
 .target-surface .movable-marker.cut-marker polygon{pointer-events:all}
+
+.answer-picture-option{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+#picture-side-controls select{width:auto;margin-inline-start:8px;padding:7px}
+#picture-side-controls label{display:inline}

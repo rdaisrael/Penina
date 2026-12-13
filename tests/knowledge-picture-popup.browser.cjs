@@ -58,6 +58,7 @@ const server = http.createServer((req,res) => {
         const letter=await ring.locator('.target-letter').boundingBox();
         const circle=await ring.boundingBox(), group=await page.locator('#card-content .card-picture-group').boundingBox();
         assert(letter.x >= circle.x+circle.width && letter.x+letter.width<=group.x+group.width);
+        let expectedTargets = targets;
         async function assertPopup(expectedCount,before,factor) {
             await enlarged.locator('img').evaluate(img=>img.decode());
             await dialog.evaluate(el=>Promise.all(el.getAnimations().map(animation=>animation.finished)));
@@ -80,8 +81,8 @@ const server = http.createServer((req,res) => {
             assert.deepEqual(labels,expectedCount===5?['A','B','C','D']:['']);
             for(let i=0;i<labels.length;i++) {
                 const marker=await enlarged.locator('.target-marker').nth(i).boundingBox();
-                assert(Math.abs(marker.x+marker.width/2-bounds.x-targets[i].x*bounds.width)<1);
-                assert(Math.abs(marker.y+marker.height/2-bounds.y-targets[i].y*bounds.height)<1);
+                assert(Math.abs(marker.x+marker.width/2-bounds.x-expectedTargets[i].x*bounds.width)<1);
+                assert(Math.abs(marker.y+marker.height/2-bounds.y-expectedTargets[i].y*bounds.height)<1);
             }
         }
         async function clickPicture() {
@@ -90,6 +91,11 @@ const server = http.createServer((req,res) => {
             else await page.mouse.click(box.x+box.width/2,box.y+box.height/2);
         }
         async function checkPopup(expectedCount) {
+            // The on-card layout depends on decoded proportions and viewport size.
+            await trigger.locator('img').evaluate(async img => {
+                await img.decode();
+                await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+            });
             const before=await trigger.locator('img').boundingBox();
             await trigger.click();await dialog.waitFor({state:'visible'});
             for(const factor of [1.5,2,3]) {
@@ -136,6 +142,9 @@ const server = http.createServer((req,res) => {
         await page.waitForFunction(()=>!document.querySelector('.app').inert);
         await page.locator('#draft-file').setInputFiles({name:'pictures.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(deck))});
         await page.waitForFunction(()=>document.querySelector('#editor-message').textContent==='Opened 3 cards.');
+        // The editor upgrades this legacy 640×360 picture with 77×43px margins.
+        await page.waitForFunction(src=>document.querySelector('#target-surface img')?.src!==src,images[0]);
+        expectedTargets = targets.map(t=>({x:(77+t.x*640)/794,y:(43+t.y*360)/446}));
         await page.locator('nav [data-stage="study"]').click();
         await page.setViewportSize({width:1200,height:950});await checkPopup(5);await page.locator('#close-picture').click();await closed();
         assert.deepEqual(errors,[]);

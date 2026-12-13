@@ -187,6 +187,17 @@ const server = http.createServer((req, res) => {
         assert(Math.abs(arrow.x-arrow.tail.x-vector.x)<1e-10);
         assert(Math.abs(arrow.y-arrow.tail.y-vector.y)<1e-10);
 
+        await page.locator('#include-answer-picture').check();
+        assert.equal(await page.locator('#picture-side').inputValue(),'answer');
+        await page.locator('#add-arrow').click();
+        const answerTargets = (await readSaved()).editor.picture.answerTargets;
+        assert.equal(answerTargets.length,4);
+        assert.deepEqual(answerTargets.slice(0,3),[circle,rectangle,arrow]);
+        await page.locator('#enlarge-editor-picture').click();
+        await page.locator('#picture-editor-dialog #picture-side').selectOption('question');
+        await page.locator('#close-picture-editor').click();
+        await page.locator('#picture-editor #picture-side').waitFor({state:'visible'});
+        assert.equal(await page.locator('#target-surface .picture-arrow').count(),1);
         await page.locator('#save-card').click();
         const saved = (await readSaved()).deck;
         assert.deepEqual(saved.cards[0].picture.targets, [circle,rectangle,arrow]);
@@ -200,7 +211,12 @@ const server = http.createServer((req, res) => {
         await page.locator('#card-content .picture-button').click();
         assert(Math.abs(await page.locator('#enlarged-picture .target-marker').nth(1).evaluate(el=>parseFloat(el.style.width))-rectangle.width*100)<.001);
         await page.keyboard.press('Escape');
+        await page.locator('#flashcard').press('Space');
+        assert.equal(await page.locator('#card-content .picture-arrow').count(),2);
+        await page.locator('#card-content img').evaluate(img=>img.decode());
+        assert((await page.locator('#card-content img').boundingBox()).width>450);
         await page.locator('#study-stage [data-stage="print"]').click();
+        assert.equal(await page.locator('#print-pages .paper-sheet').last().locator('.picture-arrow').count(),2);
         assert(Math.abs(await page.locator('#print-pages .target-marker').nth(1).evaluate(el=>parseFloat(el.style.height))-rectangle.height*100)<.001);
         assert.equal(await page.locator('#print-pages .cut-marker polygon').first().getAttribute('points'),outline);
         studentHtml=require('../lib/knowledge-publication').makeStudentApp(saved);
@@ -211,6 +227,20 @@ const server = http.createServer((req, res) => {
         assert.equal(await student.locator('#card-content .arrow-label').textContent(),'C');
         assert(Math.abs(await student.locator('#card-content .arrow-label').evaluate(el=>parseFloat(el.style.left))-arrow.tail.x*100)<.001);
         assert.equal(await student.locator('#card-content .cut-marker polygon').first().getAttribute('points'),outline);
+        await student.locator('#flashcard').press('Space');
+        await student.locator('#card-content img').evaluate(img=>img.decode());
+        assert.equal(await student.locator('#card-content .picture-arrow').count(),2);
+        for (const width of [1200,390]) {
+            await student.setViewportSize({width,height:900});
+            await student.waitForTimeout(100);
+            const card = await student.locator('#flashcard').boundingBox();
+            const image = await student.locator('#card-content img').boundingBox();
+            assert(image.width > card.width * .8, JSON.stringify({image,card}));
+            assert(image.y >= card.y && image.y+image.height <= card.y+card.height);
+            assert(Math.abs(image.width/image.height-596/304)<.01);
+        }
+        await student.locator('#card-content .picture-button').click();
+        assert.equal(await student.locator('#enlarged-picture .picture-arrow').count(),2);
         await student.close();
         await page.locator('nav [data-stage="edit"]').click();
         await page.setViewportSize({width:390,height:900});

@@ -34,7 +34,7 @@ const flip=async page=>{
     const knowledge=study.fromKnowledgeDeck({format:'penina-knowledge-cards',version:1,cards:[
      {id:'normal',question:'Why did the people gather at the city gate?',answer:'To hear the king’s announcement.',additionalInformation:'The gate was a public meeting place.'},
      {id:'long',question:Array(12).fill('Read the passage carefully and explain how the events support the conclusion.').join('\n\n')+' QUESTION END',answer:'Explain the evidence in the passage. '.repeat(50)+' ANSWER END',additionalInformation:'Here is more information about the events. '.repeat(60)+' INFORMATION END'},
-     {id:'picture',question:'Which part of the picture is marked?',answer:'The stem.',picture:{src,alt:'A tall plant stem',target:{x:.5,y:.8}}},
+     {id:'picture',question:'Which part of the picture is marked?',answer:'The stem.',picture:{src,alt:'A tall plant stem',target:{x:.5,y:.8},answerTargets:[{x:.4,y:.6},{x:.7,y:.4}]}},
      {id:'hebrew',question:'מדוע התאספו האנשים בשער העיר?',answer:'כדי לשמוע את דברי המלך',additionalInformation:'שער העיר היה מקום מפגש חשוב.',textFormatting:{question:{paragraphs:[{direction:'rtl',align:'right',runs:[{text:'מדוע ',bold:true},{text:'התאספו האנשים בשער העיר?'}]}]}}}
     ]});
     const cards=[vocabulary[0],knowledge[0],vocabulary[1],knowledge[1],knowledge[2],knowledge[3],vocabulary[2]].map((card,i)=>({...card,n:i+1}));
@@ -49,9 +49,10 @@ const flip=async page=>{
       for(const side of [0,1]){
        assert.equal(await page.locator('#cardNumber').innerText(),'Card #'+(i+1));
        await page.locator('#card img').evaluateAll(images=>Promise.all(images.map(img=>img.decode())));
+       if(i===4)assert.equal(await page.locator('#card .study-picture-target').count(),(side===0)===termFirst?1:2);
        assert.deepEqual(await geometry(page),baseline,`${viewport.width}: card ${i+1}, side ${side}, order ${termFirst} keeps the frame and controls still`);
        const face=page.locator('#cardContent');
-       assert(await face.evaluate(node=>node.scrollWidth<=node.clientWidth+1 && node.scrollHeight<=node.clientHeight+1),'wording fits the fixed card');
+       assert(await face.evaluate(node=>node.scrollWidth<=node.clientWidth+1 && node.scrollHeight<=node.clientHeight+1),`${viewport.width}: card ${i+1} side ${side} wording fits the fixed card`);
        if(side===0)await flip(page);
       }
       await page.keyboard.press('ArrowRight');

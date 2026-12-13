@@ -237,6 +237,12 @@
         if (numeric(correctAnswer) && numeric(choice)) return true;
         return mode === 'hebrew' ? /[א-ת]/u.test(choice) : /[a-z]/i.test(choice) && !/[א-ת]/u.test(choice);
     }
+    function pictureForSide(picture, back) {
+        if (!back) return picture;
+        if (!Array.isArray(picture?.answerTargets)) return null;
+        const targets = picture.answerTargets;
+        return {...picture, targets, target: targets[0] || null};
+    }
     const pictureTargets = picture => Array.isArray(picture?.targets) ? picture.targets : picture?.target ? [picture.target] : [];
     // Fractional corner cutouts, clockwise from top left. Keep a continuous
     // horizontal and vertical strip so opposite notches cannot cross.
@@ -383,6 +389,13 @@
                 picture = {src: card.picture.src, alt: text(card.picture.alt), target: targets[0] || null,
                     ...(card.picture.hasMarkerMargin === true ? {hasMarkerMargin: true} : {}),
                     ...(targets.length > 1 ? {targets} : {})};
+                if (card.picture.answerTargets !== undefined) {
+                    const answer = card.picture.answerTargets;
+                    if (!Array.isArray(answer) || answer.length > 5 || !answer.every(validPictureTarget)) {
+                        throw new Error(`Card ${i + 1} has invalid answer picture targets.`);
+                    }
+                    picture.answerTargets = answer.map(copyPictureTarget);
+                }
             }
             const distractors = {};
             for (const language of ['english', 'hebrew']) {
@@ -413,5 +426,5 @@
         }
         return pages;
     }
-    return {questionAutoDirection, normalizeTextFormat, formattedTextHTML, hebrewPhraseRanges, protectHebrew, fitCardLines, FORMAT, normalizeDeck, hasInformation, printSheets, choiceKey, validChoices, practiceCards, binaryDistractor, distractorSlots, planDistractors, answerLanguage, matchesAnswerWording, matchesDistractorLanguage, pictureTargets, validPictureTarget, copyPictureTarget, validCuts, rectanglePoints, rectangleOutline, arrowMarkup, targetMarkup, fullSizePictureButton, drawPictureArrow};
+    return {questionAutoDirection, normalizeTextFormat, formattedTextHTML, hebrewPhraseRanges, protectHebrew, fitCardLines, FORMAT, normalizeDeck, hasInformation, printSheets, choiceKey, validChoices, practiceCards, binaryDistractor, distractorSlots, planDistractors, answerLanguage, matchesAnswerWording, matchesDistractorLanguage, pictureForSide, pictureTargets, validPictureTarget, copyPictureTarget, validCuts, rectanglePoints, rectangleOutline, arrowMarkup, targetMarkup, fullSizePictureButton, drawPictureArrow};
 });

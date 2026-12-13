@@ -1,6 +1,6 @@
 (function () {
     'use strict';
-    const {arrowMarkup, validCuts, rectanglePoints, rectangleOutline, targetMarkup, pictureTargets, fullSizePictureButton, normalizeTextFormat, formattedTextHTML, hebrewPhraseRanges, protectHebrew, fitCardLines} = typeof module !== 'undefined' && module.exports ? require('../PeninaPlus-knowledge-builder/cards') : window.PeninaKnowledgeCards;
+    const {arrowMarkup, validCuts, rectanglePoints, rectangleOutline, targetMarkup, pictureTargets, pictureForSide, fullSizePictureButton, normalizeTextFormat, formattedTextHTML, hebrewPhraseRanges, protectHebrew, fitCardLines} = typeof module !== 'undefined' && module.exports ? require('../PeninaPlus-knowledge-builder/cards') : window.PeninaKnowledgeCards;
 
     const fullscreenControl = typeof module !== 'undefined' && module.exports ? require('./game-fullscreen') : window.mountGameFullscreen;
 
@@ -1661,7 +1661,13 @@ ${fitCardLines.toString()}
         const height=box.classList.contains('card-content')?parseFloat(getComputedStyle(box).maxHeight):box.clientHeight;
         const fits=()=>element.scrollHeight<=height&&element.scrollWidth<=box.clientWidth;
         const apply=size=>{element.style.fontSize=size+'px';element.style.setProperty('--text-scale',size/maximum)};
-        const sizeBox=()=>{if(box.classList.contains('card-content'))box.style.height=Math.min(height,element.scrollHeight)+'px'};
+        const sizeBox=()=>{
+            if(!box.classList.contains('card-content'))return;
+            // Centered lettering can extend below the line box. Leave equal
+            // clearance above it so centering doesn't push it past the frame.
+            const extra=Math.max(0,element.scrollHeight-element.clientHeight);
+            box.style.height=Math.min(height,element.scrollHeight+extra)+'px';
+        };
         if(fits()){sizeBox();return;}
         let low=Math.min(minimum,maximum),high=maximum;
         for(let step=0;step<18;step++){
@@ -1687,10 +1693,14 @@ button{border:1px solid var(--line);background:#fff;color:var(--ink);border-radi
 .card.knowledge-card{padding-top:64px}
 .knowledge-card .card-content{flex:none;height:225px!important;max-height:225px;align-items:safe center;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;touch-action:pan-y}
 .knowledge-main{font-size:clamp(28px,5vw,52px);font-weight:400;white-space:pre-wrap;line-height:1.4}
-.knowledge-main .picture-new-tab{font:600 12px/1.25 Arial,sans-serif;padding:4px 8px;text-decoration:underline}.knowledge-main .knowledge-wording{display:block}.knowledge-main .study-picture img{max-height:120px!important}
+.knowledge-main .picture-new-tab{font:600 12px/1.25 Arial,sans-serif;padding:4px 8px;text-decoration:underline}.knowledge-main .knowledge-wording{display:block}#cardContent:has(.study-picture){max-height:224px}
+.knowledge-main:has(.study-picture){display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);align-items:center;gap:10px;direction:ltr}
+.knowledge-main .study-picture{grid-area:1/1;width:100%;margin:0!important;padding:16px 24px 16px 12px!important}
+.knowledge-main .study-picture img{max-height:190px!important}
+.knowledge-main .picture-new-tab{position:absolute;top:12px;left:50%;transform:translateX(-50%);white-space:nowrap}
 .knowledge-context .context-body{overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;touch-action:pan-y}
 .knowledge-context .context-text{font-size:17px;white-space:pre-wrap;text-align:start}
-.knowledge-context .context-en{font-size:inherit}
+.knowledge-context .context-en{font-size:inherit;margin-top:0}
 .knowledge-context .citation{display:none}
 #cardContent:focus-visible,#contextBody:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .paper-card-knowledge .paper-term{width:100%;font-size:16pt;font-weight:400;line-height:1.3;white-space:pre-wrap;overflow-wrap:anywhere}.paper-card-knowledge .paper-translation{font-size:15pt;font-weight:400;white-space:pre-wrap;overflow-wrap:anywhere}.paper-card-knowledge .paper-context{white-space:pre-wrap;overflow-wrap:anywhere;text-align:start}
@@ -1745,6 +1755,7 @@ ${targetMarkup.toString()}
 ${normalizeTextFormat.toString()}
 ${formattedTextHTML.toString()}
 const pictureTargets=${pictureTargets.toString()};
+${pictureForSide.toString()}
 ${fullSizePictureButton.toString()}
 const pictureMarkup=${pictureMarkup.toString()};
 const originalCards=${cardData};let cards=[...originalCards],index=0,sideIndex=0,termFirst=true,ratings={},animating=false,flipVersion=0;
@@ -1773,7 +1784,7 @@ function renderStats(){const values=Object.values(ratings);byId('knownCount').te
 function setVisible(id,visible){byId(id).hidden=!visible}
 function printTerm(card,settings){return '<div class="paper-card-header"><span class="paper-card-title" dir="auto">'+esc(document.title)+'</span><span class="paper-card-number">#'+card.n+'</span></div><div class="paper-card-content"><div class="paper-term '+(card.kind==='knowledge'?'':'hebrew')+'" dir="auto">'+(card.kind==='knowledge'?formattedTextHTML(card.question,card.textFormatting?.question):esc(card.term))+'</div>'+(card.kind==='knowledge'?pictureMarkup(card.picture,160):'')+(!termFirst?printContext(card,settings):'')+'</div>'}
 function getPrintSettings(){return {count:originalCards.some(card=>card.kind==='knowledge')?4:8,translation:'both',originalQuote:true,hebrewContext:true,englishContext:true}}
-function printTranslations(card,settings){if(card.kind==='knowledge')return '<div class="paper-card-content"><div class="paper-translation" dir="auto">'+formattedTextHTML(card.answer,card.textFormatting?.answer)+'</div>'+(card.additionalInformation?'<div class="paper-context" dir="auto">'+formattedTextHTML(card.additionalInformation,card.textFormatting?.additionalInformation)+'</div>':'')+'</div>';let main=[];if(settings.translation!=='english'&&card.hebrew)main.push('<div class="paper-translation-block hebrew">'+esc(card.hebrew)+'</div>');if(settings.translation!=='hebrew'&&card.english)main.push('<div class="paper-translation-block">'+esc(card.english)+'</div>');return '<div class="paper-card-content"><div class="paper-translation">'+(main.join('')||'<div class="paper-translation-block">No translation available</div>')+'</div>'+(termFirst?printContext(card,settings):'')+'</div>'}
+function printTranslations(card,settings){if(card.kind==='knowledge')return '<div class="paper-card-content"><div class="paper-translation" dir="auto">'+formattedTextHTML(card.answer,card.textFormatting?.answer)+'</div>'+pictureMarkup(pictureForSide(card.picture,true),160)+(card.additionalInformation?'<div class="paper-context" dir="auto">'+formattedTextHTML(card.additionalInformation,card.textFormatting?.additionalInformation)+'</div>':'')+'</div>';let main=[];if(settings.translation!=='english'&&card.hebrew)main.push('<div class="paper-translation-block hebrew">'+esc(card.hebrew)+'</div>');if(settings.translation!=='hebrew'&&card.english)main.push('<div class="paper-translation-block">'+esc(card.english)+'</div>');return '<div class="paper-card-content"><div class="paper-translation">'+(main.join('')||'<div class="paper-translation-block">No translation available</div>')+'</div>'+(termFirst?printContext(card,settings):'')+'</div>'}
 function printContext(card,settings){if(card.kind==='knowledge')return '';let context=[];if(settings.originalQuote&&card.contextQuote)context.push('<p class="context-quote hebrew">'+rich(card.contextQuote,card.contextQuoteRuns)+'</p>');if(settings.hebrewContext&&card.hebrewTranslation)context.push('<p class="hebrew">'+rich(card.hebrewTranslation,card.hebrewTranslationRuns)+'</p>');if(settings.englishContext&&card.englishTranslation)context.push('<p>'+rich(card.englishTranslation,card.englishTranslationRuns)+'</p>');const citations=[];if(settings.englishContext&&card.sourceEnglish)citations.push(card.sourceEnglish);if((settings.originalQuote||settings.hebrewContext)&&card.sourceHebrew&&!citations.includes(card.sourceHebrew))citations.push(card.sourceHebrew);if(context.length&&citations.length)context.push('<p class="context-citation">'+citations.map(esc).join(' · ')+'</p>');return context.length?'<div class="paper-context">'+context.join('')+'</div>':''}
 function paperCard(card,side,settings){if(!card)return '<article class="paper-card paper-empty" aria-hidden="true"></article>';return '<article class="paper-card'+(card.kind==='knowledge'?' paper-card-knowledge':'')+(side==='term'?' paper-card-front':'')+'">'+(side==='term'?printTerm(card,settings):printTranslations(card,settings))+'</article>'}
 function paperSheet(group,side,back,settings){const front=Array.from({length:settings.count},(_,position)=>position),positions=back?front.map(position=>position%2===0?position+1:position-1):front;return '<div class="sheet-caption">'+(side==='term'?'Term':'Definition')+' side</div><section class="paper-sheet '+(settings.count===4?'four-up':settings.count===6?'six-up':'eight-up')+'">'+positions.map(position=>paperCard(group[position],side,settings)).join('')+'</section>'}
@@ -1806,8 +1817,9 @@ function render(){
     if(knowledge){
         byId('mainText').style.fontSize='';byId('contextText').style.fontSize='';byId('contextText').style.setProperty('--text-scale',1);
         const field=side==='term'?'question':'answer';
-        byId('mainText').innerHTML='<span class="knowledge-wording">'+formattedTextHTML(card[field],card.textFormatting?.[field])+'</span>'+(side==='term'?pictureMarkup(card.picture,320):'');
-        if(side==='term' && card.picture) byId('mainText').append(fullSizePictureButton(card.picture));
+        const picture=pictureForSide(card.picture,side!=='term');
+        byId('mainText').innerHTML='<span class="knowledge-wording" dir="auto">'+formattedTextHTML(card[field],card.textFormatting?.[field])+'</span>'+pictureMarkup(picture,320);
+        if(picture) byId('mainText').append(fullSizePictureButton(picture));
         setVisible('cardContext',side==='definition'&&!!card.additionalInformation);
         byId('contextQuote').textContent='';byId('hebrewContext').textContent='';
         byId('englishContext').innerHTML=formattedTextHTML(card.additionalInformation,card.textFormatting?.additionalInformation);byId('englishContext').dir='auto';

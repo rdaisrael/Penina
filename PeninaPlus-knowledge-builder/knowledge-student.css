@@ -44,7 +44,13 @@ dialog{border:1px solid var(--line);border-radius:14px;padding:20px;color:var(--
 .card-picture-group{display:grid;grid-template-columns:minmax(0,1fr);width:100%;justify-items:center;align-content:center;min-width:0;max-width:100%;box-sizing:border-box;gap:4px}
 .card-picture-group.has-markers{padding:20px 40px}
 .picture-new-tab{font:600 12px/1.25 Arial,sans-serif;padding:4px 8px;min-height:24px;text-decoration:underline}
-#flashcard .card-picture-group .picture-button img{max-height:176px}
+#flashcard.picture-card{height:clamp(350px,52vh,560px);padding:52px 14px 14px}
+#flashcard.picture-card #card-content{height:100%;max-height:none}
+#flashcard .has-picture{gap:10px;align-content:center}
+#flashcard .has-picture .card-text{min-height:0;max-height:100%;overflow:hidden}
+#flashcard .card-picture-group .picture-button img{max-height:none}
+#flashcard .picture-new-tab{position:absolute;top:12px;left:50%;transform:translateX(-50%);white-space:nowrap}
+#print-pages .paper-card .card-content.has-picture{grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:12px}
 @media print{.picture-new-tab{display:none}}
 
 
@@ -60,3 +66,6 @@ dialog{border:1px solid var(--line);border-radius:14px;padding:20px;color:var(--
 
 .enlarged-picture.zoom-limit{cursor:default}
 .picture-zoom-hint{position:absolute;bottom:0;left:0;width:100%;margin:0;padding:4px 8px;border-radius:5px;background:#fff;color:#4a4238;font:13px/20px Arial,sans-serif;text-align:center;pointer-events:none}
+
+.target-marker.cut-marker{border:0;box-shadow:none}
+#flashcard #card-content .student-card-main.has-picture{gap:10px;font-size:clamp(21px,2.5vw,31px)}

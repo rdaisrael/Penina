@@ -1,7 +1,7 @@
 /* Flashcard authoring, review, and printable layouts. */
 (() => {
     'use strict';
-    const {FORMAT, normalizeDeck, hasInformation, printSheets, pictureTargets, validPictureTarget, rectangleOutline, arrowMarkup} = window.PeninaKnowledgeCards;
+    const {FORMAT, normalizeDeck, hasInformation, printSheets, pictureForSide, pictureTargets, validPictureTarget, rectangleOutline, arrowMarkup} = window.PeninaKnowledgeCards;
     const byId = id => document.getElementById(id);
     const {formattedTextHTML, fitCardLines} = window.PeninaKnowledgeCards;
     const editors = Object.fromEntries(['question','answer','additionalInformation'].map(field =>
@@ -189,12 +189,40 @@
         let data;
         try {data = await marginPictures.get(value.src);} catch (error) {marginPictures.delete(value.src); throw error;}
         const point = p => ({x: data.ox + p.x * data.sx, y: data.oy + p.y * data.sy});
-        const targets = pictureTargets(value).map(t => ({...t, ...point(t),
-            ...(t.tail ? {tail: point(t.tail)} : {}), ...(t.width ? {width: t.width * data.sx, height: t.height * data.sy} : {})}));
+        const transform = t => ({...t, ...point(t),
+            ...(t.tail ? {tail: point(t.tail)} : {}), ...(t.width ? {width: t.width * data.sx, height: t.height * data.sy} : {})});
+        const targets = pictureTargets(value).map(transform);
         return {...value, src: data.src, hasMarkerMargin: true, target: targets[0] || null,
+            ...(value.answerTargets ? {answerTargets: value.answerTargets.map(transform)} : {}),
             ...(value.targets ? {targets} : {})};
     }
     let marginPending = null;
+    const pictureSide = byId('picture-side');
+    const includeAnswer = byId('include-answer-picture');
+    // Keep edits if the checkbox is toggled off and back on in this editor.
+    const hiddenAnswers = new WeakMap();
+    function editorPicture() {
+        return pictureForSide(picture, pictureSide.value === 'answer');
+    }
+    function selectPictureSide(side) {
+        pictureSide.value = side;
+        activeTarget = 0;
+        byId('arrow-end').value = 'tip';
+        renderEditorPicture();
+    }
+    pictureSide.addEventListener('change', () => selectPictureSide(pictureSide.value));
+    includeAnswer.addEventListener('change', () => {
+        if (!picture) return;
+        if (includeAnswer.checked) {
+            picture.answerTargets = hiddenAnswers.get(picture) || structuredClone(pictureTargets(picture));
+        } else {
+            hiddenAnswers.set(picture, picture.answerTargets);
+            delete picture.answerTargets;
+        }
+        dirty = true;
+        selectPictureSide(includeAnswer.checked ? 'answer' : 'question');
+        persist();
+    });
     function renderEditorPicture() {
         if (picture && !picture.hasMarkerMargin && !studentMode && marginPending !== picture) {
             const original = picture;
@@ -208,9 +236,12 @@
 
         const surface = byId('target-surface');
         surface.replaceChildren();
+        includeAnswer.checked = Array.isArray(picture?.answerTargets);
+        byId('picture-side-controls').hidden = !includeAnswer.checked;
+        if (!includeAnswer.checked) pictureSide.value = 'question';
         byId('picture-editor').hidden = !picture;
         byId('remove-picture').hidden = !picture;
-        const targets = pictureTargets(picture);
+        const targets = pictureTargets(editorPicture());
         activeTarget = Math.max(0, Math.min(activeTarget, targets.length - 1));
         byId('remove-target').hidden = !targets.length;
         const type = targets[activeTarget]?.type === 'arrow' ? 'Arrow' : targets[activeTarget]?.type === 'rectangle' ? 'Rectangle' : 'Target';
@@ -227,7 +258,7 @@
         byId('target-select').value = activeTarget;
         if (picture) {
             surface.append(pictureImage(picture));
-            addMarkers(surface, picture, activeTarget);
+            addMarkers(surface, editorPicture(), activeTarget);
         }
     }
 
@@ -272,6 +303,7 @@
         uploading = false;
         byId('save-card').disabled = false;
         editingId = card?.id || null;
+        pictureSide.value = 'question';
         picture = card?.picture ? structuredClone(card.picture) : null;
         activeTarget = 0;
         setText(card || {});
@@ -377,20 +409,29 @@
     }
     function studyCard() {return deck.cards.find(card => card.id === order[index]);}
     function cardContent(card, back, paper = false) {
-        const content = make('div', `card-content${!back && card.picture ? ' has-picture' : ''}`);
-        if (!back && card.picture) {
+        const image = pictureForSide(card.picture, back);
+        const content = make('div', `card-content${image ? ' has-picture' : ''}`);
+        if (image) {
             const holder = make(paper ? 'div' : 'button', paper ? 'paper-image' : 'picture-button');
-            holder.append(pictureImage(card.picture));
-            addMarkers(holder, card.picture);
+            holder.append(pictureImage(image));
+            addMarkers(holder, image);
             if (!paper) {
                 holder.type = 'button';
                 holder.setAttribute('aria-label', 'Enlarge picture');
-                holder.addEventListener('click', event => {event.stopPropagation(); openPicture(card.picture, holder);});
+                holder.addEventListener('click', event => {event.stopPropagation(); openPicture(image, holder);});
             }
             const group = make('div', 'card-picture-group');
-            group.classList.toggle('has-markers', pictureTargets(card.picture).length > 0);
+            const targets = pictureTargets(image);
+            group.classList.toggle('has-markers', targets.length > 0);
+            // The upload already has a white margin. Reserve extra space only
+            // where an endpoint, outline or letter could extend past it.
+            const points = targets.flatMap(t => t.tail ? [t, t.tail] : [t]);
+            const near = (key, sign) => points.some(t =>
+                sign * (t[key] - .5) + (t[key === 'x' ? 'width' : 'height'] || 0) / 2 >= .4);
+            group.style.padding = [near('y',-1) ? 16 : 0, near('x',1) ? 36 : 0,
+                near('y',1) ? 16 : 0, near('x',-1) ? 16 : 0].map(n => n + 'px').join(' ');
             group.append(holder);
-            if (!paper) group.append(window.PeninaKnowledgeCards.fullSizePictureButton(card.picture));
+            if (!paper) group.append(window.PeninaKnowledgeCards.fullSizePictureButton(image));
             content.append(group);
         }
         const copy = make('p', 'card-text'), field = back ? 'answer' : 'question';
@@ -412,14 +453,19 @@
         byId('card-number').textContent = `Card #${deck.cards.indexOf(card) + 1}`;
         byId('side-number').textContent = showingAnswer ? '2 / 2' : '1 / 2';
         byId('flashcard').setAttribute('aria-label', `${showingAnswer ? 'Answer' : 'Question'} side of flashcard. Press Space or Enter to flip.`);
+        byId('flashcard').classList.toggle('picture-card', Boolean(card.picture));
         const content = cardContent(card, showingAnswer);
+        if (card.picture) content.querySelector('img')?.addEventListener('load', fitStudy, {once: true});
         if (studentMode) {
-            const main=make('div', `main student-card-main${!showingAnswer && card.picture ? ' has-picture' : ''}`);
+            const main=make('div', `main student-card-main${content.classList.contains('has-picture') ? ' has-picture' : ''}`);
             const copy=make('div','student-question-copy');copy.append(content.querySelector('.card-text'));
             const picture=content.querySelector('.card-picture-group');if(picture)main.append(picture);
             main.append(copy);byId('card-content').replaceChildren(main);
         } else {
-            byId('card-content').className = content.className;
+            const row = byId('card-content');
+            row.style.gridTemplateColumns = '';
+            row.style.gridTemplateRows = '';
+            row.className = content.className;
             byId('card-content').replaceChildren(...content.childNodes);
         }
         byId('additional-panel').hidden = !showingAnswer || !hasInformation(card);
@@ -429,9 +475,35 @@
             byId(`${rating}-count`).textContent = deck.cards.filter(item => ratings[item.id] === rating).length;
         }
     }
+    function fitStudyPicture() {
+        const image = byId('card-content').querySelector('.picture-button img');
+        if (!image?.naturalWidth) return;
+        const group = image.closest('.card-picture-group'), row = group.parentElement;
+        const text = row.querySelector('.card-text');
+        const width = row.clientWidth, height = row.clientHeight;
+        if (!width || !height) return;
+        const pad = getComputedStyle(group);
+        const x = parseFloat(pad.paddingLeft) + parseFloat(pad.paddingRight);
+        const y = parseFloat(pad.paddingTop) + parseFloat(pad.paddingBottom);
+        const aspect = image.naturalWidth / image.naturalHeight;
+        // Compare a full-width caption with a side column, using the actual
+        // wording at its normal size before fitting long text.
+        text.style.fontSize = '';
+        row.style.gridTemplateColumns = 'minmax(0,1fr)';
+        row.style.gridTemplateRows = 'minmax(0,1fr) auto';
+        const caption = Math.min(height * .45, text.scrollHeight);
+        const stacked = Math.min(width - x, (height - caption - 10 - y) * aspect);
+        const beside = Math.min(width * .62 - x, (height - y) * aspect);
+        const split = beside > stacked && width - beside - x >= 130;
+        const size = Math.max(1, split ? beside : stacked);
+        row.style.gridTemplateColumns = split ? `${size+x}px minmax(0,1fr)` : 'minmax(0,1fr)';
+        row.style.gridTemplateRows = split ? 'minmax(0,1fr)' : `${size/aspect+y}px minmax(0,1fr)`;
+        image.style.width = size + 'px';
+    }
     function fitStudy() {
+        if (studyCard()?.picture) fitStudyPicture();
         const texts = document.querySelectorAll('#card-content .card-text');
-        fitCardLines(texts, 1, text => text.parentElement);
+        fitCardLines(texts, 1, text => text.closest('.has-picture') && !studentMode ? text : text.parentElement);
         window.PeninaKnowledgeCards.protectHebrew(byId('additional-text'));
         if (studentMode) {
             window.PeninaStudyLayout.fitText(byId('additional-text'));
@@ -503,19 +575,25 @@
             const availableHeight = card.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
             const availableWidth = card.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
             const image = card.querySelector('.paper-image img');
-            if (image?.naturalWidth && image.naturalHeight) {
-                const row = card.querySelector('.card-content');
-                const columnWidth = (row.clientWidth - parseFloat(getComputedStyle(row).columnGap)) / 2;
-                const aspect = image.naturalWidth / image.naturalHeight;
-                // Fill the picture column without cropping; keep space around the image and target.
-                image.style.width = `${Math.min(columnWidth, availableHeight * .94 * aspect)}px`;
-            }
+            const fitImage = () => {
+                if (!image?.naturalWidth) return;
+                const group = image.closest('.card-picture-group');
+                const pad = getComputedStyle(group);
+                const margin = info ? info.offsetHeight + parseFloat(getComputedStyle(info).marginTop) : 0;
+                const height = availableHeight - margin - parseFloat(pad.paddingTop) - parseFloat(pad.paddingBottom);
+                const width = group.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight);
+                image.style.width = Math.max(1, Math.min(width, height * image.naturalWidth / image.naturalHeight)) + 'px';
+            };
+            fitImage();
             const elements = [text, info, heading].filter(Boolean);
             for (const element of [info, heading]) if (element) element.style.fontSize = '';
             const sizes = elements.map(element => parseFloat(getComputedStyle(element).fontSize));
-            const scaleTo = scale => elements.forEach((element, i) => {
-                element.style.fontSize = `${Math.max(12, sizes[i] * scale)}px`;
-            });
+            const scaleTo = scale => {
+                elements.forEach((element, i) => {
+                    element.style.fontSize = `${Math.max(12, sizes[i] * scale)}px`;
+                });
+                fitImage();
+            };
             const fits = () => content.scrollHeight <= availableHeight + 1
                 && content.scrollWidth <= availableWidth + 1
                 && text.scrollWidth <= text.clientWidth + 1;
@@ -657,16 +735,19 @@
     });
     function setTargets(targets) {
         if (!picture || targets.length > 5) return;
-        picture.target = targets[0] || null;
-        if (targets.length > 1) picture.targets = targets;
-        else delete picture.targets;
+        if (pictureSide.value === 'answer') picture.answerTargets = targets;
+        else {
+            picture.target = targets[0] || null;
+            if (targets.length > 1) picture.targets = targets;
+            else delete picture.targets;
+        }
         dirty = true;
         renderEditorPicture();
         persist();
     }
     function updateTarget(target) {
         if (!validPictureTarget(target)) return;
-        const targets = pictureTargets(picture).map(value => ({...value}));
+        const targets = pictureTargets(editorPicture()).map(value => ({...value}));
         targets[activeTarget] = target;
         setTargets(targets);
     }
@@ -678,7 +759,7 @@
         if (!image || dialog.open) return;
         const width = image.getBoundingClientRect().width;
         if (!width) return;
-        for (const node of [byId('target-viewport'), document.querySelector('#picture-editor .target-controls'), byId('marker-help')]) {
+        for (const node of [byId('picture-side-controls'), byId('target-viewport'), document.querySelector('#picture-editor .target-controls'), byId('marker-help')]) {
             const home = document.createComment('Picture editor control');
             node.before(home);
             pictureEditorHomes.push({node, home});
@@ -705,7 +786,7 @@
     });
     byId('arrow-end').addEventListener('change', renderEditorPicture);
     function updatePoint(point) {
-        const target = pictureTargets(picture)[activeTarget];
+        const target = pictureTargets(editorPicture())[activeTarget];
         updateTarget(target?.type === 'arrow' && byId('arrow-end').value === 'tail' ? {...target, tail: point} : {...target, ...point});
     }
     // Blank clicks leave existing markers in place; use Add controls to create markers.
@@ -768,7 +849,7 @@
             activeTarget = Number(mover.dataset.move);
             const end = mover.dataset.end || 'tip';
             byId('arrow-end').value = end;
-            const marker = pictureTargets(picture)[activeTarget];
+            const marker = pictureTargets(editorPicture())[activeTarget];
             moveDrag = {id: event.pointerId, end, marker, box, x: event.clientX, y: event.clientY};
             surface.setPointerCapture(event.pointerId);
             renderEditorPicture();
@@ -776,7 +857,7 @@
         }
         event.preventDefault();
         const surface = byId('target-surface'), box = surface.querySelector('img').getBoundingClientRect();
-        const target = pictureTargets(picture)[activeTarget], bounds = handle.parentElement.getBoundingClientRect();
+        const target = pictureTargets(editorPicture())[activeTarget], bounds = handle.parentElement.getBoundingClientRect();
         resizeDrag = {id: event.pointerId, direction: handle.dataset.resize, target, box,
             x: event.clientX, y: event.clientY, width: bounds.width};
         surface.setPointerCapture(event.pointerId);
@@ -814,7 +895,7 @@
             event.preventDefault();
             const box = byId('target-surface').querySelector('img').getBoundingClientRect();
             const bounds = handle.parentElement.getBoundingClientRect(), direction = handle.dataset.resize;
-            const target = pictureTargets(picture)[activeTarget], step = event.shiftKey ? 20 : 2;
+            const target = pictureTargets(editorPicture())[activeTarget], step = event.shiftKey ? 20 : 2;
             const dx = event.key === 'ArrowRight' ? step : event.key === 'ArrowLeft' ? -step : 0;
             const dy = event.key === 'ArrowDown' ? step : event.key === 'ArrowUp' ? -step : 0;
             if (target.type === 'rectangle') resizeRectangle(target, direction, dx, dy, box);
@@ -825,7 +906,7 @@
 
         if (!picture || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', ' '].includes(event.key)) return;
         event.preventDefault();
-        const marker = pictureTargets(picture)[activeTarget];
+        const marker = pictureTargets(editorPicture())[activeTarget];
         const target = {...(marker?.type === 'arrow' && byId('arrow-end').value === 'tail' ? marker.tail : marker || {x: .5, y: .5})}, step = event.shiftKey ? .05 : .005;
         if (event.key === 'ArrowLeft') target.x -= step;
         if (event.key === 'ArrowRight') target.x += step;
@@ -840,7 +921,7 @@
         if (mover) byId('target-surface').querySelector(`[data-move="${activeTarget}"]${mover.dataset.end ? `[data-end="${mover.dataset.end}"]` : ''}`)?.focus();
     });
     function addTarget(arrow = false, rectangle = false) {
-        const targets = pictureTargets(picture).map(target => ({...target}));
+        const targets = pictureTargets(editorPicture()).map(target => ({...target}));
         if (!picture || targets.length >= 5) return;
         activeTarget = targets.length;
         const [x, y] = [[.5,.5],[.7,.5],[.3,.5],[.5,.3],[.5,.7]][activeTarget];
@@ -855,7 +936,7 @@
     byId('add-arrow').addEventListener('click', () => addTarget(true));
     byId('add-rectangle')?.addEventListener('click', () => addTarget(false, true));
     byId('remove-target').addEventListener('click', () => {
-        const targets = pictureTargets(picture).filter((_, i) => i !== activeTarget);
+        const targets = pictureTargets(editorPicture()).filter((_, i) => i !== activeTarget);
         setTargets(targets);
     });
     byId('remove-picture').addEventListener('click', () => {
@@ -981,7 +1062,8 @@
         head.append(header);
         for (const card of deck.cards) {
             const row=make('tr'), question=make('td'), answer=make('td');answer.dir='auto';
-            answer.innerHTML=formattedTextHTML(card.answer,card.textFormatting?.answer);
+            if (card.picture?.answerTargets) answer.append(cardContent(card,true,true));
+            else answer.innerHTML=formattedTextHTML(card.answer,card.textFormatting?.answer);
             question.append(cardContent(card,false,true));row.append(question,answer);
             if(includeInformation){const info=make('td');info.dir='auto';info.innerHTML=formattedTextHTML(card.additionalInformation,card.textFormatting?.additionalInformation);row.append(info);}
             body.append(row);

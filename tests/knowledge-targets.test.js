@@ -141,17 +141,25 @@ test('corner cuts survive shared rendering and cannot cross the opposite side', 
     }
 });
 
-test('answer pictures are optional and can have an independent set of zero to five markers', () => {
+test('answer pictures combine locked question markers with up to five editable additions', () => {
     assert.equal(pictureForSide(picture,true),null);
     for (const answerTargets of [[], [{type:'arrow',x:.7,y:.3,tail:{x:.2,y:.2}}], targets]) {
-        const saved = normalizeDeck(deck({...picture,answerTargets})).cards[0].picture;
+        const saved = normalizeDeck(deck({...picture,answerTargets,answerOverlay:true})).cards[0].picture;
         assert.deepEqual(pictureTargets(pictureForSide(saved,false)),targets);
         const answer = pictureForSide(saved,true);
         assert.equal(answer.src,picture.src);
-        assert.deepEqual(pictureTargets(answer),answerTargets);
+        assert.deepEqual(pictureTargets(answer),[...targets.map(t=>({...t,locked:true})),...answerTargets]);
+        if (answerTargets.length===5) assert.match(study.pictureMarkup(answer),/>J<\/span>/);
         assert.equal(answer.target,answer.targets[0] || null);
     }
     for (const answerTargets of [null, [...targets,targets[0]], [{x:2,y:0}]]) {
         assert.throws(()=>normalizeDeck(deck({...picture,answerTargets})),/answer picture targets/);
     }
+});
+
+test('previous answer copies upgrade once and retain edited or added markers', () => {
+    const extra={type:'arrow',x:.6,y:.7,tail:{x:.1,y:.4}};
+    const saved=normalizeDeck(deck({...picture,answerTargets:[targets[0],extra]}));
+    assert.deepEqual(saved.cards[0].picture.answerTargets,[extra]);
+    assert.deepEqual(normalizeDeck(saved),saved);
 });

@@ -198,15 +198,34 @@ const server = http.createServer((req, res) => {
 
         await checkAnswerLine();
         await option.check();
-        assert.equal(await page.locator('#picture-side').inputValue(),'answer');
-        await page.locator('#add-arrow').click();
+        const answerEditor = page.locator('#answer-picture-editor');
+        const answerSurface = page.locator('#answer-target-surface');
+        assert(await answerEditor.isVisible());
+        assert((await answerEditor.boundingBox()).y > (await page.locator('#question').boundingBox()).y);
+        assert((await answerEditor.boundingBox()).y < (await page.locator('#answer-label').boundingBox()).y);
+        assert.equal(await answerSurface.locator('[data-move],[data-resize]').count(),0);
+        assert.equal(await answerSurface.locator('.target-marker').first().evaluate(el=>el.style.borderColor),'rgb(0, 86, 179)');
+        assert.equal(await answerSurface.locator('polygon[stroke="#0056b3"]').count(),1);
+        assert.equal(await answerSurface.locator('line[stroke="#0056b3"]').count(),1);
+        assert(await page.locator('#answer-remove-target').isHidden());
+        await page.locator('#answer-add-arrow').click();
+        await dragMarker('#answer-target-surface [data-end="tip"]',.6,.7);
         const answerTargets = (await readSaved()).editor.picture.answerTargets;
-        assert.equal(answerTargets.length,4);
-        assert.deepEqual(answerTargets.slice(0,3),[circle,rectangle,arrow]);
-        await page.locator('#enlarge-editor-picture').click();
-        await page.locator('#picture-editor-dialog #picture-side').selectOption('question');
+        assert.equal(answerTargets.length,1);
+        assert(Math.abs(answerTargets[0].x-.6)<.01);
+        assert.deepEqual((await readSaved()).editor.picture.targets,[circle,rectangle,arrow]);
+        await page.locator('#answer-enlarge-editor-picture').click();
+        await page.locator('#picture-editor-dialog #answer-add-rectangle').click();
+        assert.equal(await answerSurface.locator('[data-resize]').count(),12);
+        await page.locator('#answer-remove-target').click();
         await page.locator('#close-picture-editor').click();
-        await page.locator('#picture-editor #picture-side').waitFor({state:'visible'});
+        await answerEditor.locator('#answer-add-arrow').waitFor({state:'visible'});
+        // Question edits propagate to the blue layer without touching the answer arrow.
+        await page.locator('#add-target').click();
+        assert.equal(await answerSurface.locator('.target-marker').count(),3);
+        await page.locator('#remove-target').click();
+        assert.equal(await answerSurface.locator('.target-marker').count(),2);
+        assert.deepEqual((await readSaved()).editor.picture.answerTargets,answerTargets);
         assert.equal(await page.locator('#target-surface .picture-arrow').count(),1);
         await page.locator('#save-card').click();
         const saved = (await readSaved()).deck;
@@ -216,12 +235,21 @@ const server = http.createServer((req, res) => {
         assert.deepEqual((await readSaved()).deck.cards[0].picture.targets,[circle,rectangle,arrow]);
         assert.equal((await readSaved()).deck.cards[0].picture.src,padded.src,'reopening does not add margins again');
         await page.getByRole('button', {name: 'Resume Last Draft'}).click();
+        async function checkCaption(view) {
+            await view.locator('#card-content img').evaluate(img=>img.decode());
+            const picture = await view.locator('#card-content .card-picture-group').boundingBox();
+            const text = await view.locator('#card-content .card-text').boundingBox();
+            const gap = text.y - picture.y - picture.height;
+            assert(Math.abs(gap-6)<1, 'Caption gap was '+gap);
+        }
         await page.locator('nav [data-stage="study"]').click();
+        await checkCaption(page);
         assert.equal(await page.locator('#card-content .target-marker').nth(1).evaluate(el=>el.style.borderRadius),'0px');
         await page.locator('#card-content .picture-button').click();
         assert(Math.abs(await page.locator('#enlarged-picture .target-marker').nth(1).evaluate(el=>parseFloat(el.style.width))-rectangle.width*100)<.001);
         await page.keyboard.press('Escape');
         await page.locator('#flashcard').press('Space');
+        await checkCaption(page);
         assert.equal(await page.locator('#card-content .picture-arrow').count(),2);
         await page.locator('#card-content img').evaluate(img=>img.decode());
         assert((await page.locator('#card-content img').boundingBox()).width>450);
@@ -237,18 +265,28 @@ const server = http.createServer((req, res) => {
         assert.equal(await student.locator('#card-content .arrow-label').textContent(),'C');
         assert(Math.abs(await student.locator('#card-content .arrow-label').evaluate(el=>parseFloat(el.style.left))-arrow.tail.x*100)<.001);
         assert.equal(await student.locator('#card-content .cut-marker polygon').first().getAttribute('points'),outline);
+        await checkCaption(student);
         await student.locator('#flashcard').press('Space');
         await student.locator('#card-content img').evaluate(img=>img.decode());
         assert.equal(await student.locator('#card-content .picture-arrow').count(),2);
+        assert.equal(await student.locator('#card-content line[stroke="#0056b3"]').count(),1);
+        assert.equal(await student.locator('#card-content line[stroke="#d92323"]').count(),1);
+        assert.deepEqual(await student.locator('#card-content .arrow-label').allTextContents(),['C','D']);
         for (const width of [1200,390]) {
             await student.setViewportSize({width,height:900});
             await student.waitForTimeout(100);
+            await checkCaption(student);
             const card = await student.locator('#flashcard').boundingBox();
             const image = await student.locator('#card-content img').boundingBox();
             assert(image.width > card.width * .8, JSON.stringify({image,card}));
             assert(image.y >= card.y && image.y+image.height <= card.y+card.height);
             assert(Math.abs(image.width/image.height-596/304)<.01);
         }
+        const [tab] = await Promise.all([student.waitForEvent('popup'),student.locator('#card-content .picture-new-tab').click()]);
+        assert.equal(await tab.locator('line[stroke="#0056b3"]').count(),1);
+        assert.equal(await tab.locator('line[stroke="#d92323"]').count(),1);
+        assert.equal(await tab.locator('polygon[stroke="#0056b3"]').count(),1);
+        await tab.close();
         await student.locator('#card-content .picture-button').click();
         assert.equal(await student.locator('#enlarged-picture .picture-arrow').count(),2);
         await student.close();

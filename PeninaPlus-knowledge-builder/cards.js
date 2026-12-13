@@ -240,10 +240,19 @@
     function pictureForSide(picture, back) {
         if (!back) return picture;
         if (!Array.isArray(picture?.answerTargets)) return null;
-        const targets = picture.answerTargets;
+        const question = pictureTargets(picture).map(t => ({...t, locked: true}));
+        const targets = [...question, ...picture.answerTargets];
         return {...picture, targets, target: targets[0] || null};
     }
     const pictureTargets = picture => Array.isArray(picture?.targets) ? picture.targets : picture?.target ? [picture.target] : [];
+    // Older drafts stored a full copy of the question on the answer side.
+    // Keep only additions and edited copies when upgrading those drafts.
+    function upgradeAnswerMarkers(picture) {
+        if (!picture?.answerTargets || picture.answerOverlay) return;
+        const originals = new Set(pictureTargets(picture).map(t => JSON.stringify(copyPictureTarget(t))));
+        picture.answerTargets = picture.answerTargets.filter(t => !originals.has(JSON.stringify(copyPictureTarget(t))));
+        picture.answerOverlay = true;
+    }
     // Fractional corner cutouts, clockwise from top left. Keep a continuous
     // horizontal and vertical strip so opposite notches cannot cross.
     function validCuts(cuts) {
@@ -257,10 +266,10 @@
         return [[a,0],[1-c,0],[1-c,d],[1,d],[1,1-f],[1-e,1-f],
             [1-e,1],[g,1],[g,1-h],[0,1-h],[0,b],[a,b]];
     }
-    function rectangleOutline(cuts) {
+    function rectangleOutline(cuts, locked = false) {
         const points = rectanglePoints(cuts).map(([x,y]) => `${100*x},${100*y}`).join(' ');
         const polygon = (color, width) => `<polygon points="${points}" fill="transparent" stroke="${color}" stroke-width="${width}" vector-effect="non-scaling-stroke"/>`;
-        return `<svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;overflow:visible">${polygon('white',5)}${polygon('#d92323',2.5)}</svg>`;
+        return `<svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;overflow:visible">${polygon('white',5)}${polygon(locked ? '#0056b3' : '#d92323',2.5)}</svg>`;
     }
     function validPictureTarget(target) {
         const point = value => value && [value.x, value.y].every(n => Number.isFinite(n) && n >= 0 && n <= 1);
@@ -276,19 +285,22 @@
     // Keep them self-contained so those files continue to work offline.
     function arrowMarkup(target, label = '') {
         if (target?.type !== 'arrow' || ![target.x, target.y, target.tail?.x, target.tail?.y].every(n => Number.isFinite(n) && n >= 0 && n <= 1)) return '';
-        label = /^[A-E1-5]$/.test(label) ? label : 'A';
+        label = /^[A-J1-5]$/.test(label) ? label : 'A';
+        const stroke = target.locked ? '#0056b3' : '#d92323';
+        const ink = target.locked ? '#0056b3' : '#b42318';
         const id = 'picture-arrow-' + Math.random().toString(36).slice(2);
         const line = `x1="${target.tail.x * 100}%" y1="${target.tail.y * 100}%" x2="${target.x * 100}%" y2="${target.y * 100}%"`;
-        return `<svg class="picture-arrow" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" role="img" aria-label="Arrow${label ? ' ' + label : ' pointing to marked location'}" style="position:absolute;inset:0;overflow:visible;pointer-events:none"><defs><marker id="${id}" markerWidth="16" markerHeight="16" refX="12" refY="8" orient="auto" markerUnits="userSpaceOnUse"><path d="M3 3 L12 8 L3 13" fill="none" stroke="white" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 3 L12 8 L3 13" fill="none" stroke="#d92323" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></marker></defs><line ${line} stroke="white" stroke-width="7" stroke-linecap="round"/><line ${line} stroke="#d92323" stroke-width="3" stroke-linecap="round" marker-end="url(#${id})"/></svg>` +
-            (label ? `<span class="arrow-label" aria-hidden="true" style="position:absolute;left:${target.tail.x * 100}%;top:${target.tail.y * 100}%;transform:translate(-50%,-50%);display:grid;place-items:center;width:24px;height:24px;border:2px solid #d92323;border-radius:50%;background:white;color:#b42318;font:700 16px/1 Arial,sans-serif;pointer-events:none">${label}</span>` : '');
+        return `<svg class="picture-arrow" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" role="img" aria-label="Arrow${label ? ' ' + label : ' pointing to marked location'}" style="position:absolute;inset:0;overflow:visible;pointer-events:none"><defs><marker id="${id}" markerWidth="16" markerHeight="16" refX="12" refY="8" orient="auto" markerUnits="userSpaceOnUse"><path d="M3 3 L12 8 L3 13" fill="none" stroke="white" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 3 L12 8 L3 13" fill="none" stroke="${stroke}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></marker></defs><line ${line} stroke="white" stroke-width="7" stroke-linecap="round"/><line ${line} stroke="${stroke}" stroke-width="3" stroke-linecap="round" marker-end="url(#${id})"/></svg>` +
+            (label ? `<span class="arrow-label" aria-hidden="true" style="position:absolute;left:${target.tail.x * 100}%;top:${target.tail.y * 100}%;transform:translate(-50%,-50%);display:grid;place-items:center;width:24px;height:24px;border:2px solid ${stroke};border-radius:50%;background:white;color:${ink};font:700 16px/1 Arial,sans-serif;pointer-events:none">${label}</span>` : '');
     }
     function targetMarkup(target, label = '', className = 'study-picture-target') {
         if (![target?.x,target?.y].every(n => Number.isFinite(n) && n >= 0 && n <= 1)) return '';
-        label = /^[A-E]$/.test(label) ? label : '';
+        label = /^[A-J]$/.test(label) ? label : '';
+        const ink = target.locked ? '#0056b3' : '#b42318';
         const cssClass = className === 'live-picture-target' ? className : 'study-picture-target';
-        const letter = label && `<span aria-hidden="true" style="position:absolute;left:calc(100% + 5px);top:50%;transform:translateY(-50%);background:white;color:#b42318;font:700 12px/1 Arial,sans-serif">${label}</span>`;
+        const letter = label && `<span aria-hidden="true" style="position:absolute;left:calc(100% + 5px);top:50%;transform:translateY(-50%);background:white;color:${ink};font:700 12px/1 Arial,sans-serif">${label}</span>`;
         const shaped = target.type === 'rectangle' && target.cuts && validCuts(target.cuts);
-        return `<span class="${cssClass}" role="img" aria-label="${label ? 'Target '+label : 'Marked location'}" style="position:absolute;box-sizing:border-box;left:${target.x*100}%;top:${target.y*100}%;transform:translate(-50%,-50%);color:#b42318;background:transparent;border:2px solid #b42318;border-radius:${target.type === 'rectangle' ? '0' : '50%'};box-shadow:0 0 0 1px white;font:900 22px/1 system-ui;display:grid;place-items:center;width:${target.width ? target.width*100+'%' : '26px'};height:${target.height ? target.height*100+'%' : '26px'};pointer-events:none;${shaped ? 'border:none;box-shadow:none' : ''}">${shaped ? rectangleOutline(target.cuts) : ''}${letter}</span>`;
+        return `<span class="${cssClass}" role="img" aria-label="${label ? 'Target '+label : 'Marked location'}" style="position:absolute;box-sizing:border-box;left:${target.x*100}%;top:${target.y*100}%;transform:translate(-50%,-50%);color:${ink};background:transparent;border:2px solid ${ink};border-radius:${target.type === 'rectangle' ? '0' : '50%'};box-shadow:0 0 0 1px white;font:900 22px/1 system-ui;display:grid;place-items:center;width:${target.width ? target.width*100+'%' : '26px'};height:${target.height ? target.height*100+'%' : '26px'};pointer-events:none;${shaped ? 'border:none;box-shadow:none' : ''}">${shaped ? rectangleOutline(target.cuts, target.locked) : ''}${letter}</span>`;
     }
     function fullSizePictureButton(picture) {
         const button = document.createElement('button');
@@ -323,7 +335,7 @@
             const rings = doc.createElementNS('http://www.w3.org/2000/svg','svg');
             rings.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none';
             targets.forEach((target,i) => {
-                const label = targets.length > 1 ? 'ABCDE'[i] : '';
+                const label = targets.length > 1 ? 'ABCDEFGHIJ'[i] : '';
                 if (target.type === 'arrow') {
                     frame.insertAdjacentHTML('beforeend', arrowMarkup(target,label));
                     return;
@@ -332,8 +344,8 @@
                 const x = target.x * 100 + '%', y = target.y * 100 + '%';
                 const group = `<g class="study-picture-target" role="img" aria-label="${label ? 'Target '+label : 'Marked location'}">
                     <circle cx="${x}" cy="${y}" r="21" fill="none" stroke="white" stroke-width="14"/>
-                    <circle cx="${x}" cy="${y}" r="21" fill="none" stroke="#c91f1f" stroke-width="8"/>
-                    ${label ? `<text x="${x}" y="${y}" dx="33" dy="5" font-family="Arial,sans-serif" font-size="15" font-weight="bold" fill="#a71818" stroke="white" stroke-width="3" paint-order="stroke">${label}</text>` : ''}
+                    <circle cx="${x}" cy="${y}" r="21" fill="none" stroke="${target.locked ? '#0056b3' : '#c91f1f'}" stroke-width="8"/>
+                    ${label ? `<text x="${x}" y="${y}" dx="33" dy="5" font-family="Arial,sans-serif" font-size="15" font-weight="bold" fill="${target.locked ? '#0056b3' : '#a71818'}" stroke="white" stroke-width="3" paint-order="stroke">${label}</text>` : ''}
                 </g>`;
                 rings.insertAdjacentHTML('beforeend',group);
             });
@@ -395,6 +407,8 @@
                         throw new Error(`Card ${i + 1} has invalid answer picture targets.`);
                     }
                     picture.answerTargets = answer.map(copyPictureTarget);
+                    picture.answerOverlay = card.picture.answerOverlay === true;
+                    upgradeAnswerMarkers(picture);
                 }
             }
             const distractors = {};
@@ -426,5 +440,5 @@
         }
         return pages;
     }
-    return {questionAutoDirection, normalizeTextFormat, formattedTextHTML, hebrewPhraseRanges, protectHebrew, fitCardLines, FORMAT, normalizeDeck, hasInformation, printSheets, choiceKey, validChoices, practiceCards, binaryDistractor, distractorSlots, planDistractors, answerLanguage, matchesAnswerWording, matchesDistractorLanguage, pictureForSide, pictureTargets, validPictureTarget, copyPictureTarget, validCuts, rectanglePoints, rectangleOutline, arrowMarkup, targetMarkup, fullSizePictureButton, drawPictureArrow};
+    return {questionAutoDirection, normalizeTextFormat, formattedTextHTML, hebrewPhraseRanges, protectHebrew, fitCardLines, FORMAT, normalizeDeck, hasInformation, printSheets, choiceKey, validChoices, practiceCards, binaryDistractor, distractorSlots, planDistractors, answerLanguage, matchesAnswerWording, matchesDistractorLanguage, pictureForSide, pictureTargets, upgradeAnswerMarkers, validPictureTarget, copyPictureTarget, validCuts, rectanglePoints, rectangleOutline, arrowMarkup, targetMarkup, fullSizePictureButton, drawPictureArrow};
 });

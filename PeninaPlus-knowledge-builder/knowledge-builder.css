@@ -38,7 +38,8 @@ dialog{border:1px solid var(--line);border-radius:14px;padding:20px;color:var(--
 .picture-new-tab{font:600 12px/1.25 Arial,sans-serif;padding:4px 8px;min-height:24px;text-decoration:underline}
 #flashcard.picture-card{height:clamp(350px,52vh,560px);padding:52px 14px 14px}
 #flashcard.picture-card #card-content{height:100%;max-height:none}
-#flashcard .has-picture{gap:10px;align-content:center}
+#flashcard .has-picture{gap:6px 10px;align-content:center}
+#flashcard .stacked-picture .card-text{align-self:start}
 #flashcard .has-picture .card-text{min-height:0;max-height:100%;overflow:hidden}
 #flashcard .card-picture-group .picture-button img{max-height:none}
 #flashcard .picture-new-tab{position:absolute;top:12px;left:50%;transform:translateX(-50%);white-space:nowrap}
@@ -112,5 +113,12 @@ dialog{border:1px solid var(--line);border-radius:14px;padding:20px;color:var(--
 .answer-heading{justify-content:flex-start;gap:min(.5in,8vw)}
 #include-answer-picture{margin:0}
 #answer-picture-option{display:flex;align-items:center;gap:5px;font-size:14px;font-weight:normal;cursor:pointer}
-#picture-side-controls select{width:auto;margin-inline-start:8px;padding:7px}
-#picture-side-controls label{display:inline}
+#answer-picture-editor{border-top:1px solid var(--line);padding-top:16px;margin:0 0 20px}
+#answer-picture-editor h3{margin:0;font-size:16px}
+#answer-marker-help strong{color:#0056b3}
+/* Reserve blue for the read-only question marks in both answer editor sizes. */
+#answer-target-surface .selected-target{outline-color:#b42318}
+#answer-target-surface .arrow-drag-handle{border-color:#b42318}
+#answer-target-surface .arrow-drag-handle[data-end=tip]{background:#d9232344}
+#answer-target-surface .shape-resize-handle:not(.corner-cut-handle){background:#b42318;box-shadow:0 0 0 1px #b42318}
+#answer-target-surface .corner-cut-handle{border-color:#b42318}

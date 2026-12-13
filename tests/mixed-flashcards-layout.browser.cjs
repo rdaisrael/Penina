@@ -49,7 +49,7 @@ const flip=async page=>{
       for(const side of [0,1]){
        assert.equal(await page.locator('#cardNumber').innerText(),'Card #'+(i+1));
        await page.locator('#card img').evaluateAll(images=>Promise.all(images.map(img=>img.decode())));
-       if(i===4)assert.equal(await page.locator('#card .study-picture-target').count(),(side===0)===termFirst?1:2);
+       if(i===4)assert.equal(await page.locator('#card .study-picture-target').count(),(side===0)===termFirst?1:3);
        assert.deepEqual(await geometry(page),baseline,`${viewport.width}: card ${i+1}, side ${side}, order ${termFirst} keeps the frame and controls still`);
        const face=page.locator('#cardContent');
        assert(await face.evaluate(node=>node.scrollWidth<=node.clientWidth+1 && node.scrollHeight<=node.clientHeight+1),`${viewport.width}: card ${i+1} side ${side} wording fits the fixed card`);

@@ -13,7 +13,7 @@
 #card-content{width:100%;height:244px;max-height:244px;flex:none;overflow:visible}
 #card-content .student-card-main{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);align-items:center;width:100%;height:100%;gap:0}
 #card-content .student-card-main.has-picture{grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:16px;direction:ltr}
-.student-question-copy{display:flex;align-items:safe center;justify-content:center;min-width:0;min-height:0;height:100%;overflow:hidden}
+.student-card-main .student-question-copy{margin-top:0;display:flex;align-items:safe center;justify-content:center;min-width:0;min-height:0;height:100%;overflow:hidden}
 .student-question-copy .card-text{width:100%;margin:0;font:inherit;font-weight:400;white-space:pre-wrap;overflow-wrap:anywhere}
 .picture-button{background:transparent;border:0;padding:0;min-width:0;max-width:100%;justify-self:center;position:relative;cursor:zoom-in;line-height:0;border-radius:4px}
 .picture-button img{display:block;max-width:100%;width:auto;height:auto;max-height:160px;border-radius:4px}
@@ -46,7 +46,8 @@ dialog{border:1px solid var(--line);border-radius:14px;padding:20px;color:var(--
 .picture-new-tab{font:600 12px/1.25 Arial,sans-serif;padding:4px 8px;min-height:24px;text-decoration:underline}
 #flashcard.picture-card{height:clamp(350px,52vh,560px);padding:52px 14px 14px}
 #flashcard.picture-card #card-content{height:100%;max-height:none}
-#flashcard .has-picture{gap:10px;align-content:center}
+#flashcard .has-picture{gap:6px 10px;align-content:center}
+#flashcard .stacked-picture .student-question-copy{align-items:flex-start}
 #flashcard .has-picture .card-text{min-height:0;max-height:100%;overflow:hidden}
 #flashcard .card-picture-group .picture-button img{max-height:none}
 #flashcard .picture-new-tab{position:absolute;top:12px;left:50%;transform:translateX(-50%);white-space:nowrap}
@@ -68,4 +69,4 @@ dialog{border:1px solid var(--line);border-radius:14px;padding:20px;color:var(--
 .picture-zoom-hint{position:absolute;bottom:0;left:0;width:100%;margin:0;padding:4px 8px;border-radius:5px;background:#fff;color:#4a4238;font:13px/20px Arial,sans-serif;text-align:center;pointer-events:none}
 
 .target-marker.cut-marker{border:0;box-shadow:none}
-#flashcard #card-content .student-card-main.has-picture{gap:10px;font-size:clamp(21px,2.5vw,31px)}
+#flashcard #card-content .student-card-main.has-picture{row-gap:6px;column-gap:10px;font-size:clamp(21px,2.5vw,31px)}

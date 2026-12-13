@@ -46,6 +46,13 @@ const server = http.createServer((req, res) => {
             return canvas.toDataURL('image/png');
         });
         const upload = {name: 'plant.png', mimeType: 'image/png', buffer: Buffer.from(source.split(',')[1], 'base64')};
+        const option = page.getByRole('checkbox', {name:'Show Picture in Answer', exact:true});
+        assert(await page.locator('#include-answer-picture').isHidden());
+        async function checkAnswerLine() {
+            const label = await page.locator('#answer-label').boundingBox();
+            const box = await option.boundingBox();
+            assert(box.x > label.x && Math.abs(box.y+box.height/2-label.y-label.height/2)<2);
+        }
         await page.locator('#picture-file').setInputFiles(upload);
         await page.waitForFunction(() => document.querySelector('#editor-message').textContent.startsWith('Picture added.'));
         await page.locator('#picture-alt').fill('Plant diagram');
@@ -187,7 +194,8 @@ const server = http.createServer((req, res) => {
         assert(Math.abs(arrow.x-arrow.tail.x-vector.x)<1e-10);
         assert(Math.abs(arrow.y-arrow.tail.y-vector.y)<1e-10);
 
-        await page.locator('#include-answer-picture').check();
+        await checkAnswerLine();
+        await option.check();
         assert.equal(await page.locator('#picture-side').inputValue(),'answer');
         await page.locator('#add-arrow').click();
         const answerTargets = (await readSaved()).editor.picture.answerTargets;
@@ -245,6 +253,7 @@ const server = http.createServer((req, res) => {
         await page.locator('nav [data-stage="edit"]').click();
         await page.setViewportSize({width:390,height:900});
         await page.locator('#target-select').selectOption('1');
+        await checkAnswerLine();
         const mobileImage = await page.locator('#target-surface img').boundingBox();
         await page.locator('#enlarge-editor-picture').click();
         assert(Math.abs((await page.locator('#target-surface img').boundingBox()).width-mobileImage.width*2)<1);

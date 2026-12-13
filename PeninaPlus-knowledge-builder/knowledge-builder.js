@@ -236,6 +236,7 @@
 
         const surface = byId('target-surface');
         surface.replaceChildren();
+        byId('answer-picture-option').hidden = !picture;
         includeAnswer.checked = Array.isArray(picture?.answerTargets);
         byId('picture-side-controls').hidden = !includeAnswer.checked;
         if (!includeAnswer.checked) pictureSide.value = 'question';

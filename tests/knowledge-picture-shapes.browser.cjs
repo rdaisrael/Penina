@@ -46,12 +46,14 @@ const server = http.createServer((req, res) => {
             return canvas.toDataURL('image/png');
         });
         const upload = {name: 'plant.png', mimeType: 'image/png', buffer: Buffer.from(source.split(',')[1], 'base64')};
-        const option = page.getByRole('checkbox', {name:'Show Picture in Answer', exact:true});
+        const option = page.getByRole('checkbox', {name:'Show Picture', exact:true});
         assert(await page.locator('#include-answer-picture').isHidden());
         async function checkAnswerLine() {
             const label = await page.locator('#answer-label').boundingBox();
             const box = await option.boundingBox();
-            assert(box.x > label.x && Math.abs(box.y+box.height/2-label.y-label.height/2)<2);
+            const gap = box.x - label.x - label.width;
+            assert(Math.abs(gap - Math.min(48, page.viewportSize().width * .08)) < 1);
+            assert(Math.abs(box.y+box.height/2-label.y-label.height/2)<2);
         }
         await page.locator('#picture-file').setInputFiles(upload);
         await page.waitForFunction(() => document.querySelector('#editor-message').textContent.startsWith('Picture added.'));

@@ -109,6 +109,8 @@ dialog{border:1px solid var(--line);border-radius:14px;padding:20px;color:var(--
 .target-surface .movable-marker.cut-marker{pointer-events:none}
 .target-surface .movable-marker.cut-marker polygon{pointer-events:all}
 
+.answer-heading{justify-content:flex-start;gap:min(.5in,8vw)}
+#include-answer-picture{margin:0}
 #answer-picture-option{display:flex;align-items:center;gap:5px;font-size:14px;font-weight:normal;cursor:pointer}
 #picture-side-controls select{width:auto;margin-inline-start:8px;padding:7px}
 #picture-side-controls label{display:inline}

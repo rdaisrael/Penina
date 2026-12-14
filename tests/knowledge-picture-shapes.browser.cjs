@@ -57,6 +57,12 @@ const server = http.createServer((req, res) => {
         }
         await page.locator('#picture-file').setInputFiles(upload);
         await page.waitForFunction(() => document.querySelector('#editor-message').textContent.startsWith('Picture added.'));
+        const pictureFrame = page.locator('#target-viewport');
+        await pictureFrame.evaluate(el => el.scrollIntoView({block:'center'}));
+        await pictureFrame.hover();
+        const initialScroll = await page.evaluate(() => window.scrollY);
+        await page.mouse.wheel(0, 150);
+        await page.waitForFunction(start => window.scrollY > start, initialScroll, {timeout:3000});
         await page.locator('#picture-alt').fill('Plant diagram');
         await page.locator('#add-target').click();
         await page.locator('#target-surface').press('ArrowLeft');

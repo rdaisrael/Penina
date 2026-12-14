@@ -124,3 +124,14 @@ dialog{border:1px solid var(--line);border-radius:14px;padding:20px;color:var(--
 #answer-target-surface .corner-cut-handle{border-color:#b42318}
 .target-surface.hide-marker-handles :is(.shape-resize-handle,.arrow-drag-handle){display:none}
 .target-surface.hide-marker-handles .selected-target{outline:none}
+
+.card-list li{display:flex;align-items:stretch;position:relative}
+.card-list button{min-width:0;flex:1}
+.card-grip{display:grid;place-items:center;flex:0 0 32px;font:22px Arial;color:var(--muted);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;border-radius:6px}
+.card-grip:hover,.moving .card-grip{background:#edf4fb;color:var(--accent)}
+.card-list .moving{opacity:.6}
+.moving .card-grip{cursor:grabbing}
+.card-list .drop-before::before,.card-list .drop-after::after{content:"";position:absolute;inset-inline:0;height:3px;background:var(--accent);border-radius:2px}
+.card-list .drop-before::before{top:0}
+.card-list .drop-after::after{bottom:0}
+#move-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}

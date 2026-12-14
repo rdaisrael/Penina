@@ -295,7 +295,6 @@
         byId('picture-alt').value = picture?.alt || '';
         byId('picture-file').value = '';
         byId('reuse-pictures').open = false;
-        byId('editor-title').textContent = card ? `Edit Card ${deck.cards.indexOf(card) + 1}` : 'Add a Card';
         byId('save-card').textContent = card ? 'View Card' : 'Add Card';
         byId('delete-card').hidden = !card;
         dirty = false;
@@ -305,6 +304,7 @@
     }
     function renderEditorNavigation() {
         const position = editingId ? deck.cards.findIndex(card => card.id === editingId) : deck.cards.length;
+        byId('editor-title').textContent = editingId ? `Edit Card ${position + 1}` : 'Add a Card';
         byId('previous-card').disabled = position <= 0;
         byId('next-card').disabled = position < 0 || position >= deck.cards.length - 1;
     }
@@ -318,12 +318,60 @@
     }
     byId('previous-card').addEventListener('click', () => moveEditor(-1));
     byId('next-card').addEventListener('click', () => moveEditor(1));
+    const cardList = byId('card-list');
+    function reorderCard(from, to, keyboard = false) {
+        if (from === to || !deck.cards[to]) return;
+        const [card] = deck.cards.splice(from, 1);
+        deck.cards.splice(to, 0, card);
+        renderList();
+        persist();
+        const row = cardList.children[to];
+        if (keyboard) row.querySelector('button').focus({preventScroll:true});
+        row.scrollIntoView({block:'nearest'});
+        byId('move-status').textContent = `Moved card ${from + 1} to position ${to + 1}.`;
+    }
+    function startCardDrag(event, from) {
+        if (!event.isPrimary || event.button !== 0) return;
+        event.preventDefault();
+        const handle = event.currentTarget, source = handle.parentElement;
+        const rows = Array.from(cardList.children);
+        let y = event.clientY, target = from, frame;
+        handle.setPointerCapture(event.pointerId);
+        source.classList.add('moving');
+        function updateTarget() {
+            const bounds = cardList.getBoundingClientRect();
+            const top = Math.max(0, bounds.top), bottom = Math.min(innerHeight, bounds.bottom);
+            const speed = y < top + 24 ? -8 : y > bottom - 24 ? 8 : 0;
+            const before = cardList.scrollTop;
+            cardList.scrollTop += speed;
+            rows[target].classList.remove('drop-before', 'drop-after');
+            while (target > 0 && y < rows[target].getBoundingClientRect().top - 4) target--;
+            while (target < rows.length - 1 && y > rows[target].getBoundingClientRect().bottom + 4) target++;
+            if (target !== from) rows[target].classList.add(target < from ? 'drop-before' : 'drop-after');
+            if (before !== cardList.scrollTop) frame = requestAnimationFrame(updateTarget);
+        }
+        function finish(e) {
+            if (e.pointerId !== event.pointerId) return;
+            cancelAnimationFrame(frame);
+            handle.onpointermove = handle.onpointerup = handle.onlostpointercapture = null;
+            source.classList.remove('moving');
+            rows[target].classList.remove('drop-before', 'drop-after');
+            if (e.type === 'pointerup' && source.isConnected) reorderCard(from, target);
+        }
+        handle.onpointermove = e => {
+            if (e.pointerId !== event.pointerId) return;
+            y = e.clientY;
+            cancelAnimationFrame(frame);
+            updateTarget();
+        };
+        handle.onpointerup = handle.onlostpointercapture = finish;
+    }
     function renderList() {
         renderEditorNavigation();
         renderReusablePictures();
         byId('card-count').textContent = deck.cards.length;
         byId('empty-list').hidden = deck.cards.length > 0;
-        byId('card-list').replaceChildren(...deck.cards.map((card, number) => {
+        cardList.replaceChildren(...deck.cards.map((card, number) => {
             const li = make('li'), button = make('button');
             button.type = 'button';
             if (card.id === editingId) button.setAttribute('aria-current', 'true');
@@ -333,6 +381,20 @@
             button.addEventListener('click', () => {
                 if (commitEditor()) {openEditor(deck.cards.find(value => value.id === card.id)); persist();}
             });
+            if (deck.cards.length > 1) {
+                const handle = make('span', 'card-grip', '⠿');
+                handle.title = 'Drag to move card';
+                handle.setAttribute('aria-hidden', 'true');
+                handle.addEventListener('pointerdown', event => startCardDrag(event, number));
+                li.append(handle);
+                button.title = 'Use Alt + Up or Down to move this card';
+                button.setAttribute('aria-keyshortcuts', 'Alt+ArrowUp Alt+ArrowDown');
+                button.addEventListener('keydown', event => {
+                    if (!event.altKey || !['ArrowUp','ArrowDown'].includes(event.key)) return;
+                    event.preventDefault();
+                    reorderCard(number, number + (event.key === 'ArrowUp' ? -1 : 1), true);
+                });
+            }
             li.append(button);
             return li;
         }));
@@ -362,7 +424,6 @@
         if (reviewCardId) reviewCardId = card.id;
         dirty = false;
         byId('save-card').textContent = 'View Card';
-        byId('editor-title').textContent = `Edit Card ${deck.cards.indexOf(card) + 1}`;
         byId('delete-card').hidden = false;
         renderList();
         persist();

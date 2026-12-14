@@ -40,7 +40,27 @@ const server=http.createServer((req,res)=>{
  const hebrewFirst='וַיֵּצֵא — he left.', englishFirst='Translation: הוּא יָצָא';
  deck.cards[1].answer=hebrewFirst+'\n'+englishFirst;
  await page.locator('#draft-file').setInputFiles({name:'cards.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(deck))});
+ await page.locator('#confirm-dialog').getByRole('button',{name:'Continue'}).click();
  await page.waitForFunction(()=>document.querySelector('#card-count').textContent==='3');
+ const grips=page.locator('#card-list .card-grip'),questions=page.locator('#card-list .list-question');
+ await page.locator('#answer').fill('Unfinished answer');
+ await grips.first().dragTo(grips.last());
+ assert.deepEqual(await questions.allTextContents(),['Question 2','Question 3','Question 1']);
+ assert.equal(await page.locator('#editor-title').innerText(),'Edit Card 3');
+ assert(await page.locator('#next-card').isDisabled());
+ assert.equal(await page.locator('#answer').innerText(),'Unfinished answer');
+ const savedOrder=await page.evaluate(()=>new Promise(resolve=>{
+  const req=indexedDB.open('penina-knowledge-builder',1);
+  req.onsuccess=()=>{const get=req.result.transaction('drafts').objectStore('drafts').get('current');get.onsuccess=()=>resolve(get.result.deck.cards.map(card=>card.id));};
+ }));
+ assert.deepEqual(savedOrder,['c2','c3','c1']);
+ await grips.last().dragTo(grips.first());
+ assert.deepEqual(await questions.allTextContents(),['Question 1','Question 2','Question 3']);
+ await page.locator('#card-list button').first().press('Alt+ArrowDown');
+ assert.equal(await page.locator('#editor-title').innerText(),'Edit Card 2');
+ await page.keyboard.press('Alt+ArrowUp');
+ assert.equal(await page.locator('#editor-title').innerText(),'Edit Card 1');
+ await page.locator('#answer').fill('Answer 1');
  assert.deepEqual(await page.locator('#card-form .form-actions button').evaluateAll(nodes=>nodes.map(n=>n.id)),['save-card','previous-card','next-card','delete-card']);
  assert(await page.locator('#previous-card').isDisabled());assert(!(await page.locator('#next-card').isDisabled()));
  await page.locator('#question').fill('Changed question');await page.locator('#next-card').click();assert.equal(await page.locator('#question').innerText(),'Question 2');

@@ -86,11 +86,18 @@
                     const svg = parent.querySelectorAll('.picture-arrow')[parent.querySelectorAll('.picture-arrow').length - 1];
                     const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
                     for (const [name, value] of Object.entries({x1: `${target.tail.x * 100}%`, y1: `${target.tail.y * 100}%`,
-                        x2: `${target.x * 100}%`, y2: `${target.y * 100}%`, stroke: 'transparent', 'stroke-width': '18',
+                        x2: `${target.x * 100}%`, y2: `${target.y * 100}%`, stroke: 'transparent', 'stroke-width': '18', 'stroke-linecap': 'round',
                         class: 'arrow-move-line', tabindex: '0', role: 'button', 'aria-label': `Move whole arrow ${letter}`})) line.setAttribute(name, value);
                     line.dataset.move = i; line.dataset.end = 'whole';
                     svg.setAttribute('role', 'group');
                     svg.append(line);
+                    // Leave the line and letter clickable when the editing handles are hidden.
+                    const badge = svg.nextElementSibling;
+                    badge.dataset.move = i;
+                    badge.style.pointerEvents = 'auto';
+                    badge.style.touchAction = 'none';
+                    badge.style.cursor = 'grab';
+                    if (i !== selected) return;
                     for (const end of ['tip', 'tail']) {
                         const point = end === 'tail' ? target.tail : target;
                         const handle = make('span', 'arrow-drag-handle');
@@ -745,11 +752,23 @@
         const control = id => byId(answer ? 'answer-' + id : id);
         const editableTargets = () => answer ? picture?.answerTargets || [] : pictureTargets(picture);
         let activeTarget = 0, previous;
+        const markerSurface = control('target-surface');
+        // Hide the grips without changing the selected marker or rebuilding the
+        // surface under the pointer. The outline remains a drag target.
+        function showMarkerHandles() {
+            markerSurface.classList.toggle('hide-marker-handles', false);
+        }
+        document.addEventListener('pointerdown', event => {
+            if (event.button !== 0 || !editableTargets().length) return;
+            const marker = event.target.closest('[data-move], [data-resize]');
+            if (!marker || !markerSurface.contains(marker)) markerSurface.classList.add('hide-marker-handles');
+        }, true);
         function render() {
             const surface = control('target-surface');
             surface.replaceChildren();
             if (previous !== picture) {
                 previous = picture;
+                showMarkerHandles();
                 activeTarget = 0;
                 control('arrow-end').value = 'tip';
             }
@@ -826,6 +845,7 @@
             control('enlarge-editor-picture').focus({preventScroll: true});
         });
         control('target-select').addEventListener('change', event => {
+            showMarkerHandles();
             activeTarget = Number(event.target.value);
             control('arrow-end').value = 'tip';
             render();
@@ -889,11 +909,12 @@
             const handle = event.target.closest('[data-resize]');
             const mover = event.target.closest('[data-move]');
             if (!handle && !mover) return;
+            showMarkerHandles();
             if (!handle) {
                 event.preventDefault();
                 const surface = control('target-surface'), box = surface.querySelector('img').getBoundingClientRect();
                 activeTarget = Number(mover.dataset.move);
-                const end = mover.dataset.end || 'tip';
+                const end = mover.dataset.end || (mover.classList.contains('arrow-label') ? 'tail' : 'tip');
                 control('arrow-end').value = end;
                 const marker = editableTargets()[activeTarget];
                 moveDrag = {id: event.pointerId, end, marker, box, x: event.clientX, y: event.clientY};
@@ -934,6 +955,7 @@
 
         });
         control('target-surface').addEventListener('keydown', event => {
+            if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Enter',' '].includes(event.key)) showMarkerHandles();
             const mover = event.target.closest('[data-move]');
             if (mover) {activeTarget = Number(mover.dataset.move); control('arrow-end').value = mover.dataset.end || 'tip';}
             const handle = event.target.closest('[data-resize]');
@@ -970,6 +992,7 @@
         function addTarget(arrow = false, rectangle = false) {
             const targets = editableTargets().map(target => ({...target}));
             if (!picture || targets.length >= 5) return;
+            showMarkerHandles();
             activeTarget = targets.length;
             const positions = [[.5,.5],[.7,.5],[.3,.5],[.5,.3],[.5,.7],[.7,.3],[.3,.7],[.3,.3],[.7,.7],[.6,.6]];
             const occupied = pictureTargets(pictureForSide(picture, answer));

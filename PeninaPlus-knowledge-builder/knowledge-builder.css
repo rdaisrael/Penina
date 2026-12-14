@@ -122,3 +122,5 @@ dialog{border:1px solid var(--line);border-radius:14px;padding:20px;color:var(--
 #answer-target-surface .arrow-drag-handle[data-end=tip]{background:#d9232344}
 #answer-target-surface .shape-resize-handle:not(.corner-cut-handle){background:#b42318;box-shadow:0 0 0 1px #b42318}
 #answer-target-surface .corner-cut-handle{border-color:#b42318}
+.target-surface.hide-marker-handles :is(.shape-resize-handle,.arrow-drag-handle){display:none}
+.target-surface.hide-marker-handles .selected-target{outline:none}

@@ -99,6 +99,8 @@ const server = http.createServer((req, res) => {
         }
         const originalTarget=(await readSaved()).editor.picture.target;
         await page.locator('#target-surface img').click({position:{x:15,y:15}});
+        const circleGrip = page.locator('#target-surface [data-resize="e"]');
+        assert(await circleGrip.isHidden());
         assert.deepEqual((await readSaved()).editor.picture.target,originalTarget,'empty clicks do not relocate targets');
         await dragMarker('#target-surface .movable-marker',.6,.45);
         assert(Math.abs((await readSaved()).editor.picture.target.x-.6)<.01);
@@ -108,6 +110,9 @@ const server = http.createServer((req, res) => {
         assert.equal(await page.locator('#picture-editor-dialog #add-rectangle').count(),1);
         const enlargedImage = await page.locator('#target-surface img').boundingBox();
         assert(Math.abs(enlargedImage.width-originalImage.width*2)<1);
+        assert(await circleGrip.isHidden());
+        await page.locator('#target-surface .movable-marker').click();
+        assert(await circleGrip.isVisible());
         await dragHandle('e', 40, 0);
         const circle = (await readSaved()).editor.picture.target;
         assert(circle.width > .05, JSON.stringify(circle));
@@ -123,6 +128,12 @@ const server = http.createServer((req, res) => {
         await dragMarker('#target-surface .movable-marker[data-move="1"]',.65,.45);
         assert(Math.abs((await readSaved()).editor.picture.targets[1].x-.65)<.01);
         const before = (await readSaved()).editor.picture.targets[1];
+        const grips = page.locator('#target-surface .rectangle-marker [data-resize]:visible');
+        await page.locator('#target-surface img').click({position:{x:10,y:10}});
+        assert.equal(await grips.count(),0);
+        await page.locator('#target-surface .rectangle-marker').click();
+        assert.equal(await grips.count(),12);
+        assert.deepEqual((await readSaved()).editor.picture.targets[1],before);
         await dragHandle('e', 25, 0);
         let rectangle = (await readSaved()).editor.picture.targets[1];
         assert.equal(await page.locator('#target-surface [data-resize]').count(),12);
@@ -158,9 +169,21 @@ const server = http.createServer((req, res) => {
         assert.equal(rectangle.cuts[1][0],shaped.cuts[1][0]);
         const outline = await page.locator('#target-surface .cut-marker polygon').first().getAttribute('points');
         assert(outline.includes('100,'));
+        await page.locator('#question').click();
+        assert.equal(await grips.count(),0);
+        await page.locator('#target-surface .cut-marker').click({position:{x:10,y:10}});
+        assert.equal(await grips.count(),12);
+        assert.deepEqual((await readSaved()).editor.picture.targets[1],rectangle);
 
         await page.locator('#add-arrow').click();
         const initialArrow=(await readSaved()).editor.picture.targets[2];
+        const endpoints = page.locator('#target-surface .arrow-drag-handle:visible');
+        assert.equal(await endpoints.count(),2);
+        await page.locator('#question').click();
+        assert.equal(await endpoints.count(),0);
+        await page.locator('#target-surface .arrow-move-line').click();
+        assert.equal(await endpoints.count(),2);
+        assert.deepEqual((await readSaved()).editor.picture.targets[2],initialArrow);
         for (const [x,y] of [[.96,.5],[.5,.04],[.5,.96]]) {
             await dragMarker('#target-surface [data-move="2"][data-end="tail"]',x,y);
             const endpoint=(await readSaved()).editor.picture.targets[2].tail;
@@ -217,6 +240,10 @@ const server = http.createServer((req, res) => {
         await page.locator('#answer-enlarge-editor-picture').click();
         await page.locator('#picture-editor-dialog #answer-add-rectangle').click();
         assert.equal(await answerSurface.locator('[data-resize]').count(),12);
+        await page.locator('#picture-editor-heading').click();
+        assert.equal(await answerSurface.locator('[data-resize]:visible').count(),0);
+        await answerSurface.locator('.rectangle-marker.movable-marker').click();
+        assert.equal(await answerSurface.locator('[data-resize]:visible').count(),12);
         await page.locator('#answer-remove-target').click();
         await page.locator('#close-picture-editor').click();
         await answerEditor.locator('#answer-add-arrow').waitFor({state:'visible'});
@@ -301,6 +328,7 @@ const server = http.createServer((req, res) => {
         const mobileImage = await page.locator('#target-surface img').boundingBox();
         await page.locator('#enlarge-editor-picture').click();
         assert(Math.abs((await page.locator('#target-surface img').boundingBox()).width-mobileImage.width*2)<1);
+        await page.locator('#target-surface .cut-marker').click({position:{x:12,y:12}});
         await dragHandle('se', 10, 10);
         assert(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1));
         await page.keyboard.press('Escape');
@@ -311,6 +339,9 @@ const server = http.createServer((req, res) => {
         assert(await page.locator('#picture-editor-dialog').isVisible());
         await page.locator('#close-picture-editor').click();
         await page.locator('#picture-editor #target-surface img').waitFor({state:'visible'});
+        assert.equal(await answerSurface.locator('.arrow-drag-handle:visible').count(),0);
+        await answerSurface.locator('.arrow-label[data-move]').click();
+        assert.equal(await answerSurface.locator('.arrow-drag-handle:visible').count(),2);
         await dragMarker('#answer-target-surface [data-end="tail"]',.45,1);
         await page.locator('nav [data-stage="study"]').click();
         await page.locator('#flashcard').press('Space');

@@ -461,7 +461,7 @@
                             } else if (target.type === 'rectangle') ctx.rect(x-rx,y-ry,rx*2,ry*2);
                             else ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);
                             ctx.strokeStyle='#d92323';ctx.lineWidth=3;ctx.stroke();
-                            if(targets.length>1){ctx.fillStyle='#b42318';ctx.font='bold 12px Arial';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText('ABCDE'[i],x+rx+7,y);}
+                            if(targets.length>1){ctx.fillStyle='#b42318';ctx.font='bold 16px Arial';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText('ABCDE'[i],x+rx+7,y);}
                         });
                         const id = workbook.addImage({base64:canvas.toDataURL('image/png'),extension:'png'});
                         const scale = Math.min(155/canvas.width,145/canvas.height);

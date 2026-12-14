@@ -292,6 +292,8 @@ const server = http.createServer((req, res) => {
         assert((await page.locator('#card-content img').boundingBox()).width>450);
         await page.locator('#study-stage [data-stage="print"]').click();
         assert.equal(await page.locator('#print-pages .paper-sheet').last().locator('.picture-arrow').count(),2);
+        assert.deepEqual(await page.locator('#print-pages :is(.target-letter,.arrow-label)').evaluateAll(
+            labels => [...new Set(labels.map(label => getComputedStyle(label).fontSize))]), ['16px']);
         assert(Math.abs(await page.locator('#print-pages .target-marker').nth(1).evaluate(el=>parseFloat(el.style.height))-rectangle.height*100)<.001);
         assert.equal(await page.locator('#print-pages .cut-marker polygon').first().getAttribute('points'),outline);
         studentHtml=require('../lib/knowledge-publication').makeStudentApp(saved);
@@ -300,6 +302,8 @@ const server = http.createServer((req, res) => {
         await student.goto(origin+'/student.html');
         assert.equal(await student.locator('#card-content .target-marker').nth(1).evaluate(el=>el.style.borderRadius),'0px');
         assert.equal(await student.locator('#card-content .arrow-label').textContent(),'C');
+        assert.deepEqual(await student.locator('#card-content :is(.target-letter,.arrow-label)').evaluateAll(
+            labels => [...new Set(labels.map(label => getComputedStyle(label).fontSize))]), ['16px']);
         assert(Math.abs(await student.locator('#card-content .arrow-label').evaluate(el=>parseFloat(el.style.left))-arrow.tail.x*100)<.001);
         assert.equal(await student.locator('#card-content .cut-marker polygon').first().getAttribute('points'),outline);
         await checkCaption(student);

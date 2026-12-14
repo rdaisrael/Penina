@@ -298,7 +298,7 @@
         label = /^[A-J]$/.test(label) ? label : '';
         const ink = target.locked ? '#0056b3' : '#b42318';
         const cssClass = className === 'live-picture-target' ? className : 'study-picture-target';
-        const letter = label && `<span aria-hidden="true" style="position:absolute;left:calc(100% + 5px);top:50%;transform:translateY(-50%);background:white;color:${ink};font:700 12px/1 Arial,sans-serif">${label}</span>`;
+        const letter = label && `<span aria-hidden="true" style="position:absolute;left:calc(100% + 5px);top:50%;transform:translateY(-50%);background:white;color:${ink};font:700 16px/1 Arial,sans-serif">${label}</span>`;
         const shaped = target.type === 'rectangle' && target.cuts && validCuts(target.cuts);
         return `<span class="${cssClass}" role="img" aria-label="${label ? 'Target '+label : 'Marked location'}" style="position:absolute;box-sizing:border-box;left:${target.x*100}%;top:${target.y*100}%;transform:translate(-50%,-50%);color:${ink};background:transparent;border:2px solid ${ink};border-radius:${target.type === 'rectangle' ? '0' : '50%'};box-shadow:0 0 0 1px white;font:900 22px/1 system-ui;display:grid;place-items:center;width:${target.width ? target.width*100+'%' : '26px'};height:${target.height ? target.height*100+'%' : '26px'};pointer-events:none;${shaped ? 'border:none;box-shadow:none' : ''}">${shaped ? rectangleOutline(target.cuts, target.locked) : ''}${letter}</span>`;
     }
@@ -345,7 +345,7 @@
                 const group = `<g class="study-picture-target" role="img" aria-label="${label ? 'Target '+label : 'Marked location'}">
                     <circle cx="${x}" cy="${y}" r="21" fill="none" stroke="white" stroke-width="14"/>
                     <circle cx="${x}" cy="${y}" r="21" fill="none" stroke="${target.locked ? '#0056b3' : '#c91f1f'}" stroke-width="8"/>
-                    ${label ? `<text x="${x}" y="${y}" dx="33" dy="5" font-family="Arial,sans-serif" font-size="15" font-weight="bold" fill="${target.locked ? '#0056b3' : '#a71818'}" stroke="white" stroke-width="3" paint-order="stroke">${label}</text>` : ''}
+                    ${label ? `<text x="${x}" y="${y}" dx="33" dy="5" font-family="Arial,sans-serif" font-size="16" font-weight="bold" fill="${target.locked ? '#0056b3' : '#a71818'}" stroke="white" stroke-width="3" paint-order="stroke">${label}</text>` : ''}
                 </g>`;
                 rings.insertAdjacentHTML('beforeend',group);
             });

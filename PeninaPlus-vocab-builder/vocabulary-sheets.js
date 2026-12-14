@@ -1,7 +1,7 @@
 (function () {
     'use strict';
     const {pictureMarkup} = require('./offline-study-cards');
-    const {drawPictureArrow, normalizeTextFormat, formattedTextHTML} = require('../PeninaPlus-knowledge-builder/cards');
+    const {compactPictures, drawPictureArrow, normalizeTextFormat, formattedTextHTML} = require('../PeninaPlus-knowledge-builder/cards');
     const escapeHtml = value => String(value || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const displayValue = value => String(value === undefined || value === null ? '' : value).trim().toLowerCase() === 'n' ? '' : String(value || '');
 
@@ -222,10 +222,10 @@
         return pages;
     }
 
-    function renderTable(cards, options = {}) {
+    function renderTable(cards, options = {}, embedded = false) {
         if(options.kind === 'knowledge') {
             const text=(card,field)=>'<p dir="auto">'+formattedTextHTML(card[field],card.textFormatting?.[field])+'</p>';
-            const rows=cards.map(card=>'<tr><td>'+text(card,'question')+pictureMarkup(card.picture,240)+'</td><td>'+text(card,'answer')+'</td>'+(options.context!==false?'<td>'+text(card,'additionalInformation')+'</td>':'')+'</tr>').join('');
+            const rows=cards.map((card,i)=>'<tr><td>'+text(card,'question')+pictureMarkup(card.picture,240,embedded ? i : undefined)+'</td><td>'+text(card,'answer')+'</td>'+(options.context!==false?'<td>'+text(card,'additionalInformation')+'</td>':'')+'</tr>').join('');
             const columns=options.context===false?[46,54]:[38,28,34];
             return '<table><colgroup>'+columns.map(width=>'<col style="width:'+width+'%">').join('')+'</colgroup><thead><tr><th scope="col">Question</th><th scope="col">Answer</th>'+(options.context!==false?'<th scope="col">Additional Information</th>':'')+'</tr></thead><tbody>'+rows+'</tbody></table>';
         }
@@ -252,6 +252,15 @@
         const status = document.getElementById('status');
         const print = document.getElementById('print');
         const download = document.getElementById('download');
+        const data = JSON.parse(document.getElementById('peninaSheetData').textContent);
+        if (data.options?.kind === 'knowledge') {
+            for (const {picture} of data.cards) {
+                if (Number.isInteger(picture?.src)) picture.src = data.cards[picture.src].picture.src;
+            }
+            for (const image of document.querySelectorAll('img[data-sheet-index]')) {
+                image.src = data.cards[image.dataset.sheetIndex].picture.src;
+            }
+        }
         const printSheet = async () => {
             try {
                 if (document.fonts) await document.fonts.ready;
@@ -274,7 +283,6 @@
                     });
                 }
                 if (document.fonts) await document.fonts.ready;
-                const data = JSON.parse(document.getElementById('peninaSheetData').textContent);
                 const images = new Map();
                 await Promise.all((data.cards || []).filter(card=>card.picture).map(async card=>{
                     const image=new Image();image.src=card.picture.src;await image.decode();images.set(card.picture.src,image);
@@ -303,7 +311,8 @@
     }
 
     function makeSheet(title, cards, options = {}) {
-        const data = JSON.stringify({ title, cards, options }).replace(/</g, '\\u003c');
+        const payload = {title, cards, options};
+        const data = JSON.stringify(options.kind === 'knowledge' ? compactPictures(payload) : payload).replace(/</g, '\\u003c');
         const fontSize = Math.max(10, Math.min(24, Number(options.fontSize) || 14));
         return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)} — ${options.kind === 'knowledge' ? 'Knowledge' : 'Vocabulary'} Sheets</title>
 <style>
@@ -316,7 +325,7 @@ table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px so
 @media print{html,body{margin:0;background:white}.toolbar{display:none!important}.sheet{max-width:none;width:100%;padding:0;margin:0}thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}h1{break-after:avoid}table{overflow:visible}th{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 </style></head><body>
 <div class="toolbar"><button id="print" class="primary" type="button">Print Sheets</button><button id="download" type="button">Download Sheets (PDF)</button><p id="status" role="status">Use Print Sheets, then adjust Scale in your browser’s print dialog.</p></div>
-<main class="sheet"><h1>${escapeHtml(title)}</h1>${renderTable(cards, options)}<footer>Generated with Penina-Hebrew Suite</footer></main>
+<main class="sheet"><h1>${escapeHtml(title)}</h1>${renderTable(cards, options, true)}<footer>Generated with Penina-Hebrew Suite</footer></main>
 <script id="peninaSheetData" type="application/json">${data}</script><script>(() => { ${drawPictureArrow.toString()}; ${normalizeTextFormat.toString()} const displayValue = ${displayValue.toString()}; const textRuns = ${textRuns.toString()}; const sanitizeCards = ${sanitizeCards.toString()}; const renderPages = ${renderPages.toString()}; return (${start.toString()})(); })();</script></body></html>`;
     }
     if (typeof module !== 'undefined' && module.exports) module.exports = { makeSheet, renderTable, renderPages };

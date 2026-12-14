@@ -1,7 +1,7 @@
 /* Teacher practice/share tools and the student practice view. */
 (() => {
     'use strict';
-    const {validChoices, practiceCards, choiceKey, binaryDistractor, distractorSlots, planDistractors, formattedTextHTML, fitCardLines, pictureTargets, rectanglePoints, drawPictureArrow} = window.PeninaKnowledgeCards;
+    const {compactPictures, PUBLISH_BYTES, validChoices, practiceCards, choiceKey, binaryDistractor, distractorSlots, planDistractors, formattedTextHTML, fitCardLines, pictureTargets, rectanglePoints, drawPictureArrow} = window.PeninaKnowledgeCards;
     const byId = id => document.getElementById(id);
     const make = (tag, className, text) => {
         const node = document.createElement(tag); if (className) node.className = className;
@@ -9,6 +9,41 @@
     };
     const safePageUrl = url => typeof url === 'string' && /^\/(?!\/)/.test(url) ? url : null;
     const copy = value => JSON.parse(JSON.stringify(value));
+    async function reducePictures(body) {
+        const size = () => new Blob([JSON.stringify(body)]).size;
+        let bytes = size();
+        if (bytes <= PUBLISH_BYTES) return;
+        const pictures = body.deck.cards.map(card => card.picture)
+            .filter(pic => typeof pic?.src === 'string' && !pic.src.startsWith('data:image/gif'))
+            .map(pic => ({pic, original:pic.src}));
+        // Work from the originals on every pass. Stop as soon as the full request fits.
+        for (const [edge, quality] of [[2000,.9], [1500,.82], [1200,.72], [900,.65], [640,.6]]) {
+            pictures.sort((a,b) => b.pic.src.length - a.pic.src.length);
+            for (const {pic, original} of pictures) {
+                if (bytes <= PUBLISH_BYTES) break;
+                const image = new Image();
+                image.src = original;
+                try {await image.decode();} catch {continue;}
+                const scale = Math.min(1, edge / Math.max(image.naturalWidth, image.naturalHeight));
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+                canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = 'white';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+                const src = canvas.toDataURL('image/jpeg', quality);
+                canvas.width = canvas.height = 0;
+                if (src.startsWith('data:image/jpeg;base64,') && src.length < pic.src.length) {
+                    // Base64 is ASCII, so the difference in lengths is exact in bytes.
+                    bytes -= pic.src.length - src.length;
+                    pic.src = src;
+                }
+            }
+            if (bytes <= PUBLISH_BYTES && size() <= PUBLISH_BYTES) return;
+        }
+        throw Error(`After optimization this set is still ${(size()/1000000).toFixed(2)} MB. The limit is ${PUBLISH_BYTES/1000000} MB. Try smaller pictures or split the set. Your full draft is unchanged.`);
+    }
     async function request(url, body, signal) {
         const response = await fetch(url, {method: body ? 'POST' : 'GET', cache: 'no-store', credentials: 'same-origin',
             ...(body ? {headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : {}), signal});
@@ -369,14 +404,16 @@
         };
         byId('publish-knowledge').onclick = async () => {
             if (publishing) return;
-            const deck = copy(getDeck());
+            const deck = structuredClone(compactPictures(getDeck()));
             if (!deck.title.trim()) {status('publish-status', 'Enter a set title in Add & Edit Cards before publishing.', true); return;}
             const page = pages.find(page => page.id === byId('publish-card-grade').value);
             if (!page) return;
-            publishing = true; updatePageLinks(); status('publish-status', 'Publishing flashcards, the knowledge sheet, and saved practice activities…');
+            publishing = true; updatePageLinks();
             try {
                 const body = {kind: 'knowledge', action: 'publish', grade: page.id, deck};
-                if (new Blob([JSON.stringify(body)]).size > 3500000) throw Error('This set is too large to publish. Use smaller picture files or split it into smaller sets. You can still save your full draft.');
+                status('publish-status', 'Optimizing pictures for publishing…');
+                await reducePictures(body);
+                status('publish-status', 'Publishing flashcards, the knowledge sheet, and saved practice activities…');
                 const data = await request('/api/flashcard-sets', body);
                 status('publish-status', `“${deck.title}” was published to “${page.name}”. `);
                 if (safePageUrl(data.page?.url)) {const link = make('a', '', 'Open the class webpage →'); link.href = data.page.url; link.target = '_blank'; link.rel = 'noopener'; byId('publish-status').append(link);}

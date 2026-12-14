@@ -373,12 +373,28 @@
         }
         ctx.restore();
     }
+    const PUBLISH_BYTES = 3500000;
+    // In published sets, repeated picture sources point to the first card using them.
+    // Targets, margins and alternative text always belong to the individual card.
+    function compactPictures(deck) {
+        const first = new Map();
+        const cards = deck.cards.map((card, index) => {
+            const src = card.picture?.src;
+            if (!src) return card;
+            if (!first.has(src)) {
+                first.set(src, index);
+                return card;
+            }
+            return {...card, picture: {...card.picture, src:first.get(src)}};
+        });
+        return {...deck, cards};
+    }
     function normalizeDeck(input) {
         if (!input || input.format !== FORMAT || input.version !== 1 || !Array.isArray(input.cards)) {
             throw new Error('Choose a Penina Knowledge Builder draft.');
         }
         if (input.cards.length > 500) throw new Error('A set can contain up to 500 cards.');
-        const ids = new Set();
+        const ids = new Set(), sources = [];
         const cards = input.cards.map((card, i) => {
             if (!card || !text(card.question) || !text(card.answer)) throw new Error(`Card ${i + 1} needs a question and an answer.`);
             const id = text(card.id) || `card-${i + 1}`;
@@ -386,7 +402,9 @@
             ids.add(id);
             let picture = null;
             if (card.picture) {
-                if (!/^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/.test(card.picture.src || '')) {
+                const src = card.picture.src;
+                const reused = Number.isInteger(src) && src >= 0 && src < i && sources[src];
+                if (!reused && (typeof src !== 'string' || !/^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/.test(src))) {
                     throw new Error(`Card ${i + 1} has an unsupported picture. Use a PNG, JPEG, WebP, or GIF.`);
                 }
                 if (card.picture.targets !== undefined && (!Array.isArray(card.picture.targets) || card.picture.targets.length > 5)) {
@@ -398,7 +416,8 @@
                     }
                     return copyPictureTarget(target);
                 });
-                picture = {src: card.picture.src, alt: text(card.picture.alt), target: targets[0] || null,
+                if (!reused) sources[i] = src;
+                picture = {src: reused || src, alt: text(card.picture.alt), target: targets[0] || null,
                     ...(card.picture.hasMarkerMargin === true ? {hasMarkerMargin: true} : {}),
                     ...(targets.length > 1 ? {targets} : {})};
                 if (card.picture.answerTargets !== undefined) {
@@ -440,5 +459,5 @@
         }
         return pages;
     }
-    return {questionAutoDirection, normalizeTextFormat, formattedTextHTML, hebrewPhraseRanges, protectHebrew, fitCardLines, FORMAT, normalizeDeck, hasInformation, printSheets, choiceKey, validChoices, practiceCards, binaryDistractor, distractorSlots, planDistractors, answerLanguage, matchesAnswerWording, matchesDistractorLanguage, pictureForSide, pictureTargets, upgradeAnswerMarkers, validPictureTarget, copyPictureTarget, validCuts, rectanglePoints, rectangleOutline, arrowMarkup, targetMarkup, fullSizePictureButton, drawPictureArrow};
+    return {questionAutoDirection, normalizeTextFormat, formattedTextHTML, hebrewPhraseRanges, protectHebrew, fitCardLines, FORMAT, PUBLISH_BYTES, compactPictures, normalizeDeck, hasInformation, printSheets, choiceKey, validChoices, practiceCards, binaryDistractor, distractorSlots, planDistractors, answerLanguage, matchesAnswerWording, matchesDistractorLanguage, pictureForSide, pictureTargets, upgradeAnswerMarkers, validPictureTarget, copyPictureTarget, validCuts, rectanglePoints, rectangleOutline, arrowMarkup, targetMarkup, fullSizePictureButton, drawPictureArrow};
 });

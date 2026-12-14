@@ -158,3 +158,28 @@ test('knowledge PDF pages preserve long text, pictures and proportional markers'
     assert(table.includes('&lt;script&gt;'));assert(table.includes('>N</p>'));assert(!table.includes('<script>'));
     assert.throws(()=>renderPages(document,{...input,options}),/picture could not be loaded/);
 });
+
+test('shared pictures stay compact through storage, reopening, student cards and sheets',async()=>{
+    const {compactPictures}=require('../PeninaPlus-knowledge-builder/cards');
+    const h=harness(),input=deck(),first=input.cards[0];
+    input.cards.push({...first,id:'root',picture:{...first.picture,alt:'Root',target:{x:.7,y:.2}}});
+    const packed=compactPictures(input);
+    assert.equal(packed.cards[1].picture.src,0);
+    assert.deepEqual(normalizeDeck(packed),normalizeDeck(input));
+    const result=await h.call('POST',{action:'publish',grade:'class-a',deck:packed});
+    assert.equal(result.code,201);
+    const pathname=result.body.set.pathname;
+    const opened=await h.call('POST',{action:'open-published',grade:'class-a',pathname});
+    assert.deepEqual(normalizeDeck(opened.body.deck),normalizeDeck(input));
+    const student=await h.call('GET',{}, {grade:'class-a',view:pathname});
+    const sheet=await h.call('GET',{}, {grade:'class-a',view:pathname,sheet:'1'});
+    for(const content of [Array.from(h.records.values())[0].content,student.body,sheet.body]){
+        assert.equal(content.split(first.picture.src).length,2);
+    }
+    const {fromKnowledgeDeck}=require('../PeninaPlus-vocab-builder/offline-study-cards');
+    assert.deepEqual(fromKnowledgeDeck(opened.body.deck)[1].picture,normalizeDeck(input).cards[1].picture);
+    for(const bad of [-1,1,2,0.5,null]) {
+        packed.cards[1].picture.src=bad;
+        assert.throws(()=>normalizeDeck(packed),/unsupported picture/);
+    }
+});

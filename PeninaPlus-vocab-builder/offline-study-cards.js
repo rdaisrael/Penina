@@ -1,6 +1,6 @@
 (function () {
     'use strict';
-    const {arrowMarkup, validCuts, rectanglePoints, rectangleOutline, targetMarkup, pictureTargets, pictureForSide, fullSizePictureButton, normalizeTextFormat, formattedTextHTML, hebrewPhraseRanges, protectHebrew, fitCardLines} = typeof module !== 'undefined' && module.exports ? require('../PeninaPlus-knowledge-builder/cards') : window.PeninaKnowledgeCards;
+    const {normalizeDeck, arrowMarkup, validCuts, rectanglePoints, rectangleOutline, targetMarkup, pictureTargets, pictureForSide, fullSizePictureButton, normalizeTextFormat, formattedTextHTML, hebrewPhraseRanges, protectHebrew, fitCardLines} = typeof module !== 'undefined' && module.exports ? require('../PeninaPlus-knowledge-builder/cards') : window.PeninaKnowledgeCards;
 
     const fullscreenControl = typeof module !== 'undefined' && module.exports ? require('./game-fullscreen') : window.mountGameFullscreen;
 
@@ -41,16 +41,18 @@
         outer.append(frame);node.append(outer);
     }
 
-    function pictureMarkup(picture, maxHeight = 160) {
+    function pictureMarkup(picture, maxHeight = 160, sheetIndex) {
         if (!picture || !/^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/.test(picture.src || '')) return '';
         const targets=(Array.isArray(picture.targets)?picture.targets:picture.target?[picture.target]:[]).slice(0,10).filter(target=>target&&[target.x,target.y].every(value=>Number.isFinite(value)&&value>=0&&value<=1));
+        const source = Number.isInteger(sheetIndex) ? 'data-sheet-index="'+sheetIndex+'"' : 'src="'+escapeHtml(picture.src)+'"';
         const marker=targets.map((target,i)=>target.type==='arrow'?arrowMarkup(target,targets.length>1?'ABCDEFGHIJ'[i]:''):targetMarkup(target,targets.length>1?'ABCDEFGHIJ'[i]:'')).join('');
-        return '<span class="study-picture" style="display:block;margin:8px auto;text-align:center;line-height:0;padding:'+(targets.length?'20px 40px':'0')+'"><span style="display:inline-block;position:relative;max-width:100%;line-height:0"><img src="'+escapeHtml(picture.src)+'" alt="'+escapeHtml(picture.alt || 'Question picture')+'" style="display:block;max-width:100%;max-height:'+maxHeight+'px;width:auto;height:auto;margin:auto">'+marker+'</span></span>';
+        return '<span class="study-picture" style="display:block;margin:8px auto;text-align:center;line-height:0;padding:'+(targets.length?'20px 40px':'0')+'"><span style="display:inline-block;position:relative;max-width:100%;line-height:0"><img '+source+' alt="'+escapeHtml(picture.alt || 'Question picture')+'" style="display:block;max-width:100%;max-height:'+maxHeight+'px;width:auto;height:auto;margin:auto">'+marker+'</span></span>';
     }
 
     // Keep the original knowledge fields alongside the shared study/game fields.
     function fromKnowledgeDeck(deck, pathname = '') {
         if (deck?.format !== 'penina-knowledge-cards' || deck.version !== 1 || !Array.isArray(deck.cards)) throw new Error('One selected knowledge set could not be read.');
+        if (deck.cards.some(card => Number.isInteger(card.picture?.src))) deck = normalizeDeck(deck);
         return deck.cards.map((card,index) => ({
             ...card, n:index+1, kind:'knowledge', sourceId:pathname+'#'+card.id,
             term:card.question, english:card.answer, hebrew:card.answer,

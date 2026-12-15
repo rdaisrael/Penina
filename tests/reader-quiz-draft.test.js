@@ -35,3 +35,38 @@ test('drafts reject missing recordings, questions, stale sections and builder si
  assert.throws(()=>build({...args,mode:'entire',recordings:recordings.slice(0,1),story:'X'.repeat(10001),worksheet:{...worksheet,placement:'end'}}),/too long/);
  assert.throws(()=>build({...args,worksheet:{...worksheet,worksheet:{questions:Array.from({length:100},()=>({text:'Question',section:0}))}},recordings:recordings.slice(0,1)}),/up to 100/);
 });
+
+test('Reader footnotes follow section boundaries and the selected placement and display',()=>{
+ const sections=['ספר ספר','בית','ספר ילד'];
+ const story='כותרת\n'+sections.join('\n');
+ const note=(id,word,translation)=>({id,word,translation});
+ const footnotes={display:'first',placement:'page',words:[1,2,2,3,2,4].map(noteId=>({noteId})),
+  notes:[note(1,'כותרת','title'),note(2,'ספר','book'),note(3,'בית','house'),note(4,'ילד','child')]};
+ const worksheet={lang:'Hebrew',placement:'sections',sections,worksheet:{questions:[
+  {text:'איפה הספר?',section:2,noteIds:[1,null]},{text:'מי?',section:3}
+ ],notes:[note(1,'איפה','where')]}};
+ const args={story,worksheet,mode:'section',answerType:'recording',recordings,footnotes};
+ const draft=build(args);
+ const [first,question,last]=model.publicQuestions(model.validateQuiz(draft,true));
+ assert.match(first.content,/^ספר\[1\] ספר\n\nבית\[2\]/);
+ assert.match(first.content,/1\. ספר — book/);
+ assert.match(first.content,/3\. איפה — where/);
+ assert.equal(question.prompt,'איפה[3] הספר?');
+ assert.doesNotMatch(first.content,/title|child/);
+ assert.match(last.content,/^ספר\[1\] ילד\[2\]/);
+ assert.match(last.content,/2\. ילד — child/);
+ assert.doesNotMatch(last.content,/house|where/);
+ const end=build({...args,footnotes:{...footnotes,placement:'end',display:'all'}}).questions;
+ assert.match(end[0].content,/^ספר\[1\] ספר\[1\]/);
+ assert.doesNotMatch(end[0].content,/Footnotes/);
+ assert.match(end[2].content,/^ספר\[1\] ילד\[4\]/);
+ assert.match(end[2].content,/2\. בית — house/);
+ assert.equal(end[2].content.match(/book/g).length,1);
+ const entire=build({...args,mode:'entire',recordings:recordings.slice(0,1)}).questions[0];
+ assert.match(entire.content,/^כותרת\[1\]/);
+ assert.match(entire.content,/1\. כותרת — title/);
+ assert.equal(entire.content.match(/Footnotes/g).length,1);
+ const hidden=build({...args,footnotes:{...footnotes,display:'none'}}).questions;
+ assert.equal(hidden[0].content,sections.slice(0,2).join('\n\n'));
+ assert.equal(hidden[1].prompt,'איפה הספר?');
+});

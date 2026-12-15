@@ -87,6 +87,26 @@ const QuizRecording=(()=>{
             }
         },true);
     }
+    async function checkSound(blob){
+        // Inspect the encoded take, not just the microphone stream. A silent
+        // file can have a valid header, duration and nonzero byte count.
+        const Decoder=window.OfflineAudioContext || window.webkitOfflineAudioContext;
+        if(!Decoder)return;
+        let decoded;
+        try{
+            const decoder=new Decoder(1,1,16000);
+            decoded=await decoder.decodeAudioData(await blob.arrayBuffer());
+        }catch{
+            // Some browsers play containers their Web Audio decoder cannot
+            // read. Keep those answers available for playback and download.
+            return;
+        }
+        for(let channel=0;channel<decoded.numberOfChannels;channel++){
+            const samples=decoded.getChannelData(channel);
+            for(let i=0;i<samples.length;i++)if(Math.abs(samples[i])>0.0001)return;
+        }
+        throw Error('No sound was detected. Check your microphone or headset, then record your answer again.');
+    }
     function bind({root,request,session,canEdit,changed}){
         const memory=new Map(),uploads=new Map(),errors=new Map(),previousSaved=new Map();
         let active=null,acquiring=false,finishing=null,reverting=false,closed=false;
@@ -162,7 +182,11 @@ const QuizRecording=(()=>{
                 errors.set(recording.index,error);say(recording.index,error.message+(fallback?' You can use your previous saved recording.':''));throw error;
             }
             let audio;
-            try{audio=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error('The recording could not be read. Record again.'));reader.readAsDataURL(data);});}
+            say(recording.index,'Checking recording…');
+            try{
+                await checkSound(data);
+                audio=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error('The recording could not be read. Record again.'));reader.readAsDataURL(data);});
+            }
             catch(error){errors.set(recording.index,error);say(recording.index,error.message+(fallback?' You can use your previous saved recording.':''));throw error;}
             const reference='recording:'+Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
             const value={audio,durationMs:Math.min(recording.limitMs,Math.max(1,recording.stopped-recording.started)),...(fallback?{previous:fallback}:{})};
@@ -202,13 +226,15 @@ const QuizRecording=(()=>{
             acquiring=true;refresh();say(index,'Allow microphone access to begin recording.');
             let stream;
             try{
+                // Release teacher playback before the device switches to microphone input.
+                root.querySelectorAll('audio').forEach(audio=>audio.pause());
                 stream=await navigator.mediaDevices.getUserMedia({audio:true});
                 if(closed || !canEdit(index)) {stream.getTracks().forEach(track=>track.stop());return;}
-                const mimeType=['audio/mp4;codecs=mp4a.40.2','audio/webm;codecs=opus','audio/mp4','audio/webm','audio/ogg;codecs=opus'].find(type=>MediaRecorder.isTypeSupported(type));
+                const mimeType=['audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus','audio/webm','audio/mp4;codecs=mp4a.40.2'].find(type=>MediaRecorder.isTypeSupported(type));
                 if(!mimeType)throw Error('This browser cannot record a supported audio format. Try another browser.');
                 const minutes=Number(box(index).dataset.recordingMinutes),limitMs=minutes*60000;
                 if(!settings.validStoredMinutes(minutes))throw Error('This question has an invalid recording time limit. Reload the quiz.');
-                const recorder=new MediaRecorder(stream,{mimeType,audioBitsPerSecond:48000}),recording={index,stream,recorder,mimeType,chunks:[],started:Date.now(),size:0,limitMs};
+                const recorder=new MediaRecorder(stream,{mimeType,audioBitsPerSecond:64000}),recording={index,stream,recorder,mimeType,chunks:[],started:Date.now(),size:0,limitMs};
                 let resolveDone;recording.done=new Promise(resolve=>{resolveDone=resolve;});
                 recorder.ondataavailable=event=>{if(event.data.size){recording.chunks.push(event.data);recording.size+=event.data.size;if(recording.size>MAX_BYTES && recorder.state!=='inactive')recorder.stop();}};
                 recorder.onerror=()=>{recording.error=Error('Microphone recording was interrupted. Record your answer again.');if(recorder.state!=='inactive')recorder.stop();};
@@ -218,8 +244,10 @@ const QuizRecording=(()=>{
                     finishing.then(resolveDone);
                 };
                 stream.getTracks().forEach(track=>track.addEventListener('ended',()=>{if(recorder.state!=='inactive')recorder.stop();}));
-                root.querySelectorAll('audio').forEach(audio=>audio.pause());
-                recorder.start(1000);active=recording;errors.delete(index);
+                // Let the MP4 encoder finalize one file instead of joining timed fragments.
+                if(mimeType.startsWith('audio/mp4'))recorder.start();
+                else recorder.start(1000);
+                active=recording;errors.delete(index);
                 const update=()=>{const elapsed=Math.min(limitMs,Date.now()-recording.started);say(index,'Recording · '+Math.floor(elapsed/60000)+':'+String(Math.floor(elapsed/1000)%60).padStart(2,'0')+' / '+minutes+':00');if(elapsed>=limitMs && recorder.state!=='inactive')recorder.stop();};
                 update();recording.timer=setInterval(update,250);
             }catch(error){stream?.getTracks().forEach(track=>track.stop());say(index,error.name==='NotAllowedError'?'Microphone access was denied. Allow it in your browser settings, then choose Record answer.':error.name==='NotFoundError'?'No microphone was found. Connect a microphone and try again.':error.message);}

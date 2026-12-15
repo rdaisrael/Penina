@@ -1,6 +1,6 @@
 /* Teacher microphone capture follows the quiz builder's MediaRecorder flow. */
 const TeacherStoryRecording = {
-    create({getStory, getWorksheet, onSaved, onChanged}) {
+    create({getStory, getFootnotes, getWorksheet, onSaved, onChanged}) {
         const panel = document.getElementById('teacher-story-recordings');
         const enabled = document.getElementById('include-teacher-recording');
         const options = document.getElementById('teacher-recording-options');
@@ -139,6 +139,7 @@ const TeacherStoryRecording = {
         sendDraft.addEventListener('click', async () => {
             if (sendDraft.disabled) return;
             const version = revision, text = story, selectedMode = mode(), worksheet = structuredClone(getWorksheet());
+            const footnotes = getFootnotes();
             const answerType = document.querySelector('[name="quiz-answer-type"]:checked').value;
             const selected = parts().map((_,i) => takes.get(`${selectedMode}-${i}`));
             saving = true; enabled.disabled = true; syncSave(); choices.forEach(choice => choice.disabled = true);
@@ -148,7 +149,7 @@ const TeacherStoryRecording = {
                 // Validate the draft before uploading. The builder owns these attachments under
                 // the Google teacher identity, unlike Reader listening-page uploads.
                 const placeholders = selected.map(() => ({id:'0'.repeat(64),durationMs:1}));
-                ReaderQuizDraft.build({story:text,worksheet,mode:selectedMode,answerType,recordings:placeholders});
+                ReaderQuizDraft.build({story:text,worksheet,mode:selectedMode,answerType,footnotes,recordings:placeholders});
                 const recordings = [];
                 for (const [index,take] of selected.entries()) {
                     draftStatus.textContent = `Sending recording ${index+1} of ${selected.length}…`;
@@ -164,7 +165,7 @@ const TeacherStoryRecording = {
                     }
                 }
                 if (version !== revision) throw Error('The reading changed. Send the updated recordings instead.');
-                const quiz = ReaderQuizDraft.build({story:text,worksheet,mode:selectedMode,answerType,recordings});
+                const quiz = ReaderQuizDraft.build({story:text,worksheet,mode:selectedMode,answerType,footnotes,recordings});
                 const snapshot = JSON.stringify(quiz);
                 if (draftSnapshot !== snapshot) {
                     draftSnapshot = snapshot;

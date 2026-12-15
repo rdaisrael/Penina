@@ -316,5 +316,15 @@
             isWorksheet(id) { return id.story === story && id.worksheet === worksheet; }
         };
     }
-    return {standardInfinitiveVocabulary, storyLengthPlan, validateStoryLength, readingSections, normalizeWord, normalizePhrase, skeleton, words, escapeHtml, normalizeVocabulary, validateAnalysis, buildResult, worksheetPlan, validateWorksheet, editWorksheetQuestions, worksheetAnalysisText, applyWorksheetAnalysis, createRequestTracker};
+    function registerNote(byWord, note) {
+        const surface = normalizePhrase(note.word);
+        const key = note.key || (surface.includes(' ') ? 'phrase:' : 'word:') + surface;
+        if (!byWord.has(key)) byWord.set(key, {...note, id:byWord.size + 1});
+        const entry = byWord.get(key);
+        const meanings = new Set(entry.translation.split('; '));
+        for (const meaning of note.translation.split('; ')) meanings.add(meaning);
+        entry.translation = [...meanings].join('; ');
+        return entry;
+    }
+    return {registerNote, standardInfinitiveVocabulary, storyLengthPlan, validateStoryLength, readingSections, normalizeWord, normalizePhrase, skeleton, words, escapeHtml, normalizeVocabulary, validateAnalysis, buildResult, worksheetPlan, validateWorksheet, editWorksheetQuestions, worksheetAnalysisText, applyWorksheetAnalysis, createRequestTracker};
 });

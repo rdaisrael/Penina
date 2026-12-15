@@ -1140,7 +1140,12 @@
         }
         const storyAudio = ReaderStoryAudio.createControls({getStory:() => currentRawStory,
             isStoryPending:() => storyPending, onChange:renderStoryToScreen, readStream:readReaderStream});
-        const teacherRecording = TeacherStoryRecording.create({getStory:() => currentRawStory, getWorksheet:() => currentWorksheet, onSaved:value => storyAudio.restore(value), onChanged:() => { storyAudio.reset(); renderStoryToScreen(); }});
+        const teacherRecording = TeacherStoryRecording.create({getStory:() => currentRawStory,
+            getFootnotes:() => ({
+                words:currentResult?.words, notes:currentResult?.notes,
+                display:document.getElementById('footnote-display').value,
+                placement:document.getElementById('footnote-placement').value
+            }), getWorksheet:() => currentWorksheet, onSaved:value => storyAudio.restore(value), onChanged:() => { storyAudio.reset(); renderStoryToScreen(); }});
         const requests = ReaderCore.createRequestTracker();
         let worksheetAbort = null;
         let uploadedVocabA = null;
@@ -2402,13 +2407,7 @@
                 const source = marker.closest('.section-questions, .worksheet-title') ? questions : story;
                 const note = source.get(Number(marker.dataset.fn));
                 if (!note) continue;
-                const surface = ReaderCore.normalizePhrase(note.word);
-                const key = note.key || (surface.includes(' ') ? 'phrase:' : 'word:') + surface;
-                if (!byWord.has(key)) byWord.set(key, {...note, id:byWord.size + 1});
-                const entry = byWord.get(key);
-                const meanings = new Set(entry.translation.split('; '));
-                for (const meaning of note.translation.split('; ')) meanings.add(meaning);
-                entry.translation = [...meanings].join('; ');
+                const entry = ReaderCore.registerNote(byWord, note);
                 marker.dataset.fn = entry.id;
                 marker.textContent = entry.id;
             }

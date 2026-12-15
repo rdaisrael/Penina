@@ -1,9 +1,47 @@
 (function(root, factory) {
-    const api = factory(typeof module === 'object' && module.exports ? require('./story-audio') : root.ReaderStoryAudio);
+    const api = factory(typeof module === 'object' && module.exports ? require('./story-audio') : root.ReaderStoryAudio,
+        typeof module === 'object' && module.exports ? require('./reader-core') : root.ReaderCore);
     if (typeof module === 'object' && module.exports) module.exports = api;
     else root.ReaderQuizDraft = api;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function(audio) {
-    function build({story, worksheet, mode, answerType, recordings}) {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function(audio, core) {
+    function draftNotes(story, mode, worksheet, settings) {
+        const storyNotes = new Map((settings.notes || []).map(note => [note.id,note]));
+        const questionNotes = new Map((worksheet.notes || []).map(note => [note.id,note]));
+        // Per-section recordings omit the title, but Reader's word indices include it.
+        let cursor = mode === 'entire' ? 0 : core.words(audio.normalize(story).split('\n')[0]).length;
+        const groups = [];
+        function begin(section) {
+            if (!groups.length || settings.placement !== 'end') groups.push({notes:new Map()});
+            groups.at(-1).section = section;
+        }
+        function mark(text, question) {
+            if (settings.display === 'none') return text;
+            const {notes} = groups.at(-1);
+            let result = '', offset = 0;
+            for (const [index,token] of core.words(text).entries()) {
+                const note = question ? questionNotes.get(question.noteIds?.[index]) : storyNotes.get(settings.words?.[cursor++]?.noteId);
+                if (!note) continue;
+                const count = notes.size;
+                const entry = core.registerNote(notes,note);
+                if (settings.display !== 'all' && count === notes.size) continue;
+                const end = token.index + token[0].length;
+                result += text.slice(offset,end) + '[' + entry.id + ']';
+                offset = end;
+            }
+            return result + text.slice(offset);
+        }
+        function append() {
+            for (const {section,notes} of groups) {
+                if (!notes.size) continue;
+                // Keep each bilingual row left-to-right inside the RTL passage.
+                const rows = [...notes.values()].map(note => '\u2066' + note.id + '. ' + note.word + ' — ' + note.translation + '\u2069');
+                section.content += '\n\nFootnotes\n' + rows.join('\n');
+                if (section.content.length > 10000) throw Error('This reading and its footnotes exceed 10,000 characters. Use shorter sections or change footnote placement.');
+            }
+        }
+        return {begin,mark,append};
+    }
+    function build({story, worksheet, mode, answerType, recordings, footnotes = {}}) {
         if (!['text','recording'].includes(answerType)) throw Error('Choose typing or recording answers.');
         const source = worksheet?.worksheet?.questions;
         if (!Array.isArray(source) || !source.length) throw Error('Generate questions before sending a draft.');
@@ -12,9 +50,12 @@
         const parts = mode === 'entire' ? [story] : audio.recordingSections(story, worksheet);
         if (!parts.length || recordings.length !== parts.length || recordings.some(value => !value)) throw Error('Record every section before sending a draft.');
         const questions = [], title = audio.normalize(story).split('\n')[0].slice(0,160) || 'Reader quiz';
+        const notes = draftNotes(story,mode,worksheet.worksheet,footnotes);
         const addQuestion = (question, teacherAudio) => {
             if (typeof question.text !== 'string' || !question.text.trim() || question.text.length > 5000) throw Error('Each question must contain 1–5,000 characters.');
-            questions.push({type:answerType,prompt:question.text,answer:'',points:1,direction:worksheet.lang === 'Hebrew' ? 'rtl' : 'ltr',teacherAudio,
+            const prompt = notes.mark(question.text,question);
+            if (prompt.length > 5000) throw Error('Shorten the question to fit its footnote markers within 5,000 characters.');
+            questions.push({type:answerType,prompt,answer:'',points:1,direction:worksheet.lang === 'Hebrew' ? 'rtl' : 'ltr',teacherAudio,
                 ...(answerType === 'recording' ? {recordingMinutes:3} : {correctionMode:'teacher'})});
         };
         // The recording boundaries are the same question boundaries used by the Reader.
@@ -23,10 +64,14 @@
         parts.forEach((content,index) => {
             if (content.length > 10000) throw Error('This reading is too long for one quiz section. Use shorter reading sections before sending.');
             questions.push({type:'section',prompt:mode === 'entire' ? title : `Section ${index+1}`,content,direction:'rtl',points:0,teacherAudio:recordings[index]});
+            const section = questions.at(-1);
+            notes.begin(section);
+            section.content = notes.mark(content);
             if (mode === 'entire' || !dispersed) source.forEach(q => addQuestion(q,recordings[index]));
             else source.filter(q => q.section === boundaries[index]).forEach(q => addQuestion(q,recordings[index]));
         });
         if (mode !== 'entire' && dispersed) source.filter(q => !boundaries.includes(q.section)).forEach(q => addQuestion(q,recordings.at(-1)));
+        notes.append();
         if (questions.length > 100) throw Error('A quiz can contain up to 100 questions and section pages. Reduce the number before sending.');
         return {title,durationMinutes:null,gradingMode:'graded',questions};
     }

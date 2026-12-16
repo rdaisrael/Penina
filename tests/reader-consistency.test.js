@@ -650,3 +650,37 @@ test('Hebrew question notes preserve known words and share numbers in worksheet 
     assert.deepEqual(markers.map(m=>m.dataset.fn),[1,2,2]);
     assert.equal(notes[1].translation,'in a book; book');
 });
+
+test('an uploaded noun and identically spelled root have independent mastery', () => {
+    const vocabulary = {...profile,mode:'upload',words:[],nouns:['ספר'],verbs:['ספר'],forms:['פיעל שלם|הווה']};
+    const data = {text:'סֵפֶר\nבַּסֵּפֶר סְפָרִים סִפֵּר מְסַפֵּר ספר',words:[
+        entry('סֵפֶר',true,'book','ספר'),
+        {...entry('בַּסֵּפֶר',true,'in the book','ספר'),prefix:'ב'},
+        entry('סְפָרִים',true,'books','ספר'),
+        entry('סִפֵּר',true,'told','ספר','פיעל שלם|עבר'),
+        entry('מְסַפֵּר',true,'tells','ספר','פיעל שלם|הווה'),
+        entry('ספר',false,'counted','ספר','פעל שלם|עבר')
+    ]};
+    for (const mode of ['upload','pos']) {
+        const check = overrides => core.validateAnalysis(data,{...vocabulary,mode,...overrides}).words.map(w=>w.mastered);
+        assert.deepEqual(check({}),[true,true,true,false,true,false]);
+        assert.deepEqual(check({verbs:[]}),[true,true,true,false,false,false]);
+        assert.deepEqual(check({nouns:[]}),[false,false,false,false,true,false]);
+        assert.deepEqual(check({forms:[]}),[true,true,true,false,false,false]);
+    }
+});
+
+test('unknown homographs retain separate meanings within and across stories and questions', () => {
+    const data = {text:'בַּסֵּפֶר\nסִפֵּר סֵפֶר סָפַר',words:[
+        {...entry('בַּסֵּפֶר',false,'in the book'),prefix:'ב'},
+        entry('סִפֵּר',false,'told'),entry('סֵפֶר',false,'book'),entry('סָפַר',false,'counted')
+    ]};
+    const result = core.buildResult(data.text,core.validateAnalysis(data,{...profile,words:[]}));
+    assert.deepEqual(result.words.map(w=>w.noteId),[1,2,1,3]);
+    assert.deepEqual(result.notes.map(n=>n.translation),['in the book; book','told','counted']);
+    for (const legacy of [true,false]) {
+        const notes = new Map();
+        for (const note of result.notes) core.registerNote(notes,legacy ? {...note,key:'word:ספר'} : note);
+        assert.equal(notes.size,3);
+    }
+});

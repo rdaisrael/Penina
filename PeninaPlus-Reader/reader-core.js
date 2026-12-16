@@ -60,7 +60,17 @@
         const tokens = words(text);
         if (!tokens.length || tokens.length !== data.words.length) throw new Error('Word analysis does not match the story. Please generate again.');
         const normalized = normalizeVocabulary(profile);
-        const entries = normalized.mode === 'complete' ? normalized.words : [...normalized.verbs,...normalized.nouns,...normalized.adjs,...normalized.preps,...normalized.adverbs,...normalized.conjunctions,...normalized.questionWords,...normalized.expressions];
+        // A spelling can belong to both lists. A verb needs a selected form,
+        // while a contextual noun match must not inherit the verb's restrictions.
+        const complete = normalized.mode === 'complete';
+        const nonVerbs = new Set(complete ? normalized.words : [
+            ...normalized.nouns,...normalized.adjs,...normalized.preps,...normalized.adverbs,
+            ...normalized.conjunctions,...normalized.questionWords,...normalized.expressions
+        ]);
+        const roots = new Set(normalized.verbs);
+        const forms = new Set(normalized.forms);
+        const matchesEntry = (match, form) => !complete && form
+            ? roots.has(match) && forms.has(form) : nonVerbs.has(match);
         const analysis = data.words.map((item, i) => {
             if (!item || normalizeWord(item.word) !== normalizeWord(tokens[i][0]) || typeof item.mastered !== 'boolean' || typeof item.translation !== 'string' || !item.translation.trim() || typeof item.match !== 'string' || typeof item.form !== 'string') throw new Error('Invalid word analysis. Please generate again.');
             // Older saved analyses have no prefix metadata; retain their exact-word grouping.
@@ -71,16 +81,14 @@
             const prefix = /^[לבשה]*$/.test(candidatePrefix) && surface.startsWith(candidatePrefix) && candidatePrefix.length < surface.length ? candidatePrefix : '';
             if (item.isName !== undefined && typeof item.isName !== 'boolean') throw new Error('Invalid word name analysis. Please generate again.');
             const match = normalizePhrase(item.match);
-            const known = (!match.includes(' ') && entries.includes(match)) || (item.match === '__pronoun__' && pronouns.has(normalizeWord(item.word)))
+            const known = (!match.includes(' ') && matchesEntry(match, item.form)) || (item.match === '__pronoun__' && pronouns.has(normalizeWord(item.word)))
                 || englishTransliteration(item) || weekday(item);
-            const verbAllowed = (normalized.mode === 'complete' || !normalized.verbs.includes(match) || normalized.forms.includes(item.form))
-                && standardInfinitiveAllowed({...item, prefix}, normalized);
-            // Recover literal vocabulary matches the model missed, ignoring nikkud.
-            // A root's spelling alone is not evidence of a selected conjugation.
-            // Recognized phrases still determine their components' mastery in buildResult.
-            const directMatch = entries.includes(surface) && (normalized.mode === 'complete' ||
-                ((!normalized.verbs.includes(surface) && !normalized.verbs.includes(match) && !item.form) ||
-                    (match === surface && normalized.forms.includes(item.form) && verbAllowed)));
+            const verbAllowed = standardInfinitiveAllowed({...item, prefix}, normalized);
+            // Recover literal matches, but require contextual evidence for
+            // ambiguous spellings, even when the model supplies no match.
+            const directMatch = complete ? nonVerbs.has(surface) : item.form
+                ? match === surface && matchesEntry(match, item.form) && verbAllowed
+                : nonVerbs.has(surface) && !roots.has(surface) && !roots.has(match);
             return {...item, prefix, isName: item.isName === true,
                 match: directMatch ? surface : item.match,
                 mastered: pronouns.has(surface) || directMatch || (item.mastered && known && verbAllowed)};
@@ -101,11 +109,19 @@
             }
             if (phrase.isName !== undefined && typeof phrase.isName !== 'boolean') throw new Error('Invalid phrase name analysis. Please generate again.');
             const match = normalizePhrase(phrase.match);
-            const known = (match.includes(' ') && entries.includes(match)) || englishTransliteration(phrase) || weekday(phrase);
-            const verbAllowed = normalized.mode === 'complete' || !normalized.verbs.includes(match) || normalized.forms.includes(phrase.form);
-            return {...phrase, isName: phrase.isName === true, mastered: phrase.mastered && known && verbAllowed};
+            const known = (match.includes(' ') && matchesEntry(match, phrase.form)) || englishTransliteration(phrase) || weekday(phrase);
+            return {...phrase, isName: phrase.isName === true, mastered: phrase.mastered && known};
         });
         return {text: sourceText === undefined ? text : sourceText.trim(), words: analysis, phrases: validatedPhrases, vocabulary: normalized};
+    }
+    // Keep grammatical variants of one gloss together without conflating
+    // homographs. Use the existing contextual translation even when an
+    // unknown word has neither a vocabulary match nor a verb form.
+    function noteKey(base, translation, form) {
+        const gloss = translation.split('; ', 1)[0].trim().toLowerCase();
+        const sense = gloss.replace(/^(?:(?:that|to|in|at|on|the|a|an) +)+/, '')
+            .replace(/^(?:am|is|are) (\w+)ing$/, '$1') || gloss;
+        return 'sense:' + JSON.stringify([base, canonicalForm(form || ''), sense]);
     }
     function buildResult(text, analysis, dictaTokens = [], reviewedText) {
         let vocalized = words(text);
@@ -158,7 +174,7 @@
             const item = phrase ? {...checkedItem, mastered: phrase.mastered} : checkedItem;
             if (phrase && i !== phrase.end - 1) return {...item, word: tokens[i][0], start: tokens[i].index, noteId: null};
             // Group by the same word form after removing contextually identified prefixes.
-            const key = phrase
+            const base = phrase
                 ? 'phrase:' + analysis.words.slice(phrase.start, phrase.end).map(word => normalizeWord(word.word).slice((word.prefix || '').length)).join(' ')
                 : 'word:' + normalizeWord(item.word).slice((item.prefix || '').length);
             const noteWord = phrase ? text.slice(tokens[phrase.start].index, tokens[i].index + tokens[i][0].length) : tokens[i][0];
@@ -170,6 +186,7 @@
                 ? phrase.isName === true || analysis.words.slice(phrase.start, phrase.end).every(word => word.isName === true)
                 : item.isName === true;
             if (!item.mastered && !isName) {
+                const key = noteKey(base, translation, (phrase || item).form);
                 if (!ids.has(key)) { ids.set(key, notes.length + 1); notes.push({id: notes.length + 1, word: noteWord, key, translation}); }
                 noteId = ids.get(key);
                 const note = notes[noteId - 1];
@@ -317,8 +334,13 @@
         };
     }
     function registerNote(byWord, note) {
-        const surface = normalizePhrase(note.word);
-        const key = note.key || (surface.includes(' ') ? 'phrase:' : 'word:') + surface;
+        let key = note.key;
+        // Older backups have spelling-only keys, or no key at all.
+        if (typeof key !== 'string' || !key.startsWith('sense:')) {
+            const surface = normalizePhrase(note.word);
+            const base = typeof key === 'string' && key || (surface.includes(' ') ? 'phrase:' : 'word:') + surface;
+            key = noteKey(base, note.translation);
+        }
         if (!byWord.has(key)) byWord.set(key, {...note, id:byWord.size + 1});
         const entry = byWord.get(key);
         const meanings = new Set(entry.translation.split('; '));

@@ -103,3 +103,26 @@ test('six teacher formats support both student answer types and reopen without l
   assert.deepEqual(copy.recordings,clips);
  }
 });
+
+test('story and question homographs stay distinct in all six quiz formats',()=>{
+ const core=require('../PeninaPlus-Reader/reader-core');
+ const analyze=(word,translation,prefix)=>{
+  const text='כותרת\n'+word;
+  const words=[{word:'כותרת',translation:'title',match:'כותרת',mastered:true,form:''},
+   {word,translation,prefix,mastered:false,form:'',match:''}];
+  return core.buildResult(text,core.validateAnalysis({text,words},
+   {mode:'complete',words:['כותרת'],nouns:[],verbs:[],adjs:[],forms:[]}));
+ };
+ const reading=analyze('בַּסֵּפֶר','in the book','ב');
+ const question=analyze('סִפֵּר','told','');
+ const worksheet={lang:'Hebrew',placement:'end',worksheet:{notes:question.notes,
+  questions:[{text:'סִפֵּר?',noteIds:[question.words[1].noteId]}]}};
+ for(const mode of ['section','entire']) for(const format of ['read','listen','both']){
+  const quiz=build({story:reading.text,worksheet,mode,format,answerType:'text',
+   recordings:recordings.slice(0,1),footnotes:{...reading,display:'first'}});
+  const content=quiz.questions[0].content;
+  assert.match(content,/בַּסֵּפֶר — in the book/);
+  assert.match(content,/סִפֵּר — told/);
+  assert.doesNotMatch(content,/book; told/);
+ }
+});

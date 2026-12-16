@@ -12,6 +12,9 @@
             .replace(/([א-ת][\u05BC\u05C1\u05C2]*)וּ/g,'$1\u05BB')
             .replace(/([א-ת]\u05B4[\u05BC\u05C1\u05C2]*)י(?![\u05B0-\u05BC\u05C1\u05C2])/g,'$1').normalize('NFD');
     }
+    // Reader's browser review needs only the spelling rules. The server
+    // supplies the relevant readings, so no dictionary download is needed.
+    if (!data) return {pointedKey};
     const index=new Map();
     for(const entry of data.entries){
         const key=JSON.stringify([entry.root,entry.binyan]);

@@ -29,22 +29,43 @@
         && /^[ובכלמשה]*(?:יום )?(?:ראשון|שני|שלישי|רביעי|חמישי|שישי|ששי|שבת)$/.test(normalizePhrase(item.word));
     const regularInfinitivePair = 'פעל שלם|שם הפועל';
     const canonicalForm = form => String(form).replace(/\s*\([^)]*\)/g, '').trim();
-    function standardInfinitiveAllowed(item, profile) {
-        if (profile.mode === 'complete' || canonicalForm(item.form) !== regularInfinitivePair) return true;
-        const expected = binyan.standardInfinitive(item.match, regularInfinitivePair);
-        if (!expected) return false;
-        // Remove only validated attached prefixes, retaining the infinitive's own ל.
-        let surface = item.word.normalize('NFD');
-        for (const letter of item.prefix || '') {
-            if (!surface.startsWith(letter)) return false;
-            surface = surface.slice(1).replace(/^[\u0591-\u05C7]+/, '');
+    // Look up only requested, selected pairs. Catalogue patterns are specific
+    // to the tense and include verified irregular readings as well.
+    function verbReadings(root, pair) {
+        if (!binyan.validPair(pair)) return [];
+        if (pair === regularInfinitivePair) {
+            const vetted = binyan.standardInfinitive(root, pair);
+            return vetted ? [vetted] : [];
         }
-        // Unpointed input can be checked by spelling; pointed input must also
-        // follow the vetted vowels. Accept full/defective holam spelling.
-        const pointing = value => value.normalize('NFD')
-            .replace(/[\u0591-\u05AF\u05BD\u05BF\u05C4\u05C5]/g, '').replace(/וֹ/g, 'ֹ').normalize('NFD');
-        if (/[\u05B0-\u05BC\u05C7]/.test(surface)) return pointing(surface) === pointing(expected);
-        return normalizeWord(surface) === normalizeWord(expected);
+        // Reader normally validates on the server. A browser without the
+        // dictionary cannot grant mastery based on a proposed label alone.
+        if (!binyan.catalogue?.entries) return [];
+        const tense = pair.split('|')[1];
+        return [...new Set(binyan.catalogue.entries(root, pair).flatMap(entry =>
+            Object.values(entry.forms[tense]).flat()))];
+    }
+    function verbSpelling(value, prefixed) {
+        const key = binyan.catalogue.pointedKey(value);
+        // An attached prefix may add or remove initial dagesh.
+        return prefixed ? key.replace(/^([א-ת][\u05B0-\u05BB]*)\u05BC/, '$1') : key;
+    }
+    function matchingReadings(word, prefix, readings) {
+        let stem = word.normalize('NFD');
+        for (const letter of prefix) {
+            if (!stem.startsWith(letter)) return [];
+            stem = stem.slice(1).replace(/^[\u0591-\u05C7]+/, '');
+        }
+        if (/[\u05B0-\u05BC\u05C7]/.test(stem)) {
+            const key = verbSpelling(stem, prefix);
+            return readings.filter(value => verbSpelling(value, prefix) === key);
+        }
+        // Before vowel review, accept dictionary spelling and full/defective
+        // vowel letters. Never remove arbitrary consonantal vav or yod.
+        const bare = normalizeWord(stem);
+        return readings.filter(value => bare === normalizeWord(value)
+            || bare === normalizeWord(binyan.catalogue.pointedKey(value))
+            || bare === normalizeWord(value.normalize('NFD')
+                .replace(/([^ו])ֹ/g, '$1ו').replace(/ֻ/g, 'ו').replace(/ִ([ּׁׂ]*)(?![יּׁׂ])/g, '$1י')));
     }
     function standardInfinitiveVocabulary(profile) {
         return Object.fromEntries(profile.verbs.map(root => [root, binyan.standardInfinitive(root, regularInfinitivePair)]).filter(([,form]) => form));
@@ -74,28 +95,47 @@
             ...normalized.nouns,...normalized.adjs,...normalized.preps,...normalized.adverbs,
             ...normalized.conjunctions,...normalized.questionWords,...normalized.expressions
         ]);
-        const roots = new Set(normalized.verbs);
-        const forms = new Set(normalized.forms);
+        const roots = new Set(normalized.verbs.map(root => binyan.normalize(root)));
+        const forms = new Set(normalized.forms.map(canonicalForm));
+        const readings = new Map();
+        const verbChecks = {};
         const matchesEntry = (match, form) => !complete && form
-            ? roots.has(match) && forms.has(form) : nonVerbs.has(match);
+            ? roots.has(binyan.normalize(match)) && forms.has(canonicalForm(form)) : nonVerbs.has(match);
         const analysis = data.words.map((item, i) => {
             if (!item || normalizeWord(item.word) !== normalizeWord(tokens[i][0]) || typeof item.mastered !== 'boolean' || typeof item.translation !== 'string' || !item.translation.trim() || typeof item.match !== 'string' || typeof item.form !== 'string') throw new Error('Invalid word analysis. Please generate again.');
             // Older saved analyses have no prefix metadata; retain their exact-word grouping.
             const candidatePrefix = typeof item.prefix === 'string' ? item.prefix.normalize('NFD').replace(marks, '').trim() : '';
             const surface = normalizeWord(item.word);
-            // Prefix metadata only groups footnotes. Never fail the whole reading or
-            // guess a stripped word when the model supplies an unusable prefix.
-            const prefix = /^[לבשה]*$/.test(candidatePrefix) && surface.startsWith(candidatePrefix) && candidatePrefix.length < surface.length ? candidatePrefix : '';
+            // Only strip identified grammatical prefixes. Older analyses omitted ו.
+            let prefix = /^ו?[לבשה]*$/.test(candidatePrefix) && surface.startsWith(candidatePrefix) && candidatePrefix.length < surface.length ? candidatePrefix : '';
             if (item.isName !== undefined && typeof item.isName !== 'boolean') throw new Error('Invalid word name analysis. Please generate again.');
             const match = normalizePhrase(item.match);
             const known = (!match.includes(' ') && matchesEntry(match, item.form))
                 || englishTransliteration(item) || weekday(item);
-            const verbAllowed = standardInfinitiveAllowed({...item, prefix}, normalized);
+            let verbAllowed = true;
+            if (!complete && item.form) {
+                verbAllowed = false;
+                if (known) {
+                    const pair = canonicalForm(item.form);
+                    const key = binyan.normalize(match) + '|' + pair;
+                    if (!readings.has(key)) readings.set(key, verbReadings(match, pair));
+                    const candidates = readings.get(key);
+                    let verified = matchingReadings(tokens[i][0], prefix, candidates);
+                    // Try a conjunction only after the intact form, e.g. ויתר.
+                    if (!verified.length && !prefix && surface.startsWith('ו')) {
+                        verified = matchingReadings(tokens[i][0], 'ו', candidates);
+                        if (verified.length) prefix = 'ו';
+                    }
+                    verbAllowed = verified.length > 0;
+                    // Send only plausible readings to final vowel review.
+                    if (verbAllowed) verbChecks[i] = verified;
+                }
+            }
             // Recover literal matches, but require contextual evidence for
             // ambiguous spellings, even when the model supplies no match.
             const directMatch = complete ? nonVerbs.has(surface) : item.form
                 ? match === surface && matchesEntry(match, item.form) && verbAllowed
-                : nonVerbs.has(surface) && !roots.has(surface) && !roots.has(match);
+                : nonVerbs.has(surface) && !roots.has(binyan.normalize(surface)) && !roots.has(binyan.normalize(match));
             const assumed = pronouns.has(surface) && (surface !== 'לו' || !conditionalLu(tokens[i][0], item.translation));
             return {...item, prefix, isName: item.isName === true,
                 match: directMatch ? surface : item.match,
@@ -120,7 +160,7 @@
             const known = (match.includes(' ') && matchesEntry(match, phrase.form)) || englishTransliteration(phrase) || weekday(phrase);
             return {...phrase, isName: phrase.isName === true, mastered: phrase.mastered && known};
         });
-        return {text: sourceText === undefined ? text : sourceText.trim(), words: analysis, phrases: validatedPhrases, vocabulary: normalized};
+        return {text: sourceText === undefined ? text : sourceText.trim(), words: analysis, phrases: validatedPhrases, vocabulary: normalized, verbChecks};
     }
     // Keep grammatical variants of one gloss together without conflating
     // homographs. Use the existing contextual translation even when an
@@ -177,11 +217,12 @@
         }
         const tokenAnalysis = analysis.words.map((originalItem, i) => {
             const phrase = phraseByWord.get(i);
-            const checkedItem = standardInfinitiveAllowed({...originalItem, word:tokens[i][0]}, analysis.vocabulary)
-                ? originalItem : {...originalItem, mastered:false};
+            const word = tokens[i][0];
+            const candidates = analysis.verbChecks?.[i];
+            const checkedItem = candidates && !matchingReadings(word, originalItem.prefix, candidates).length
+                ? {...originalItem, mastered:false} : originalItem;
             // The final vowels may arrive after analysis. Preserve an explicit
             // workbook match and the usual whole-phrase override.
-            const word = tokens[i][0];
             let item = checkedItem;
             if (phrase) item = {...checkedItem, mastered: phrase.mastered};
             else if (word.startsWith('ל') && normalizeWord(word) === 'לו' && checkedItem.match !== 'לו') {

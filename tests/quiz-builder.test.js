@@ -46,6 +46,13 @@ test('teacher audio is encrypted, immutable, owner scoped, reusable, and only pl
  assert.equal(stories.data.quizzes.length,1);
  assert.equal(stories.data.quizzes[0].id,storyId);
  assert.equal((await h.call(h.builder.handle,h.req(library,'other'))).data.quizzes.length,0);
+ const listening=structuredClone(reading);
+ listening.questions[0].content='Glossary';
+ listening.readerSource={format:'listen',mode:'entire',passages:['Private story text']};
+ const listeningId=await h.publish(listening);
+ assert.equal((await h.builder.published(listeningId)).readerSource,undefined);
+ const reopened=await h.call(h.builder.handle,h.req({action:'load',id:listeningId}));
+ assert.equal(reopened.data.quiz.readerSource.passages[0],'Private story text');
  // Claimed duration cannot conceal an overlong or malformed WAV.
  const excessive={...upload(0),totalBytes:audio.MAX_BYTES+2,durationMs:1};assert.equal((await h.call(h.builder.handle,h.req(excessive))).code,400);
  const corrupt=Buffer.alloc(50),corruptId=crypto.createHash('sha256').update(corrupt).digest('hex');

@@ -18,15 +18,49 @@ const TeacherStoryRecording = {
         const mode = () => choices.find(choice => choice.checked).value;
         const parts = () => mode() === 'entire' ? [story] : sections;
         function syncSave() { save.disabled = saving || !!capture || !ready || !story || !parts().length || parts().some((_,i) => !takes.has(`${mode()}-${i}`)); syncDraft(); }
+        const format = () => document.querySelector('[name="quiz-format"]:checked').value;
+        const layout = () => document.querySelector('[name="quiz-layout"]:checked').value;
+        const descriptions = {
+            read:['Each passage is followed by its footnotes and questions.', 'One continuous passage, then footnotes and questions.'],
+            listen:['Each recording has a Hebrew alphabetical glossary and questions. No story text.', 'One recording, one Hebrew alphabetical glossary and all questions. No story text.'],
+            both:['Each passage has its own recording, footnotes and questions.', 'One continuous passage with one recording, then footnotes and questions.']
+        };
         function syncDraft() {
-            const eligible = includeQuestions.checked && enabled.checked;
+            const eligible = includeQuestions.checked;
+            const audio = format() !== 'read';
+            const busy = saving || !!capture;
             document.getElementById('quiz-draft-section').hidden = !eligible;
-            includeDraft.disabled = !eligible || saving || !!capture;
+            includeDraft.disabled = !eligible || busy;
             draftOptions.hidden = !eligible || !includeDraft.checked;
-            draftOptions.disabled = draftOptions.hidden || saving || !!capture;
-            document.getElementById('send-quiz-draft-controls').hidden = !eligible || !includeDraft.checked;
-            sendDraft.disabled = save.disabled || !eligible || !includeDraft.checked || !getWorksheet()?.worksheet?.questions?.length;
+            draftOptions.disabled = draftOptions.hidden || busy;
+            document.getElementById('send-quiz-draft-controls').hidden = draftOptions.hidden || !available || !story || !getWorksheet();
+            document.getElementById('quiz-format').disabled = document.getElementById('quiz-layout').disabled = busy;
+            const [section,whole] = descriptions[format()];
+            document.getElementById('quiz-section-description').textContent = section;
+            document.getElementById('quiz-entire-description').textContent = whole;
+            const missing = audio && (save.disabled || mode() !== layout());
+            document.getElementById('quiz-format-help').textContent = missing
+                ? 'Record '+(layout()==='entire' ? 'the whole story' : 'each section')+' above before sending.'
+                : layout()==='section' && sections.length===1 ? 'This reading has one section. Disperse questions through the reading to create more sections.' : '';
+            sendDraft.disabled = busy || !available || missing || !eligible || !includeDraft.checked || !getWorksheet()?.worksheet?.questions?.length;
         }
+        function selectFormat(value, presentation) {
+            document.querySelector('[name="quiz-format"][value="'+value+'"]').checked = true;
+            document.querySelector('[name="quiz-layout"][value="'+presentation+'"]').checked = true;
+            draftLink.hidden = true;
+            draftStatus.textContent = '';
+            if (value !== 'read') {
+                enabled.checked = true;
+                sync(available);
+                const choice = choices.find(item=>item.value===presentation);
+                if (!choice.checked) {
+                    choice.checked = true;
+                    choice.dispatchEvent(new Event('change'));
+                }
+            }
+            syncDraft();
+        }
+        for (const id of ['quiz-format','quiz-layout']) document.getElementById(id).addEventListener('change',()=>selectFormat(format(),layout()));
         function clear() {
             revision++;
             capture?.stop();
@@ -139,10 +173,11 @@ const TeacherStoryRecording = {
         }
         sendDraft.addEventListener('click', async () => {
             if (sendDraft.disabled) return;
-            const version = revision, text = story, selectedMode = mode(), worksheet = structuredClone(getWorksheet());
-            const footnotes = getFootnotes();
+            const version = revision, text = story, selectedMode = layout(), selectedFormat = format(), worksheet = structuredClone(getWorksheet());
+            const footnotes = {...getFootnotes(),placement:selectedMode==='section'?'page':'end'};
+            if (footnotes.display==='none') footnotes.display='first';
             const answerType = document.querySelector('[name="quiz-answer-type"]:checked').value;
-            const selected = parts().map((_,i) => takes.get(`${selectedMode}-${i}`));
+            const selected = selectedFormat === 'read' ? [] : parts().map((_,i) => takes.get(`${selectedMode}-${i}`));
             saving = true; enabled.disabled = true; syncSave(); choices.forEach(choice => choice.disabled = true);
             slots.querySelectorAll('button').forEach(button => button.disabled = true);
             draftLink.hidden = true;
@@ -150,7 +185,7 @@ const TeacherStoryRecording = {
                 // Validate the draft before uploading. The builder owns these attachments under
                 // the Google teacher identity, unlike Reader listening-page uploads.
                 const placeholders = selected.map(() => ({id:'0'.repeat(64),durationMs:1}));
-                ReaderQuizDraft.build({story:text,worksheet,mode:selectedMode,answerType,footnotes,recordings:placeholders});
+                ReaderQuizDraft.build({story:text,worksheet,mode:selectedMode,format:selectedFormat,answerType,footnotes,recordings:placeholders});
                 const recordings = [];
                 for (const [index,take] of selected.entries()) {
                     if (take.teacherAudio) {
@@ -170,7 +205,7 @@ const TeacherStoryRecording = {
                     }
                 }
                 if (version !== revision) throw Error('The reading changed. Send the updated recordings instead.');
-                const quiz = ReaderQuizDraft.build({story:text,worksheet,mode:selectedMode,answerType,footnotes,recordings});
+                const quiz = ReaderQuizDraft.build({story:text,worksheet,mode:selectedMode,format:selectedFormat,answerType,footnotes,recordings});
                 const snapshot = JSON.stringify(quiz);
                 if (draftSnapshot !== snapshot) {
                     draftSnapshot = snapshot;
@@ -194,7 +229,7 @@ const TeacherStoryRecording = {
             }
         });
         includeQuestions.addEventListener('change', syncDraft);
-        includeDraft.addEventListener('change', syncDraft);
+        includeDraft.addEventListener('change', () => selectFormat(enabled.checked ? 'both' : 'read',mode()));
         save.addEventListener('click', async () => {
             if (save.disabled) return;
             const version = revision, text = story, selectedMode = mode(), selectedSections = [...sections], recordings = [];
@@ -225,7 +260,9 @@ const TeacherStoryRecording = {
             } catch (error) { if (version === revision) saveStatus.textContent = error.message + ' Your recordings are still here; try saving again.'; }
             finally { saving = false; enabled.disabled = !!capture; choices.forEach(choice => choice.disabled = !!capture); syncSave(); slots.querySelectorAll('button').forEach(button => button.disabled = !ready || !!capture); }
         });
-        choices.forEach(choice => choice.addEventListener('change', () => { onChanged(); saveStatus.textContent = ''; render(); }));
+        choices.forEach(choice => choice.addEventListener('change', () => {
+            if (format() !== 'read') document.querySelector('[name="quiz-layout"][value="'+mode()+'"]').checked = true;
+            onChanged(); saveStatus.textContent = ''; render(); }));
         window.addEventListener('beforeunload', event => {
             if (capture || saving || takes.size) { event.preventDefault(); event.returnValue = ''; }
         });
@@ -250,7 +287,10 @@ const TeacherStoryRecording = {
             if (!ready) capture?.stop();
             if (!capture) slots.querySelectorAll('button').forEach(node => node.disabled = !ready || saving);
         }
-        enabled.addEventListener('change', () => sync(available));
+        enabled.addEventListener('change', () => {
+            sync(available);
+            selectFormat(enabled.checked ? 'both' : 'read',mode());
+        });
         function restore(recordings) {
             clear();
             draftSnapshot = draftId = savedSnapshot = '';
@@ -261,6 +301,6 @@ const TeacherStoryRecording = {
             });
             render();
         }
-        return {sync,restore,quizRequest,busy:()=>saving || !!capture};
+        return {sync,restore,selectFormat,quizRequest,busy:()=>saving || !!capture};
     }
 };

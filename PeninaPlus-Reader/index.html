@@ -174,7 +174,11 @@
         #generate-btn { background-color: #0056b3; padding: 12px 24px; min-height: 48px; width: 100%; max-width: 400px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
         button { padding: 12px 25px; font-size: 16px; cursor: pointer; border: none; border-radius: 5px; font-weight: bold; color: white; transition: opacity 0.2s; }
         .print-actions button { background-color: #287b38; margin: 0; }
-        #teacher-story-recordings button { background-color: #0056b3; margin: 6px 8px 6px 0; }
+        #send-quiz-draft-controls fieldset { margin: 14px 0; min-width:0; }
+        #send-quiz-draft-controls legend { font-weight:bold; }
+        #quiz-layout label { display:block; }
+        #quiz-layout small { display:block; margin:4px 0 10px 25px; line-height:1.4; }
+        #teacher-story-recordings button, #send-quiz-draft { background-color: #0056b3; margin: 6px 8px 6px 0; }
         #teacher-story-recordings button[data-recording-stop] { background-color: #a12d2d; }
         #teacher-story-recordings #save-teacher-recordings { background-color: #287b38; }
         #print-controls-container { scroll-margin-top: 24px; }
@@ -872,7 +876,7 @@
                     <legend>How will students answer?</legend>
                     <label><input type="radio" name="quiz-answer-type" value="text" checked> Student typing answers</label>
                     <label><input type="radio" name="quiz-answer-type" value="recording"> Student recording answers</label>
-                    <p>Creates an editable draft with your questions and recordings. Recorded answers start with a 3-minute limit per question.</p>
+                    <p>Choose your quiz format above the Send draft button after generating questions. Recorded answers start with a 3-minute limit per question.</p>
                 </fieldset>
             </div>
 
@@ -1036,11 +1040,26 @@
                 <div id="teacher-story-recording-slots"></div>
                 <button id="save-teacher-recordings" type="button" disabled>Save recordings and create listening page</button>
                 <p id="teacher-recording-save-status" role="status"></p>
-                <div id="send-quiz-draft-controls" hidden>
+            </section>
+            <section id="send-quiz-draft-controls" class="form-group panel-secondary" hidden>
+                <h3>Quiz format</h3>
+                <fieldset class="question-placement" id="quiz-format">
+                    <legend>How will students use the story?</legend>
+                    <label><input type="radio" name="quiz-format" value="read"> Read only</label>
+                    <label><input type="radio" name="quiz-format" value="listen"> Listen only</label>
+                    <label><input type="radio" name="quiz-format" value="both" checked> Read and listen</label>
+                </fieldset>
+                <fieldset class="question-placement" id="quiz-layout">
+                    <legend>How should the story be presented?</legend>
+                    <label><input type="radio" name="quiz-layout" value="section" checked> In sections
+                        <small id="quiz-section-description"></small></label>
+                    <label><input type="radio" name="quiz-layout" value="entire"> Whole story
+                        <small id="quiz-entire-description"></small></label>
+                </fieldset>
+                <p id="quiz-format-help" role="status"></p>
                     <button id="send-quiz-draft" type="button" disabled>Send draft to Penina Quizzes</button>
                     <p id="quiz-draft-status" role="status" aria-live="polite"></p>
                     <a id="open-quiz-draft" target="_blank" rel="noopener" hidden>Open draft in Penina Quizzes</a>
-                </div>
             </section>
             <section class="story-audio-tools" aria-labelledby="story-audio-heading" hidden>
                 <h3 id="story-audio-heading">Story Recording</h3>

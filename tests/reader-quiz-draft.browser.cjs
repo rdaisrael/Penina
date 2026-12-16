@@ -67,7 +67,7 @@ const repo=path.resolve(__dirname,'..'),origin='https://reader.test';
     if(body.action==='save'){
      saveCount++;
      const quiz={...model.validateQuiz(body.quiz),id:body.id,published:false};
-     for(const q of quiz.questions)assert.deepEqual(q.teacherAudio,attachments.get(q.teacherAudio.id));
+     for(const q of quiz.questions)if(q.teacherAudio)assert.deepEqual(q.teacherAudio,attachments.get(q.teacherAudio.id));
      drafts.set(body.id,quiz);
      if(failSave){failSave=false;return route.fulfill({status:503,json:{error:'Response interrupted.'}});}
      return route.fulfill({json:{quiz}});
@@ -201,6 +201,20 @@ const repo=path.resolve(__dirname,'..'),origin='https://reader.test';
   assert.deepEqual(copy.questions.map(q=>q.teacherAudio),quiz.questions.map(q=>q.teacherAudio));
   assert.match(copy.questions[0].content,/new vocabulary/);
   assert.doesNotMatch(copy.questions[0].content,/meaning/);
+  assert.deepEqual(await page.locator('[name="quiz-format"]').evaluateAll(nodes=>nodes.map(n=>n.value)),['read','listen','both']);
+  await page.locator('[name="quiz-format"][value="listen"]').check();
+  await send.click();await page.locator('#open-quiz-draft').waitFor();
+  assert.match([...drafts.values()].at(-1).questions[0].content,/^Glossary/);
+  await page.locator('[name="quiz-layout"][value="entire"]').check();
+  assert(await send.isDisabled());
+  await page.locator('#include-teacher-recording').uncheck();
+  assert(await page.locator('[name="quiz-format"][value="read"]').isChecked());
+  assert(await send.isEnabled());
+  await send.click();await page.locator('#open-quiz-draft').waitFor();
+  const read=[...drafts.values()].at(-1);
+  assert.deepEqual(read.questions.map(q=>q.type),['section','recording','recording']);
+  assert(read.questions.every(q=>!q.teacherAudio));
+  assert.match(read.questions[0].content,/Footnotes/);
   assert.deepEqual(errors,[]);
   console.log('Conditional controls, microphone capture, typing/recording drafts, retries, repeat sends, teacher playback, student recording, silent redo recovery, submission and reloaded playback passed.');
  } finally {await browser.close();}

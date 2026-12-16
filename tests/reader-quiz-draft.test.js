@@ -79,3 +79,27 @@ test('Reader footnotes follow section boundaries and the selected placement and 
  assert.equal(hidden[0].content,sections.slice(0,2).join('\n\n'));
  assert.equal(hidden[1].prompt,'איפה הספר?');
 });
+
+test('six teacher formats support both student answer types and reopen without leaking listening text',()=>{
+ const sections=['שלום אבא','בית שלום'];
+ const story='כותרת\n'+sections.join('\n\n');
+ const worksheet={lang:'English',placement:'sections',sections,worksheet:{questions:[{text:'Who?',section:1},{text:'Where?',section:2}]}};
+ const footnotes={words:[null,1,2,3,1].map(noteId=>({noteId})),notes:['שלום','אבא','בית'].map((word,i)=>({id:i+1,word,translation:'meaning'})),display:'first',placement:'end'};
+ for(const format of ['read','listen','both'])for(const mode of ['section','entire'])for(const answerType of ['text','recording']){
+  const clips=format==='read'?[]:mode==='entire'?recordings.slice(0,1):recordings;
+  const draft=build({story,worksheet,answerType,footnotes,format,mode,recordings:clips});
+  const valid=model.validateQuiz(draft,true);
+  const pages=valid.questions.filter(q=>q.type==='section');
+  assert.equal(pages.length,mode==='section'?2:1);
+  assert.equal(valid.questions.filter(q=>q.type===answerType).length,2);
+  for(const q of valid.questions)assert.equal(!!q.teacherAudio,format!=='read');
+  if(format==='listen'){
+   assert.doesNotMatch(JSON.stringify(model.publicQuestions(valid)),/שלום אבא|בית שלום|readerSource/);
+   assert.match(pages[0].content,/Glossary[\s\S]*אבא[\s\S]*שלום/);
+   assert.equal(pages[0].content.split('שלום').length,2);
+  }else for(const page of pages)assert.match(page.content,/Footnotes/);
+  const copy=reopen({...valid,published:true,readerSource:draft.readerSource});
+  assert.equal(copy.readerResult.text,story);
+  assert.deepEqual(copy.recordings,clips);
+ }
+});

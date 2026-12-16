@@ -21,7 +21,7 @@
             const {quizzes} = await request({action:'list',readerOnly:true},signal);
             if (signal.aborted) return;
             const stories = quizzes.filter(q=>q.published);
-            status.textContent = !stories.length ? 'No published Reader stories with teacher recordings were found in your Penina quiz library.' :
+            status.textContent = !stories.length ? 'No published Reader stories were found in your Penina quiz library.' :
                 currentResult ? 'Opening a story replaces the current reading and any unsaved recordings. Your published quiz stays unchanged.' : 'Choose a story to open a copy in Reader.';
             for (const quiz of stories) {
                 const button = document.createElement('button'), detail = document.createElement('small');
@@ -58,13 +58,15 @@
             for (const [name,value] of Object.entries({'teacher-recording-mode':mode,'question-placement':worksheet.placement,'quiz-answer-type':answerType})) {
                 document.querySelector('input[name="'+name+'"][value="'+value+'"]').checked = true;
             }
-            byId('include-worksheet').checked = byId('include-teacher-recording').checked = byId('include-quiz-draft').checked = true;
+            byId('include-worksheet').checked = byId('include-quiz-draft').checked = true;
+            byId('include-teacher-recording').checked = saved.format !== 'read';
             byId('include-story-audio').checked = false;
             byId('questions-lang').value = worksheet.lang;
             const count = String(worksheet.worksheet.questions.length);
             if ([...byId('question-count').options].some(o=>o.value===count)) byId('question-count').value = count;
             byId('story-viewport').style.display = 'block';
             restoreReaderBackup({readerResult,worksheet,settings:[],vocabulary:{A:uploadedVocabA,B:uploadedVocabB}});
+            teacherRecording.selectFormat(saved.format,mode);
             teacherRecording.restore(recordings);
             notes.hidden = false;
             byId('published-status').textContent = 'Opened “'+quiz.title+'” as a copy. The published quiz is unchanged.';

@@ -75,5 +75,47 @@
         if (questions.length > 100) throw Error('A quiz can contain up to 100 questions and section pages. Reduce the number before sending.');
         return {title,durationMinutes:null,gradingMode:'graded',questions};
     }
-    return {build};
+    // Older Reader quizzes store only the student-facing text. Reverse draftNotes
+    // without treating unrelated bracketed numbers as footnotes.
+    function reopen(quiz) {
+        const incompatible = () => { throw Error('This quiz no longer matches a Reader story. Open it in Penina Quizzes to review the changes.'); };
+        if (!quiz?.published || quiz.questions?.[0]?.type !== 'section') incompatible();
+        const passages = [], questions = [];
+        for (const item of quiz.questions) {
+            if (!item.teacherAudio) incompatible();
+            if (item.type === 'section') {
+                if (!item.content?.trim()) incompatible();
+                const notes = new Set();
+                const content = item.content.replace(/\n\nFootnotes\n([\s\S]+)$/, (block, rows) => {
+                    const matches = rows.split('\n').map(row => row.match(/^\u2066?(\d+)\. (.+?) — (.+?)\u2069?$/));
+                    if (!matches.every(Boolean)) return block;
+                    for (const [,id] of matches) notes.add(id);
+                    return '';
+                });
+                passages.push({content,notes,recording:item.teacherAudio});
+            } else {
+                if (!['text','recording'].includes(item.type) || item.teacherAudio.id !== passages.at(-1).recording.id ||
+                    (questions.length && (item.type !== questions[0].type || item.direction !== questions[0].direction))) incompatible();
+                questions.push({...item,section:passages.length});
+            }
+        }
+        if (!questions.length) incompatible();
+        const mode = passages.length === 1 && quiz.questions[0].prompt !== 'Section 1' ? 'entire' : 'section';
+        const endNotes = passages.slice(0,-1).every(p=>!p.notes.size);
+        function clean(value,index) {
+            const notes = passages[endNotes ? passages.length-1 : index].notes;
+            return value.replace(/([\u0591-\u05ea])\[(\d+)\]/g,(marker,letter,id)=>notes.has(id) ? letter : marker);
+        }
+        const sections = passages.map((p,i)=>clean(p.content,i));
+        const text = mode === 'section' ? quiz.title + '\n' + sections.join('\n\n') : sections[0];
+        const lang = questions[0].direction === 'ltr' ? 'English' : 'Hebrew';
+        const items = questions.map(({prompt,section},i)=>({
+            number:i+1,section,text:clean(prompt,section-1),lines:1
+        }));
+        return {mode,answerType:questions[0].type,recordings:passages.map(p=>p.recording),
+            readerResult:{text,words:core.words(text).map(([word])=>({word,mastered:false})),notes:[]},
+            worksheet:{lang,placement:mode === 'section' ? 'sections' : 'end',...(mode === 'section' ? {sections} : {}),
+                worksheet:{title:lang === 'English' ? 'Questions' : 'שאלות',questions:items}}};
+    }
+    return {build,reopen};
 });

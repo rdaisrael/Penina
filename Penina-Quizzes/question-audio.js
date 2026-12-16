@@ -21,6 +21,21 @@
         inspect(bytes);return bytes;
     }
     function render(q){return valid(q.teacherAudio)?`<div class="question-audio" data-question-audio="${q.teacherAudio.id}" data-audio-duration="${q.teacherAudio.durationMs}"><p>Teacher recording · ${label(q.teacherAudio.durationMs)}</p><button type="button" data-question-audio-load>Load teacher recording</button><audio controls preload="none" aria-label="Teacher recording" hidden></audio><p data-question-audio-status role="status"></p></div>`:'';}
+    async function readBytes({id,durationMs},request){
+        if(!valid({id,durationMs}))throw Error('Invalid teacher recording.');
+        const pieces=[];let totalBytes;
+        for(let part=0;totalBytes===undefined || part<Math.ceil(totalBytes/PART_BYTES);part++){
+            const value=await request({action:'question-audio-load',audioId:id,part});
+            if(value.id!==id || value.part!==part || !Number.isInteger(value.totalBytes) || value.totalBytes<46 || value.totalBytes>MAX_BYTES || totalBytes!==undefined && value.totalBytes!==totalBytes || typeof value.audio!=='string' || value.audio.length>PART_BYTES*4/3+4)throw Error('This recording could not be loaded. Try again.');
+            totalBytes=value.totalBytes;
+            const bytes=Uint8Array.from(atob(value.audio),c=>c.charCodeAt(0));
+            if(bytes.length!==Math.min(PART_BYTES,totalBytes-part*PART_BYTES))throw Error('This recording is incomplete. Try again.');
+            pieces.push(bytes);
+        }
+        const bytes=new Uint8Array(totalBytes);pieces.forEach((piece,i)=>bytes.set(piece,i*PART_BYTES));
+        if(inspect(bytes)!==durationMs)throw Error('This recording could not be verified. Try again.');
+        return bytes;
+    }
     function bind(root,request){
         const cache=new Map();
         async function load(button,automatic){
@@ -33,17 +48,7 @@
             button.disabled=true;message.textContent='Loading teacher recording…';
             try{
                 if(!cache.has(id)){
-                    const pieces=[];let totalBytes;
-                    for(let part=0;totalBytes===undefined || part<Math.ceil(totalBytes/PART_BYTES);part++){
-                        const value=await request({action:'question-audio-load',audioId:id,part},box);
-                        if(value.id!==id || value.part!==part || !Number.isInteger(value.totalBytes) || value.totalBytes<46 || value.totalBytes>MAX_BYTES || totalBytes!==undefined && value.totalBytes!==totalBytes || typeof value.audio!=='string' || value.audio.length>PART_BYTES*4/3+4)throw Error('This recording could not be loaded. Try again.');
-                        totalBytes=value.totalBytes;
-                        const bytes=Uint8Array.from(atob(value.audio),c=>c.charCodeAt(0));
-                        if(bytes.length!==Math.min(PART_BYTES,totalBytes-part*PART_BYTES))throw Error('This recording is incomplete. Try again.');
-                        pieces.push(bytes);
-                    }
-                    const bytes=new Uint8Array(totalBytes);pieces.forEach((piece,i)=>bytes.set(piece,i*PART_BYTES));
-                    if(inspect(bytes)!==Number(box.dataset.audioDuration))throw Error('This recording could not be verified. Try again.');
+                    const bytes=await readBytes({id,durationMs:Number(box.dataset.audioDuration)},record=>request(record,box));
                     cache.set(id,URL.createObjectURL(new Blob([bytes],{type:'audio/wav'})));
                 }
                 audio.preload='auto';audio.src=cache.get(id);audio.hidden=false;button.hidden=true;message.textContent='';
@@ -60,5 +65,5 @@
             for(const button of container.querySelectorAll('[data-question-audio-load]'))load(button,true);
         };
     }
-    return {LIMIT_MS,RATE,PART_BYTES,MAX_BYTES,validId,valid,label,inspect,encode,render,bind};
+    return {LIMIT_MS,RATE,PART_BYTES,MAX_BYTES,validId,valid,label,inspect,encode,readBytes,render,bind};
 });

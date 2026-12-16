@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict');
-const {build}=require('../PeninaPlus-Reader/quiz-draft'),model=require('../lib/quiz-builder-model');
+const {build,reopen}=require('../PeninaPlus-Reader/quiz-draft'),model=require('../lib/quiz-builder-model');
 const story='Title\nFirst paragraph\nSecond paragraph\nThird paragraph';
 const worksheet={lang:'English',placement:'sections',sections:story.split('\n').slice(1),worksheet:{questions:[{text:'First question?',section:2},{text:'Second question?',section:3},{text:'Final question?',section:0}]}};
 const recordings=[{id:'a'.repeat(64),durationMs:1000},{id:'b'.repeat(64),durationMs:2000}];
@@ -47,6 +47,15 @@ test('Reader footnotes follow section boundaries and the selected placement and 
  ],notes:[note(1,'איפה','where')]}};
  const args={story,worksheet,mode:'section',answerType:'recording',recordings,footnotes};
  const draft=build(args);
+ for(const mode of ['section','entire'])for(const placement of ['page','end']){
+  const clips=mode==='section'?recordings:recordings.slice(0,1);
+  const published=build({...args,mode,recordings:clips,footnotes:{...footnotes,placement}});
+  const reopened=reopen({...model.validateQuiz(published,true),published:true});
+  assert.equal(reopened.readerResult.text.replace(/\n+/g,'\n'),story);
+  assert.deepEqual(reopened.readerResult.notes,[]);
+  assert.deepEqual(reopened.recordings,clips);
+  assert.deepEqual(reopened.worksheet.worksheet.questions.map(q=>q.text),['איפה הספר?','מי?']);
+ }
  const [first,question,last]=model.publicQuestions(model.validateQuiz(draft,true));
  assert.match(first.content,/^ספר\[1\] ספר\n\nבית\[2\]/);
  assert.match(first.content,/1\. ספר — book/);

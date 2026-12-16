@@ -35,6 +35,17 @@ test('teacher audio is encrypted, immutable, owner scoped, reusable, and only pl
  h.state.enrolled=false;assert.equal((await h.call(h.submissions,h.req({...load,quiz,classId},'student'))).code,403);h.state.enrolled=true;
  const other=await assigned(h);assert.equal((await h.call(h.submissions,h.req({...load,...other},'student'))).code,404,'a reference cannot unlock audio from another quiz');
  const listing=await h.call(h.builder.handle,h.req({action:'list'}));assert.equal(listing.code,200);assert.equal(listing.data.quizzes.length,4,'attachments do not pollute the quiz library');
+ const teacherAudio=finished.data.teacherAudio;
+ const reading={title:'Reading',durationMinutes:null,questions:[
+  {type:'section',prompt:'Reading',content:'ספר\nספר קטן',direction:'rtl',points:0,teacherAudio},
+  {type:'text',prompt:'Which book?',direction:'ltr',points:1,answer:'',correctionMode:'teacher',teacherAudio}]};
+ const storyId=await h.publish(reading);
+ await h.call(h.builder.handle,h.req({action:'save',quiz:reading}));
+ const library={action:'list',readerOnly:true};
+ const stories=await h.call(h.builder.handle,h.req(library));
+ assert.equal(stories.data.quizzes.length,1);
+ assert.equal(stories.data.quizzes[0].id,storyId);
+ assert.equal((await h.call(h.builder.handle,h.req(library,'other'))).data.quizzes.length,0);
  // Claimed duration cannot conceal an overlong or malformed WAV.
  const excessive={...upload(0),totalBytes:audio.MAX_BYTES+2,durationMs:1};assert.equal((await h.call(h.builder.handle,h.req(excessive))).code,400);
  const corrupt=Buffer.alloc(50),corruptId=crypto.createHash('sha256').update(corrupt).digest('hex');

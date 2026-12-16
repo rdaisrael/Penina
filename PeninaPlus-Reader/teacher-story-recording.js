@@ -119,6 +119,7 @@ const TeacherStoryRecording = {
         }
         async function bytesFor(take) {
             if (take.bytes) return take.bytes;
+            if (take.teacherAudio) return new Uint8Array(await take.blob.arrayBuffer());
             const context = new (window.AudioContext || window.webkitAudioContext)(); let decoded;
             try { decoded = await context.decodeAudioData(await take.blob.arrayBuffer()); } finally { await context.close(); }
             const length = Math.min(Math.round(decoded.duration * QuizQuestionAudio.RATE), QuizQuestionAudio.LIMIT_MS / 1000 * QuizQuestionAudio.RATE);
@@ -130,10 +131,10 @@ const TeacherStoryRecording = {
             take.id = Array.from(new Uint8Array(digest),b => b.toString(16).padStart(2,'0')).join('');
             return take.bytes;
         }
-        async function quizRequest(body) {
-            const response = await fetch('/api/game-scores?game=quiz-builder', {method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(45000)});
+        async function quizRequest(body, signal) {
+            const response = await fetch('/api/game-scores?game=quiz-builder', {method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:signal ? AbortSignal.any([signal,AbortSignal.timeout(45000)]) : AbortSignal.timeout(45000)});
             const result = await response.json();
-            if (!response.ok) throw Error(result.error || 'The quiz draft could not be saved. Please try again.');
+            if (!response.ok) throw Error(result.error || 'The quiz request failed. Please try again.');
             return result;
         }
         sendDraft.addEventListener('click', async () => {
@@ -152,6 +153,10 @@ const TeacherStoryRecording = {
                 ReaderQuizDraft.build({story:text,worksheet,mode:selectedMode,answerType,footnotes,recordings:placeholders});
                 const recordings = [];
                 for (const [index,take] of selected.entries()) {
+                    if (take.teacherAudio) {
+                        recordings.push(take.teacherAudio);
+                        continue;
+                    }
                     draftStatus.textContent = `Sending recording ${index+1} of ${selected.length}…`;
                     const bytes = await bytesFor(take);
                     for (let start = 0, part = 0; start < bytes.length; start += QuizQuestionAudio.PART_BYTES, part++) {
@@ -246,6 +251,16 @@ const TeacherStoryRecording = {
             if (!capture) slots.querySelectorAll('button').forEach(node => node.disabled = !ready || saving);
         }
         enabled.addEventListener('change', () => sync(available));
-        return {sync};
+        function restore(recordings) {
+            clear();
+            draftSnapshot = draftId = savedSnapshot = '';
+            draftLink.hidden = true;
+            draftStatus.textContent = saveStatus.textContent = '';
+            recordings.forEach(({teacherAudio,blob},index)=>{
+                takes.set(mode()+'-'+index,{teacherAudio,id:teacherAudio.id,blob,url:URL.createObjectURL(blob),extension:'wav'});
+            });
+            render();
+        }
+        return {sync,restore,quizRequest,busy:()=>saving || !!capture};
     }
 };

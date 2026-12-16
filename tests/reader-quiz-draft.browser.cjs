@@ -24,6 +24,13 @@ const repo=path.resolve(__dirname,'..'),origin='https://reader.test';
    if(url.origin!==origin)return route.abort();
    if(url.pathname==='/api/generate') {
     const body=route.request().postDataJSON();
+    if(body.action==='reader-footnotes'){
+     assert.equal(body.readerVocabulary.mode,'upload');
+     assert.doesNotMatch(body.sourceText,/Footnotes|\[\d+\]/);
+     const data=generationFixture(body.sourceText);
+     data.readerResult.notes.forEach(note=>note.translation='new vocabulary');
+     return route.fulfill({json:data});
+    }
     const targets=core.worksheetPlan(story,2).targets;
     const text=body.worksheetVocabulary ? `ספר\n1. [SECTION ${targets[0]}] מה קרה?\n[LINE]\n[LINE]\n2. [SECTION ${targets[1]}] מה בסוף?\n[LINE]\n[LINE]` : story;
     return route.fulfill({json:generationFixture(text)});
@@ -49,6 +56,7 @@ const repo=path.resolve(__dirname,'..'),origin='https://reader.test';
     if(url.searchParams.get('game')==='quiz-account')return route.fulfill({json:{name:'Teacher',role:'teacher'}});
     assert.equal(url.searchParams.get('game'),'quiz-builder');
     const body=route.request().postDataJSON();
+    if(body.action==='question-audio-load')return route.fulfill({json:clips.get(body.audioId)});
     if(body.action==='question-audio-save') {
      if(failUpload){failUpload=false;return route.fulfill({status:503,json:{error:'Upload failed.'}});}
      const bytes=Buffer.from(body.audio,'base64');assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'),body.audioId);
@@ -170,6 +178,29 @@ const repo=path.resolve(__dirname,'..'),origin='https://reader.test';
    await player.locator('[data-recording-play]').click();
    await player.locator('audio:visible').evaluate(el=>el.play());
   }
+  quiz.published=true;
+  await page.goto(origin+'/PeninaPlus-Reader/index.html');
+  await page.locator('#published-stories').click();
+  await page.locator('#story-list button').click({timeout:5000});
+  await page.locator('#published-notes').waitFor({timeout:5000}).catch(async error=>{throw Error(error+' '+await page.locator('#library-status').textContent()+' '+errors);});
+  assert.equal(await page.evaluate(()=>uploadedVocabA),null);
+  assert.equal(await page.locator('#teacher-story-recording-slots audio').count(),2);
+  assert.equal(await page.locator('.worksheet-question').count(),2);
+  assert.equal(await page.locator('.footnote-marker').count(),0);
+  const original=await page.evaluate(()=>currentRawStory);
+  assert.equal(original.replace(/\s+/g,' '),story.trim().replace(/\s+/g,' '));
+  await page.locator('#vocab-file-a').setInputFiles(path.join(repo,'PeninaPlus-Reader/David_Mastered_Vocabulary.xlsx'));
+  await page.waitForFunction(()=>uploadedVocabA!==null);
+  await page.locator('#refresh-notes').click();
+  await page.locator('#notes-status').filter({hasText:'Footnotes updated'}).waitFor({timeout:5000}).catch(async error=>{throw Error(error+' '+await page.locator('#notes-status').textContent()+' '+errors);});
+  assert.equal(await page.evaluate(()=>currentRawStory),original);
+  assert(await page.evaluate(()=>[currentResult,currentWorksheet.worksheet].every(r=>r.notes.some(n=>n.translation==='new vocabulary'))));
+  await send.click();await page.locator('#open-quiz-draft').waitFor({timeout:5000});
+  const copy=[...drafts.values()].at(-1);
+  assert.notEqual(copy.id,quiz.id);
+  assert.deepEqual(copy.questions.map(q=>q.teacherAudio),quiz.questions.map(q=>q.teacherAudio));
+  assert.match(copy.questions[0].content,/new vocabulary/);
+  assert.doesNotMatch(copy.questions[0].content,/meaning/);
   assert.deepEqual(errors,[]);
   console.log('Conditional controls, microphone capture, typing/recording drafts, retries, repeat sends, teacher playback, student recording, silent redo recovery, submission and reloaded playback passed.');
  } finally {await browser.close();}

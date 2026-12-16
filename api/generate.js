@@ -46,6 +46,12 @@ module.exports = async function (req, res) {
                     onStage: value => {stage = value; output.progress(stage);},
                     onGeneration: attempt => console.info('Reader generation', attempt)
                 });
+                // Published readings already have teacher-approved nikkud and matching audio.
+                if (req.body.action === 'reader-footnotes' && typeof sourceText === 'string') {
+                    stage = 'validation';
+                    const readerResult = reader.buildResult(sourceText, analysis);
+                    return output.send(200, {text:sourceText, readerResult});
+                }
                 textToVowelize = analysis.text;
             } else {
                 textToVowelize = await require('../lib/reader-halacha').generateReviewedStory(prompt, generateOpenAIText, {

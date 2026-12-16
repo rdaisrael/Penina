@@ -353,6 +353,11 @@
         #cancel-question-edits { background: #6a6258; }
         #question-editor-error { color: #a12d2d; }
         .worksheet-reading-section { margin: 0 0 var(--paragraph-spacing, 2em); }
+        #story-library { width:min(32rem,80vw); border:1px solid #dcd3c6; border-radius:12px; color:#443d33; }
+        #story-library::backdrop { background:#20202066; }
+        #story-list button { text-align:start; background:#fdfbf7; color:#174d70; border:1px solid #dcd3c6; width:100%; margin-bottom:10px; overflow-wrap:anywhere; }
+        #story-list button:hover { background:#e9f3fa; }
+        #story-list small { display:block; margin-top:5px; color:#5a5248; }
         /* Keep drafts measurable for pagination, but hidden until all requested parts are ready. */
         body.preview-pending .paper-viewport,
         body.preview-pending #print-controls-container,
@@ -594,6 +599,17 @@
                 </div>
             </div>
 
+            <div class="form-group panel-secondary">
+                <button type="button" id="published-stories">Load published story</button>
+                <p>Reopen a story, questions and teacher recordings from your published Penina quizzes. Use a new vocabulary workbook for fresh footnotes.</p>
+                <p id="published-status" role="status"></p>
+            </div>
+            <dialog id="story-library" aria-labelledby="story-library-title">
+                <h2 id="story-library-title">My published stories</h2>
+                <p id="library-status" role="status"></p>
+                <div id="story-list"></div>
+                <form method="dialog"><button type="submit">Close</button></form>
+            </dialog>
             <div id="pathway-a-section">
                 <div class="form-group">
                     <!-- Retained vocabulary modes; spreadsheet upload is the visible default. -->
@@ -667,6 +683,10 @@
                         <p id="vocab-upload-status-a" role="status" aria-live="polite"></p>
                         <fieldset id="noun-categories-a" hidden style="border: 1px solid #dcd3c6; padding: 12px;"><legend>Noun categories to include</legend><div class="category-options"></div></fieldset>
                         <fieldset id="adjective-categories-a" hidden style="border: 1px solid #dcd3c6; padding: 12px;"><legend>Adjective categories to include</legend><div class="category-options"></div></fieldset>
+                    </div>
+                    <div id="published-notes" hidden>
+                        <button type="button" id="refresh-notes">Regenerate footnotes</button>
+                        <p id="notes-status" role="status"></p>
                     </div>
                 </div>
 
@@ -1103,6 +1123,7 @@
     <script src="../Penina-Quizzes/question-audio.js"></script>
     <script src="quiz-draft.js"></script>
     <script src="teacher-story-recording.js"></script>
+    <script defer src="published-stories.js"></script>
     <script>
         // ==========================================
         //               PENINA
@@ -1736,6 +1757,7 @@
         function parseAndRenderOutput(data) {
             const result = data.readerResult;
             if (!result || result.text !== data.text || !Array.isArray(result.words) || !Array.isArray(result.notes)) throw new Error('The reader analysis is missing. Please generate again.');
+            document.getElementById('published-notes').hidden = true;
             currentResult = result;
             document.getElementById('download-pdf-btn').disabled = false;
             document.getElementById('save-json-btn').disabled = false;

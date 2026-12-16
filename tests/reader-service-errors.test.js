@@ -210,3 +210,17 @@ test('a final vowel-review timeout preserves the validated story and requires ma
         }
     }
 });
+
+test('published story footnotes use the new vocabulary and keep the original nikkud without Dicta',async()=>{
+    const sourceText='סֵפֶר\nמַדּוּעַ סֵפֶר?';
+    const words=['סֵפֶר','מַדּוּעַ','סֵפֶר'].map(word=>({word,mastered:false,translation:word==='סֵפֶר'?'book':'why',match:'',form:''}));
+    const h=handler(()=>assert.fail('unexpected vowel request'),async (_,options)=>providerResult({text:sourceText,words,phrases:[]},options));
+    for(const known of ['ספר','מדוע']){
+        const readerVocabulary={mode:'complete',words:[known],verbs:[],nouns:[],adjs:[],forms:[]};
+        const res=await h.run({action:'reader-footnotes',prompt:'Analyze',sourceText,readerVocabulary});
+        assert.equal(res.code,200);
+        assert.equal(res.body.readerResult.text,sourceText);
+        assert.deepEqual(res.body.readerResult.notes.map(n=>n.translation),[known==='ספר'?'why':'book']);
+    }
+    assert.equal(h.requests.length,0);
+});

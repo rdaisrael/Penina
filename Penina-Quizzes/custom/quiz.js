@@ -59,7 +59,10 @@ function navigate(value) {
     page=expired?questions.length:forwardOnly?Math.min(questions.length,lockedThrough+1):Math.max(0,Math.min(questions.length,value));
     if(onCheckpoint)page=forwardOnlyFrom;
     saved.page=page;store();
-    document.querySelectorAll('#questions > section').forEach((section,i)=>section.hidden=onCheckpoint || i!==page);
+    document.querySelectorAll('#questions > section').forEach((section,i)=>{
+        section.hidden=onCheckpoint || i!==page;
+        if(!section.hidden)loadTeacherAudio(section);
+    });
     document.getElementById('checkpointPage').hidden=!onCheckpoint;
     document.getElementById('review').hidden=onCheckpoint || page!==questions.length;
     document.getElementById('previous').disabled=page===0 || expired || forwardOnly || moving;
@@ -126,6 +129,7 @@ function showReceipt() {
         }).join(''):`<p dir="ltr">Correct ${key.length>1?'answers':'answer'}: <span class="answer-values" dir="${q.direction==='rtl'?'rtl':'ltr'}">${key.map(v=>esc(v)).join('<br>')}</span></p>`}</div>`:'';
         return `<section class="${q.extraCredit?'extra-credit':''}">${q.extraCredit?'<p class="number">Extra credit</p>':q.thrownOut?'<p class="number">Optional · Earns base points</p>':''}<h3 dir="${q.direction==='rtl'?'rtl':'ltr'}">${number}. ${esc(q.prompt)}</h3>${q.type==='recording'?QuizRecording.content(q):''}${q.image?QuizPicture.render(q):''}${QuizQuestionAudio.render(q)}${q.type==='recording'?QuizRecording.player(i,submission.answers[i][0]):`<p class="answer" dir="ltr">Your ${submission.answers[i].length > 1 ? 'answers' : 'answer'}: <span class="answer-values" dir="${q.direction==='rtl'?'rtl':'ltr'}">${submission.answers[i].map((a,j)=>esc((q.pictureResponseMode==='markers'?'Marker '+(j+1)+': ':q.type==='match'?q.items[j]+': ':'')+(a||'(Unanswered)'))).join('<br>')}</span></p>`}${ungraded?'':result?`<p class="${result.correct?'correct':result.partial?'partial':'incorrect'}">${result.correct?'Correct':result.partial?'Partial credit':'Incorrect'}</p>`:'<p class="needs-correction">Teacher will correct</p>'}${review}</section>`;
     }).join('');
+    loadTeacherAudio(document.getElementById('answerFeedback'));
 }
 function tick() {
     if(submission || !saved.attempt) return;
@@ -272,7 +276,7 @@ form.addEventListener('change',event=>{
 
 QuizInteractions.bind(form,snapshot,i=>!expired && !moving && i>lockedThrough);
 
-QuizQuestionAudio.bind(document,async record=>{
+const loadTeacherAudio=QuizQuestionAudio.bind(document,async record=>{
     if(!previewQuiz)return request(record);
     const response=await fetch('/api/game-scores?game=quiz-builder',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(record),signal:AbortSignal.timeout(45000)});
     const result=await response.json();if(!response.ok)throw Error(result.error || 'The teacher recording could not be loaded.');return result;

@@ -83,7 +83,10 @@ function wav(seconds){return Buffer.from(audio.encode(Float32Array.from({length:
   await page.locator('#duplicate').click();assert.equal(await page.evaluate(()=>JSON.stringify(quiz.questions.map(q=>({image:q.image,teacherAudio:q.teacherAudio})))),savedMedia);
   const opened=context.waitForEvent('page');await page.locator('#preview').click();const student=await opened;await student.locator('#start').click();
   assert.equal(await student.locator('#questions .question-audio').count(),types.length);assert.equal(await student.locator('#questions .quiz-picture').count(),types.length);
-  await student.locator('[data-question="0"] [data-question-audio-load]').click();await student.waitForFunction(()=>document.querySelector('[data-question="0"] .question-audio audio').readyState>=2);
+  assert.equal(await student.locator('[data-question="1"] .question-audio audio').getAttribute('src'),null);
+  assert.equal(await student.locator('[data-question-audio-load]:visible').count(),0);
+  await student.waitForFunction(()=>document.querySelector('[data-question="0"] .question-audio audio').readyState>=2);
+  assert(await student.locator('[data-question="0"] .question-audio audio').evaluate(el=>el.paused));
   await student.locator('[data-question="0"] .question-audio audio').evaluate(el=>el.play());await student.waitForFunction(()=>document.querySelector('[data-question="0"] .question-audio audio').currentTime>0);
   assert.equal(await student.locator('[name="q0-0"]').inputValue(),'','teacher audio never fills a student answer');
   const output='/private/tmp/penina-question-media';fs.mkdirSync(output,{recursive:true});

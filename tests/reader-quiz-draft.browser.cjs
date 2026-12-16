@@ -119,10 +119,12 @@ const repo=path.resolve(__dirname,'..'),origin='https://reader.test';
   for(const i of [1,3]){
    const passage=page.locator('[data-question="'+(i-1)+'"] .section-paragraph');
    await passage.waitFor();
+   const sectionAudio=page.locator('[data-question="'+(i-1)+'"] .question-audio audio:visible');
+   assert(await sectionAudio.evaluate(el=>el.paused && el.controls && !!el.src));
    assert.match(await passage.innerText(),/Footnotes[\s\S]*פסקה — meaning/);
    await page.locator('#next').click();
    const question=page.locator('[data-question="'+i+'"]');
-   await question.locator('[data-question-audio-load]').click();
+   assert(await question.locator('.question-audio audio:visible').evaluate(el=>el.paused));
    await question.locator('.question-audio audio:visible').evaluate(el=>el.play());
    if(i===3)await page.evaluate(()=>{
     // Exercise a browser offering only MP4, when the installed encoder supports it.

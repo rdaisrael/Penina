@@ -23,8 +23,12 @@
     function render(q){return valid(q.teacherAudio)?`<div class="question-audio" data-question-audio="${q.teacherAudio.id}" data-audio-duration="${q.teacherAudio.durationMs}"><p>Teacher recording · ${label(q.teacherAudio.durationMs)}</p><button type="button" data-question-audio-load>Load teacher recording</button><audio controls preload="none" aria-label="Teacher recording" hidden></audio><p data-question-audio-status role="status"></p></div>`:'';}
     function bind(root,request){
         const cache=new Map();
-        root.addEventListener('click',async event=>{
-            const button=event.target.closest('[data-question-audio-load]');if(!button)return;
+        async function load(button,automatic){
+            if(button.disabled || button.hidden)return;
+            if(automatic){
+                button.hidden=true;
+                button.textContent='Retry loading recording';
+            }
             const box=button.closest('[data-question-audio]'),id=box.dataset.questionAudio,message=box.querySelector('[data-question-audio-status]'),audio=box.querySelector('audio');
             button.disabled=true;message.textContent='Loading teacher recording…';
             try{
@@ -42,12 +46,19 @@
                     if(inspect(bytes)!==Number(box.dataset.audioDuration))throw Error('This recording could not be verified. Try again.');
                     cache.set(id,URL.createObjectURL(new Blob([bytes],{type:'audio/wav'})));
                 }
-                audio.preload='metadata';audio.src=cache.get(id);audio.hidden=false;button.hidden=true;message.textContent='';
-                audio.onerror=()=>{message.textContent='This recording could not be played. Try loading it again.';button.hidden=false;};
-                audio.load();audio.focus();
-            }catch(error){message.textContent=error.message;}finally{button.disabled=false;}
+                audio.preload='auto';audio.src=cache.get(id);audio.hidden=false;button.hidden=true;message.textContent='';
+                audio.onerror=()=>{audio.hidden=true;message.textContent='This recording could not be played. Try loading it again.';button.hidden=false;};
+                audio.load();if(!automatic)audio.focus();
+            }catch(error){message.textContent=error.message;button.hidden=false;}finally{button.disabled=false;}
+        }
+        root.addEventListener('click',event=>{
+            const button=event.target.closest('[data-question-audio-load]');
+            if(button)load(button,false);
         });
         window.addEventListener('pagehide',event=>{if(event.persisted)return;for(const url of cache.values())URL.revokeObjectURL(url);cache.clear();});
+        return container=>{
+            for(const button of container.querySelectorAll('[data-question-audio-load]'))load(button,true);
+        };
     }
     return {LIMIT_MS,RATE,PART_BYTES,MAX_BYTES,validId,valid,label,inspect,encode,render,bind};
 });

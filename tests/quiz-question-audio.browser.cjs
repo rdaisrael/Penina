@@ -9,7 +9,18 @@ const server=http.createServer(async(req,res)=>{
   const url=new URL(req.url,'http://127.0.0.1');
   if(url.pathname.startsWith('/api/')){
    let raw='';for await(const chunk of req)raw+=chunk;const body=raw?JSON.parse(raw):{};let data={role:'teacher',name:'Local Teacher',userId:7};
-   if(url.searchParams.get('game')==='quiz-builder'){
+   const game=url.searchParams.get('game');
+   if(game==='quiz-account' && url.searchParams.get('action')==='student'){
+    const teacherAudio=takes.values().next().value.teacherAudio;
+    data={title:'Listening',name:'Local Student',email:'student@example.test',className:'Test',sub:'local',durationMinutes:null,
+     questions:[{type:'section',prompt:'Listen',content:'Story',teacherAudio},
+      {type:'text',prompt:'Answer',points:1,responseCount:1,teacherAudio}]};
+   }else if(game==='assessment-custom' && body.action!=='question-audio-load'){
+    if(body.action==='start')data={id:body.id,token:'local',deadline:null};
+    else if(body.action==='state')data={lockedThrough:-1,forwardOnly:false,lockedAnswers:[]};
+    else if(body.action==='submit')data={accepted:true,answers:body.answers,automatic:[]};
+    else throw Error('Unexpected student action '+body.action);
+   }else if(game==='quiz-builder' || game==='assessment-custom'){
     if(body.action==='list')data={email:'local@example.test',quizzes:saved?[{id:saved.id,title:saved.title,count:saved.questions.length,published:!!saved.published}]:[]};
     else if(body.action==='save'){saved={...model.validateQuiz(body.quiz),id:'custom-local',published:false};data={quiz:saved};}
     else if(body.action==='load')data={quiz:saved};
@@ -56,6 +67,35 @@ function wav(seconds){return Buffer.from(audio.encode(Float32Array.from({length:
   const firstId=await page.evaluate(()=>quiz.questions[0].teacherAudio.id);
   await question(0).locator('[data-question-audio-load]').click();await page.waitForFunction(()=>document.querySelector('[data-index="0"] .question-audio audio').readyState>=2);
   assert.equal(await question(0).locator('.question-audio audio').evaluate(el=>el.duration),1);
+  // Exercise the class link separately from the teacher's preview endpoint.
+  const assigned=await context.newPage();
+  let loads=0;
+  assigned.on('request',req=>{
+   if(req.url().includes('game=assessment-custom') && req.postDataJSON()?.action==='question-audio-load')loads++;
+  });
+  await assigned.goto(origin+'/Penina-Quizzes/custom/?quiz=custom-local&class='+'a'.repeat(32));
+  await assigned.locator('#start').click();
+  async function ready(selector,count){
+   await assigned.waitForFunction(({selector,count})=>{
+    const players=[...document.querySelectorAll(selector+' .question-audio audio')];
+    return players.length===count && players.every(el=>el.readyState>=2 && !el.hidden && el.paused);
+   },{selector,count},{timeout:5000});
+   assert.equal(await assigned.locator('[data-question-audio-load]:visible').count(),0);
+  }
+  await ready('[data-question="0"]',1);
+  await assigned.locator('[data-question="0"] audio').evaluate(el=>el.play());
+  await assigned.waitForFunction(()=>document.querySelector('[data-question="0"] audio').currentTime>0);
+  await assigned.locator('#next').click();
+  await ready('[data-question="1"]',1);
+  await assigned.locator('[name="q1-0"]').fill('Answer');
+  await assigned.locator('#next').click();
+  await assigned.locator('#reviewed').check();
+  await assigned.locator('#submit').click();
+  await ready('#answerFeedback',2);
+  assert.equal(loads,1,'shared recording is reused on the question and receipt');
+  await assigned.reload();
+  await ready('#answerFeedback',2);
+  await assigned.close();
   // Rejected media leaves the previous recording intact.
   const overlong=wav(300);const extended=Buffer.concat([overlong,Buffer.alloc(audio.RATE*2)]);extended.writeUInt32LE(extended.length-8,4);extended.writeUInt32LE(extended.length-44,40);
   await question(0).locator('[data-teacher-audio-file]').setInputFiles({name:'too-long.wav',mimeType:'audio/wav',buffer:extended});await question(0).getByText(/longer than 5 minutes/).waitFor();assert.equal(await page.evaluate(()=>quiz.questions[0].teacherAudio.id),firstId);

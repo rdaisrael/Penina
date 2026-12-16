@@ -265,7 +265,10 @@ test('Per-response ordering checks positions and multiple-answer choices check s
 test('Student receipt ignores cached automatic results for teacher-corrected answers while preserving computer correction',()=>{
  const student=fs.readFileSync(path.join(__dirname,'../Penina-Quizzes/custom/quiz.js'),'utf8');
  const elements=new Map(),context={QuizScoring:require('../Penina-Quizzes/custom/scoring'),QuizQuestionAudio:require('../Penina-Quizzes/question-audio'),ungraded:false,previewQuiz:null,clock:null,clearInterval(){},form:{},status:{},isClassTeacher:false,submission:{id:'receipt',answers:[['a'],['b'],['c'],['d'],['e'],['wrong'],['recording:cached']],automatic:[{index:0,correct:true,correctAnswers:['STALE MANUAL KEY']},{index:1,correct:false,correctAnswers:['STALE BLANK KEY']},{index:2,correct:true},{index:3,correct:false},{index:4,partial:true},{index:5,correct:false,correctAnswers:['Computer answer']},{index:6,correct:true,correctAnswers:['STALE RECORDING KEY']}]},questions:[{type:'text',prompt:'Written'},{type:'gaps',wordBank:false,prompt:'Typed ___'},{type:'choice',prompt:'Correct'},{type:'choice',prompt:'Incorrect'},{type:'multi',prompt:'Partial'},{type:'text',correctionMode:'computer',prompt:'Computer corrected'},{type:'recording',prompt:'Recorded'}],QuizRecording:{content:()=>'',player:()=>'<audio></audio>'},esc:s=>s,document:{getElementById(id){if(!elements.has(id))elements.set(id,{});return elements.get(id);}}};
+ const audioTargets=[];
+ context.loadTeacherAudio=container=>audioTargets.push(container);
  vm.runInNewContext(student.slice(student.indexOf('function showReceipt()'),student.indexOf('function tick()')),context);context.showReceipt();
+ assert.deepEqual(audioTargets,[elements.get('answerFeedback')]);
  const html=elements.get('answerFeedback').innerHTML;
  assert.equal((html.match(/class="needs-correction">Teacher will correct/g)||[]).length,3);
  assert.doesNotMatch(html,/STALE/);
@@ -278,7 +281,10 @@ test('Student receipt ignores cached automatic results for teacher-corrected ans
 test('Student feedback distinguishes correct matches and supplies corrections for wrong matches',()=>{
  const student=fs.readFileSync(path.join(__dirname,'../Penina-Quizzes/custom/quiz.js'),'utf8');
  const elements=new Map(),context={QuizScoring:require('../Penina-Quizzes/custom/scoring'),QuizQuestionAudio:require('../Penina-Quizzes/question-audio'),ungraded:false,previewQuiz:null,clock:null,clearInterval(){},form:{},status:{},isClassTeacher:false,submission:{id:'receipt',answers:[['animal','vehicle']],automatic:[{index:0,correct:false,partial:true,correctAnswers:['animal','building']}]},questions:[{type:'match',prompt:'Match',direction:'ltr',items:['cat','house']}],esc:s=>s,document:{getElementById(id){if(!elements.has(id))elements.set(id,{});return elements.get(id);}}};
+ const audioTargets=[];
+ context.loadTeacherAudio=container=>audioTargets.push(container);
  vm.runInNewContext(student.slice(student.indexOf('function showReceipt()'),student.indexOf('function tick()')),context);context.showReceipt();
+ assert.deepEqual(audioTargets,[elements.get('answerFeedback')]);
  const html=elements.get('answerFeedback').innerHTML;
  assert.match(html,/cat<\/bdi><\/strong>: ✓ Correct/);assert.match(html,/house<\/bdi><\/strong>: ✕ Incorrect/);
  assert.match(html,/Correct answer: <bdi dir="auto">building/);assert.match(html,/Partial credit/);

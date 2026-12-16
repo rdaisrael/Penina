@@ -12,7 +12,14 @@
     const normalizePhrase = text => words(text).map(token => normalizeWord(token[0])).join(' ');
     const escapeHtml = text => String(text).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     // את covers both the personal pronoun and the understood direct-object marker.
-    const pronouns = new Set('אני אתה את הוא היא אנחנו אנו אתם אתן הם הן שלי שלך שלו שלה שלנו שלכם שלכן שלהם שלהן'.split(' '));
+    const pronouns = new Set('אני אתה את הוא היא אנחנו אנו אתם אתן הם הן שלי שלך שלו שלה שלנו שלכם שלכן שלהם שלהן אותו לו שהוא'.split(' '));
+    // Unpointed לו normally stands for לוֹ here. Conditional לוּ is a
+    // different word, identifiable from its vowels or contextual gloss.
+    function conditionalLu(word, translation) {
+        if (word.includes('ּ')) return true;
+        if (word.includes('ֹ')) return false;
+        return /^(?:if|would that|were it|i wish)\b/i.test(translation.trim());
+    }
     // Like contextual name recognition, English transliterations are identified
     // by the analyzer, including prefixed/inflected words and whole expressions.
     const englishTransliteration = item => item.match === '__english_transliteration__'
@@ -81,7 +88,7 @@
             const prefix = /^[לבשה]*$/.test(candidatePrefix) && surface.startsWith(candidatePrefix) && candidatePrefix.length < surface.length ? candidatePrefix : '';
             if (item.isName !== undefined && typeof item.isName !== 'boolean') throw new Error('Invalid word name analysis. Please generate again.');
             const match = normalizePhrase(item.match);
-            const known = (!match.includes(' ') && matchesEntry(match, item.form)) || (item.match === '__pronoun__' && pronouns.has(normalizeWord(item.word)))
+            const known = (!match.includes(' ') && matchesEntry(match, item.form))
                 || englishTransliteration(item) || weekday(item);
             const verbAllowed = standardInfinitiveAllowed({...item, prefix}, normalized);
             // Recover literal matches, but require contextual evidence for
@@ -89,9 +96,10 @@
             const directMatch = complete ? nonVerbs.has(surface) : item.form
                 ? match === surface && matchesEntry(match, item.form) && verbAllowed
                 : nonVerbs.has(surface) && !roots.has(surface) && !roots.has(match);
+            const assumed = pronouns.has(surface) && (surface !== 'לו' || !conditionalLu(tokens[i][0], item.translation));
             return {...item, prefix, isName: item.isName === true,
                 match: directMatch ? surface : item.match,
-                mastered: pronouns.has(surface) || directMatch || (item.mastered && known && verbAllowed)};
+                mastered: assumed || directMatch || (item.mastered && known && verbAllowed)};
         });
         // Older saved analyses have no phrase list. New spans use zero-based word
         // indexes, with end exclusive; punctuation and line boundaries cannot be crossed.
@@ -171,7 +179,14 @@
             const phrase = phraseByWord.get(i);
             const checkedItem = standardInfinitiveAllowed({...originalItem, word:tokens[i][0]}, analysis.vocabulary)
                 ? originalItem : {...originalItem, mastered:false};
-            const item = phrase ? {...checkedItem, mastered: phrase.mastered} : checkedItem;
+            // The final vowels may arrive after analysis. Preserve an explicit
+            // workbook match and the usual whole-phrase override.
+            const word = tokens[i][0];
+            let item = checkedItem;
+            if (phrase) item = {...checkedItem, mastered: phrase.mastered};
+            else if (word.startsWith('ל') && normalizeWord(word) === 'לו' && checkedItem.match !== 'לו') {
+                item = {...checkedItem, mastered: !conditionalLu(word, checkedItem.translation)};
+            }
             if (phrase && i !== phrase.end - 1) return {...item, word: tokens[i][0], start: tokens[i].index, noteId: null};
             // Group by the same word form after removing contextually identified prefixes.
             const base = phrase

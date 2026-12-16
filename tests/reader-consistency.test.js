@@ -684,3 +684,20 @@ test('unknown homographs retain separate meanings within and across stories and 
         assert.equal(notes.size,3);
     }
 });
+
+test('אותו, לו and שהוא are understood without vocabulary entries, except conditional לוּ', () => {
+    const text='אותו\nלו שהוא אוֹתוֹ לוֹ שֶׁהוּא לוּ לו ספר';
+    const meanings=['him','to him','that he','it','for him','that it','if','if only','book'];
+    const data={text,words:core.words(text).map(([word],i)=>entry(word,false,meanings[i]))};
+    for (const mode of ['complete','pos','upload']) {
+        const vocabulary={...profile,mode,words:[]};
+        const analysis=core.validateAnalysis(data,vocabulary);
+        const result=core.buildResult(text,analysis);
+        assert.deepEqual(result.words.map(w=>w.mastered),[true,true,true,true,true,true,false,false,false]);
+        assert.deepEqual(result.notes.map(n=>n.translation),['if','if only','book']);
+        const pointed=core.buildResult(text.replace('\nלו ','\nלוּ '),analysis);
+        assert.equal(pointed.words[1].mastered,false);
+    }
+    const prompt=require('../lib/reader-response').readerPrompt('',profile);
+    for(const word of ['אוֹתוֹ','לוֹ','שֶׁהוּא','לוּ']) assert.ok(prompt.includes(word));
+});

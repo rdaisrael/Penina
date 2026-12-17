@@ -43,3 +43,14 @@ test('Downloadable CSV template imports directly',()=>{
  const rows=parseTable(fs.readFileSync(require.resolve('../Penina-Quizzes/builder/quiz-vocabulary-template.csv'),'utf8'));
  assert.equal(rows.length,2);assert.equal(rows[0].word,'שלום');
 });
+test('Both kinds of published sets carry the publication date into the quiz picker',async()=>{
+ const h=harness();
+ h.state.blobs=[
+  {pathname:'vocabulary-cards/mine/now--VGVzdA.html',uploadedAt:'2026-01-01T12:00:00Z'},
+  {pathname:'knowledge-cards/mine/review.json',uploadedAt:'2026-12-01T12:00:00Z',url:'https://storage.test/review'}
+ ];
+ h.state.html=JSON.stringify({format:'penina-knowledge-cards',version:1,title:'Review',cards:[{id:'a',question:'Who?',answer:'Hillel'}]});
+ const {sets}=await h.handle({userId:7},{action:'vocabulary-library'});
+ assert.equal(sets.length,2);
+ for(const blob of h.state.blobs)assert.equal(sets.find(set=>set.pathname===blob.pathname).publishedAt,blob.uploadedAt);
+});

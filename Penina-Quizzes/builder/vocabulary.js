@@ -16,6 +16,7 @@ function vocabularyButtons(){
     const panel=$('vocabularyPanel');if(!panel)return;
     for(const el of panel.querySelectorAll('input,textarea,select,button'))el.disabled=busy || !!quiz.published;
     for(const id of ['vocabularyImport','vocabularyRegenerate','vocabularyGenerate','vocabularyMissing','vocabularyLibraryRefresh','vocabularyLibraryImport','vocabularyLibraryApply'])$(id).disabled ||= !connected;
+    $('openStudySets').disabled=busy || !!quiz.published || !connected;
     for(const el of panel.querySelectorAll('[data-vocab-regenerate]'))el.disabled ||= !connected;
     $('vocabularyCount').readOnly=vocabularySource().autoCount;
     $('vocabularyGenerate').disabled ||= !!vocabularyCoverage?.error || !vocabularySource().rows.length;
@@ -196,17 +197,45 @@ renderVocabulary();
 
 let pendingVocabularyImport=null;
 function clearVocabularyImport(){pendingVocabularyImport=null;$('vocabularyConflicts').hidden=true;$('vocabularyLibraryApply').hidden=true;}
+function studySetGroup(name,sets){
+    const pages=new Map();
+    for(const set of sets){
+        if(!pages.has(set.pageName))pages.set(set.pageName,[]);
+        pages.get(set.pageName).push(set);
+    }
+    const sections=Array.from(pages,([page,items])=>{
+        items.sort((a,b)=>(Date.parse(b.publishedAt)||0)-(Date.parse(a.publishedAt)||0));
+        const labels=items.map(set=>`<label><input type="checkbox" data-vocab-list value="${esc(set.pathname)}"><bdi>${esc(set.title)}</bdi></label>`).join('');
+        return `<h4>${esc(page)}</h4>${labels}`;
+    });
+    return `<fieldset><legend>${name} sets (${sets.length})</legend>${sections.join('') || '<p>No published sets of this type found.</p>'}</fieldset>`;
+}
+$('openStudySets').onclick=()=>{
+    $('vocabularyPanel').open=true;
+    const refresh=$('vocabularyLibraryRefresh');
+    refresh.scrollIntoView({block:'start'});
+    refresh.focus({preventScroll:true});
+    if(!$('vocabularyLibrary').querySelector('[data-vocab-list]'))return refresh.onclick();
+};
 $('vocabularyLibraryRefresh').onclick=()=>vocabularyRun(async()=>{
-    const {sets}=await api('vocabulary-library');
+    const library=$('vocabularyLibrary');
     clearVocabularyImport();
-    $('vocabularyLibrary').innerHTML=sets.length?'<fieldset><legend>My saved lists and knowledge lists</legend>'+sets.map(set=>`<label><input type="checkbox" data-vocab-list value="${esc(set.pathname)}">${esc(set.title)} — ${set.kind==='knowledge'?'Knowledge':'Vocabulary'} · ${esc(set.pageName)}</label>`).join('')+'</fieldset>':'<p>No saved lists were found on your vocabulary webpages. Upload or paste a list below.</p>';
-    vocabularyMessage(sets.length+' saved lists available.');
+    library.textContent='Loading Knowledge and Vocabulary sets…';
+    try{
+        const {sets}=await api('vocabulary-library');
+        library.innerHTML=studySetGroup('Knowledge',sets.filter(set=>set.kind==='knowledge'))
+            +studySetGroup('Vocabulary',sets.filter(set=>set.kind!=='knowledge'));
+        vocabularyMessage(sets.length+' saved sets available.');
+    }catch(error){
+        library.textContent=error.message;
+        throw error;
+    }
 });
 $('vocabularyLibrary').addEventListener('change',clearVocabularyImport);
 $('knowledgeLanguage').addEventListener('change',clearVocabularyImport);
 $('vocabularyLibraryImport').onclick=()=>vocabularyRun(async()=>{
     const pathnames=[...$('vocabularyLibrary').querySelectorAll('input:checked')].map(el=>el.value);
-    if(!pathnames.length)throw Error('Select at least one saved wordlist.');
+    if(!pathnames.length)throw Error('Select at least one Knowledge or Vocabulary set.');
     clearVocabularyImport();
     const result=await api('import-vocabulary-library',{pathnames,language:$('knowledgeLanguage').value||'english'});
     pendingVocabularyImport=result;

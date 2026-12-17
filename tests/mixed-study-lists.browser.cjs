@@ -79,7 +79,9 @@ const server=http.createServer(async(req,res)=>{
   }
  }
  await page.setViewportSize({width:1200,height:900});await page.goto(origin+'/Penina-Quizzes/builder/');
- await page.locator('#vocabularyPanel > summary').click();await page.locator('#vocabularyLibraryRefresh').click();
+ await page.locator('#openStudySets').click();
+ await page.locator('#vocabularyLibrary legend').first().waitFor();
+ assert.deepEqual(await page.locator('#vocabularyLibrary legend').allTextContents(),['Knowledge sets (1)','Vocabulary sets (1)']);
  await page.locator('[data-vocab-list]').first().waitFor();for(const checkbox of await page.locator('[data-vocab-list]').all())await checkbox.check();await page.locator('#vocabularyLibraryImport').click();await page.locator('#vocabularyLibraryApply').click();
  assert.equal(await page.locator('#vocabularyRows tr').count(),11);assert.equal(await page.locator('#vocabularyRows .quiz-picture img').count(),1);
  const knowledge=page.locator('#vocabularyRows tr').filter({has:page.locator('[data-knowledge-language]')});

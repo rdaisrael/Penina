@@ -168,3 +168,29 @@ test('Combined import limit preserves existing materials and pasted input',async
  await h.$('vocabularyGenerate').onclick();
  assert.deepEqual(actions,['focus','scroll']);
  });
+test('Knowledge sets from both grades appear before vocabulary, even with identical titles',async()=>{
+ const sets=['Sixth Grade','Eighth Grade'].flatMap(pageName=>[
+  {pageName,title:'Words',pathname:pageName+'/words.html'},
+  {pageName,title:'Review',pathname:pageName+'/review.json',kind:'knowledge'}
+ ]);
+ const h=harness(async action=>{assert.equal(action,'vocabulary-library');return {sets};});
+ h.$('vocabularyLibraryRefresh').scrollIntoView=()=>{};
+ await h.$('openStudySets').onclick();
+ assert.equal(h.$('vocabularyPanel').open,true);
+ const html=h.$('vocabularyLibrary').innerHTML;
+ assert.match(html,/Knowledge sets \(2\).*Sixth Grade\/review.json.*Eighth Grade\/review.json.*Vocabulary sets \(2\).*Sixth Grade\/words.html.*Eighth Grade\/words.html/);
+});
+test('Each grade shows newest publications first in both set categories',async()=>{
+ const sets=['Sixth','Eighth'].flatMap(pageName=>['knowledge','vocabulary'].flatMap(kind=>
+  [null,'2026-01-10','2026-12-01','2026-06-01'].map(publishedAt=>{
+   const title=[pageName,kind,publishedAt||'undated'].join('-');
+   return {title,pathname:title,pageName,kind,publishedAt};
+  })
+ ));
+ const h=harness(async()=>({sets}));
+ await h.$('vocabularyLibraryRefresh').onclick();
+ const paths=Array.from(h.$('vocabularyLibrary').innerHTML.matchAll(/data-vocab-list value="([^"]+)"/g),m=>m[1]);
+ assert.deepEqual(paths,['knowledge','vocabulary'].flatMap(kind=>['Sixth','Eighth'].flatMap(grade=>
+  ['2026-12-01','2026-06-01','2026-01-10','undated'].map(date=>[grade,kind,date].join('-'))
+ )));
+});

@@ -2,7 +2,9 @@
 <header><nav aria-label="Main navigation"><a href="/">Penina Home</a> · <a href="/Penina-Quizzes/teacher/">Penina Quiz Home</a></nav><span class="brand">PP Quiz <small>TEACHER STUDIO</small></span></header>
 <main><div class="intro"><div><p class="eyebrow">YOUR QUESTIONS. YOUR CLASSROOM.</p><h1>Build a quiz</h1><p>Create questions in English or Hebrew, set the answers, and make it your own.</p></div><div class="intro-actions"><button id="openVocabulary" type="button" aria-controls="vocabularyPanel" aria-expanded="false">Generate quiz from lists</button><button id="loadDraft" class="secondary" type="button" aria-haspopup="dialog" aria-controls="draftDialog">Load draft</button><button id="new" class="secondary">＋ New quiz</button></div></div>
 <section class="connection"><form id="connect" hidden><label>Teacher password (Sixth Grade publishing password) <input name="password" type="password" required autocomplete="current-password"></label><button type="submit">Connect Google Classroom</button></form><p id="account" role="status">Connecting to your quiz library…</p></section>
-<div class="workspace"><aside><h2>My quizzes</h2><p class="hint">Choose a saved draft to continue editing, or view a published quiz.</p><button id="refresh" class="quiet">Refresh library</button><div id="library"><p class="muted">Connect your Google teacher account to save quizzes across devices.</p></div><details><summary>Imported quizzes</summary><p><a href="../gemara-6-wl-2/teacher.html?mode=assign">Assign Gemara 6 · Quiz WL #2</a></p><p><a href="../gemara-6-intro-retake/teacher.html?mode=assign">Assign Gemara 6 · Intro retake</a></p><p><a href="../gemara-8-intro-retake/teacher.html?mode=assign">Assign Gemara 8 · Intro retake</a></p></details></aside>
+<div class="workspace"><aside>
+<button type="button" id="openStudySets" aria-controls="vocabularyPanel" disabled>Choose Knowledge or Vocabulary sets</button>
+<h2>My quizzes</h2><p class="hint">Choose a saved draft to continue editing, or view a published quiz.</p><button id="refresh" class="quiet">Refresh library</button><div id="library"><p class="muted">Connect your Google teacher account to save quizzes across devices.</p></div><details><summary>Imported quizzes</summary><p><a href="../gemara-6-wl-2/teacher.html?mode=assign">Assign Gemara 6 · Quiz WL #2</a></p><p><a href="../gemara-6-intro-retake/teacher.html?mode=assign">Assign Gemara 6 · Intro retake</a></p><p><a href="../gemara-8-intro-retake/teacher.html?mode=assign">Assign Gemara 8 · Intro retake</a></p></details></aside>
 <section class="editor"><div class="editor-head"><span id="badge" class="badge">DRAFT</span><span id="summary">0 questions · 0 points</span></div>
 <label class="title-label">Quiz title<input id="title" maxlength="160" placeholder="e.g. Gemara 6 · Chapter review" value="Untitled quiz"></label>
 <div class="settings"><label>Grading<select id="gradingMode"><option value="graded">Graded</option><option value="ungraded">No grade</option></select></label><label>Timing<select id="timing"><option value="timed">Time limit</option><option value="none">No time limit</option></select></label><label id="durationField">Time limit (minutes)<input id="duration" type="number" min="1" max="1000" value="60"></label><p id="gradingDescription">Written answers default to teacher correction, with optional computer correction. Recorded answers are marked by you. Choose whether points apply to the whole question or to each correct response.</p></div>
@@ -11,10 +13,10 @@
 <summary>Generate a quiz from prepared materials</summary>
 <p>Select wordlists, knowledge lists, or both. Review their questions, pictures and saved distractors, then generate your quiz. Up to 50 source items are supported.</p>
 <section><h2>1. Add your prepared materials</h2>
-<div class="saved-vocabulary"><h3>Use my flashcard sets</h3>
+<div class="saved-vocabulary"><h3>Knowledge and Vocabulary sets</h3>
 <p>Select lists published from Vocab Builder or Knowledge Builder. Questions, pictures, marked locations and saved distractors are copied for review.</p>
 <button id="vocabularyLibraryRefresh" class="quiet" type="button">Show / refresh my lists</button>
-<div id="vocabularyLibrary"></div>
+<div id="vocabularyLibrary" aria-live="polite"></div>
 <label>Knowledge distractors to use<select id="knowledgeLanguage"><option value="english">English</option><option value="hebrew">Hebrew</option></select></label>
 <button id="vocabularyLibraryImport" class="secondary" type="button">Review selected lists</button>
 <div id="vocabularyConflicts" hidden></div>

@@ -156,7 +156,7 @@ function refreshVocabularyCoverage(){
         c.suggestedCount?'Suggested: '+c.suggestedCount+' questions.':'',
         c.error || c.questionCount+' new questions · '+c.totalUses+' newly tested words · '+c.existingWords+' words already tested · '+c.coveredWords+' of '+c.wordCount+' words covered · No new repeats.',
         !c.error && c.untestedWords?c.untestedWords+' words remain untested. Add a single-word format or adjust the question count to cover more.':'',
-        !c.error && source.rows.some(row=>row.kind==='knowledge')?Object.entries(formats).map(([type,label])=>{
+        !c.error && c.entries?.length?Object.entries(formats).map(([type,label])=>{
             const count=c.entries.filter(entry=>entry.type===type).length;
             return count?label+' ('+count+')':'';
         }).filter(Boolean).join(' · '):'',

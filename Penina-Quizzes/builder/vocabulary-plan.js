@@ -111,20 +111,48 @@
         }
         return null;
     }
-    // Keep each knowledge item with its own picture and answers. Give rows
-    // with distractors first priority for choice, then word-bank blanks.
-    function assignKnowledgeFormats(rows,entries,types){
-        const singles=entries.filter(e=>['choice','text','gaps'].includes(e.type) && rows[e.indices[0]].kind==='knowledge');
-        const ready=e=>rows[e.indices[0]].definitionDistractors?.some(value=>value.trim());
-        for(const type of ['choice','gaps']){
-            for(const entry of singles){
-                if(entry.type!==type || ready(entry))continue;
-                const donor=singles.find(e=>e.type==='text' && ready(e)) ||
-                    (type==='choice' && singles.find(e=>e.type==='gaps' && ready(e)));
-                if(donor)[entry.indices,donor.indices]=[donor.indices,entry.indices];
-                else if(types.includes('text'))entry.type='text';
-            }
+    const pairs=[['yes','no'],['true','false'],['left','right'],['hot','cold'],
+        ['כֵּן','לֹא'],['אֱמֶת','שֶׁקֶר'],['יָמִין','שְׂמֹאל'],['חַם','קַר']];
+    const plain=value=>key(value).replace(/[\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7]/gu,'');
+    function opposite(row){
+        const answer=row.definition.trim(),label=answer.replace(/[.!?…׃]+$/u,'').trim();
+        const pair=pairs.find(options=>options.some(option=>plain(label)===plain(option)));
+        if(!pair)return null;
+        let other=pair.find(option=>plain(label)!==plain(option));
+        if(row.additionalAnswers?.some(v=>plain(v.replace(/[.!?…׃]+$/u,''))===plain(other)))return null;
+        if(!/\p{M}/u.test(label))other=plain(other);
+        if(/^[A-Z]+$/.test(label))other=other.toUpperCase();
+        else if(/^[A-Z]/.test(label))other=other[0].toUpperCase()+other.slice(1);
+        return other+answer.slice(label.length);
+    }
+    function recommend(rows,available,types,capacity){
+        let best=null,covered=0;
+        for(let count=types.length;count>0 && count<=Math.min(available.length,capacity);count++){
+            if(minimumUses(types,count)>available.length)break;
+            const candidate=allocate(rows,available,types,count);
+            const uses=candidate?.reduce((sum,e)=>sum+e.indices.length,0) || 0;
+            if(uses>covered){best=candidate;covered=uses;}
+            if(covered===available.length)break;
         }
+        return best;
+    }
+    // Reserve independent questions before forming matching or ordering groups.
+    // Neither the imported row nor its saved distractor banks are edited.
+    function planMissing(rows,available,types,capacity){
+        const entries=[],ready=[];
+        const binaryType=['choice','gaps','text'].find(type=>types.includes(type)) || 'choice';
+        for(const i of available){
+            const row=rows[i];
+            if(row.definitionDistractors?.length){ready.push(i);continue;}
+            const other=opposite(row);
+            entries.push(other?{indices:[i],type:binaryType,opposite:other}:{indices:[i],type:'text'});
+        }
+        const formats=types.filter(type=>allocate(rows,ready,[type],1));
+        const best=recommend(rows,ready,formats,capacity) || [];
+        const used=new Set(best.flatMap(e=>e.indices));
+        const single=types.find(t=>['text','choice','gaps'].includes(t)) || 'text';
+        for(const i of ready)if(!used.has(i))best.push({indices:[i],type:single});
+        return entries.concat(best).sort((a,b)=>a.indices[0]-b.indices[0]).slice(0,capacity);
     }
     function analyze(config,questions=[]){
         const rows=config.rows;let types=config.types;
@@ -134,25 +162,20 @@
         const untested=rows.map((_,i)=>i).filter(i=>!used[i].length);
         const available=untested.filter(i=>!aliases[i].some(j=>j<i && !used[j].length));
         const skippedTypes=[];
-        if(rows.some(row=>row.kind==='knowledge'))types=types.filter(type=>{
+        const capacity=Math.max(0,100-questions.length);
+        const mixedPlan=types.length && available.some(i=>!rows[i].definitionDistractors?.length)
+            ?planMissing(rows,available,types,capacity):null;
+        if(!mixedPlan && rows.some(row=>row.kind==='knowledge'))types=types.filter(type=>{
             const possible=type==='multi'?available.some(i=>rows[i].additionalAnswers?.length):type==='order'?available.filter(i=>category(rows[i])===0).length>=2:type==='match'?[0,1,2,3].some(pool=>available.filter(i=>category(rows[i])*2+language(rows[i].word)===pool).length>=4):true;
             if(!possible)skippedTypes.push(type);return possible;
         });
-        if(rows.some(row=>row.kind==='knowledge') && available.length && types.length>available.length){skippedTypes.push(...types.slice(available.length));types=types.slice(0,available.length);}
-        const capacity=Math.max(0,100-questions.length);
-        let recommended=null,recommendedUses=0;
-        if(types.length && rows.every(r=>r.word.trim() && r.definition.trim())){
-            for(let count=types.length;count<=Math.min(available.length,capacity);count++){
-                if(minimumUses(types,count)>available.length)break;
-                const candidate=allocate(rows,available,types,count);
-                const total=candidate?.reduce((n,e)=>n+e.indices.length,0) || 0;
-                if(total>recommendedUses){recommended=candidate;recommendedUses=total;}
-                if(total===available.length)break;
-            }
-        }
+        if(!mixedPlan && rows.some(row=>row.kind==='knowledge') && available.length && types.length>available.length){skippedTypes.push(...types.slice(available.length));types=types.slice(0,available.length);}
+        const recommended=mixedPlan || (rows.every(r=>r.word.trim() && r.definition.trim())?recommend(rows,available,types,capacity):null);
         const suggestedCount=recommended?.length || 0;
-        const entries=config.autoCount!==false?recommended:Number.isInteger(config.count) && config.count<=capacity?allocate(rows,available,types,config.count):null;
-        if(entries)assignKnowledgeFormats(rows,entries,config.types);
+        const entries=config.autoCount!==false?recommended:
+            !Number.isInteger(config.count) || config.count<1 || config.count>capacity?null:
+            mixedPlan?(config.count<=mixedPlan.length?mixedPlan.slice(0,config.count):null):
+            allocate(rows,available,types,config.count);
         const proposed=rows.map(()=>[]);
         (entries || []).forEach((entry,i)=>entry.indices.forEach(index=>aliases[index].forEach(j=>proposed[j].push(questions.filter(q=>q.type!=='section').length+i+1))));
         const coveredWords=used.filter((numbers,i)=>numbers.length || proposed[i].length).length;
@@ -162,9 +185,6 @@
         else if(!available.length)error='Every word in this list is already tested in the draft. Replace generated questions or add new words.';
         else if(!capacity)error='This draft already has 100 questions. Remove questions before generating more.';
         else if(!entries)error=suggestedCount?'This question count cannot use each word once. Use the suggested '+suggestedCount+' questions or change the selected types.':'These formats cannot use the remaining words without repeats. Matching needs 4–6 untested terms in one language; ordering needs at least 2. Add a single-word format, deselect a group format, or add additional correct answers for Multiple answers.';
-        const missing=(entries || []).filter(e=>['choice','multi','match'].includes(e.type) &&
-            e.indices.every(i=>rows[i].kind==='knowledge' && !rows[i].definitionDistractors?.length)).flatMap(e=>e.indices.map(i=>i+1));
-        if(!error && missing.length)error='Add incorrect choices for knowledge rows '+missing.join(', ')+'. Use Generate missing distractors or edit the table before generating the quiz.';
         return {entries:entries || [],error,skippedTypes,suggestedCount,wordCount:rows.length,availableWords:untested.length,existingWords:rows.length-untested.length,coveredWords,untestedWords:rows.length-coveredWords,repeatedUses:0,totalUses:proposed.reduce((n,v)=>n+v.length,0),questionCount:entries?.length || 0,words:rows.map((row,i)=>({word:row.word,existingQuestions:used[i],newQuestions:proposed[i]}))};
     }
     return {analyze,usage};

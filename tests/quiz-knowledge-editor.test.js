@@ -7,7 +7,7 @@ const source={rows:[{kind:'knowledge',word:'Who?',definition:'Hillel',definition
 function editor(questions){
     const elements=new Map();
     const document={getElementById(id){
-        if(!elements.has(id))elements.set(id,{textContent:'',querySelectorAll:()=>[],addEventListener(){},showModal(){this.open=true;},removeAttribute(k){delete this[k];}});
+        if(!elements.has(id))elements.set(id,{textContent:'',querySelector:()=>null,querySelectorAll:()=>[],addEventListener(){},showModal(){this.open=true;},removeAttribute(k){delete this[k];}});
         return elements.get(id);
     },querySelectorAll:()=>[]};
     const sessionStorage={setItem(k,v){this[k]=v;},removeItem(k){delete this[k];}};
@@ -23,14 +23,18 @@ function readPreview(ctx,url,parent,storage){
     return vm.runInNewContext(student.slice(student.indexOf('function previewSnapshot'),student.indexOf('\n',student.indexOf('const previewQuiz=')))+'\npreviewQuiz',
         {previewKey,window:{parent},sessionStorage:{getItem:k=>storage[k]},QuizPicture:ctx.QuizPicture});
 }
-test('Source-only draft guides teachers to generation before preview',()=>{
-    const {$,window}=editor([]);
-    let settings=false;
-    $('openVocabulary').click=()=>{settings=true;};
-    assert.equal($('editQuestions').textContent,'Go to quiz settings');
-    $('preview').onclick();
-    assert.ok(settings);assert.ok(!window.child);
-    assert.match($('vocabularyCoverage').textContent,/Generate quiz questions/);
+test('Source-only draft offers generation for editing and student preview',async()=>{
+    const {ctx,$,window}=editor([]);
+    assert.match($('summary').textContent,/1 source item/);
+    assert.equal($('editQuestions').textContent,'Generate and edit questions');
+    assert.equal($('previewTop').hidden,false);
+    let calls=0;
+    ctx.generateVocabularyQuestions=async()=>{calls++;return false;};
+    await $('preview').onclick();
+    await $('editQuestions').onclick();
+    assert.equal(calls,2);
+    assert.ok(!window.child);
+    assert.match(ctx.libraryItems([{count:0,sourceCount:9}]),/9 source items/);
 });
 test('Knowledge-only generation shows editable type and repeated student previews',async()=>{
     const questions=await vocab.questions(source);
@@ -115,4 +119,25 @@ test('Only standalone pairs get automatic choices, and saved banks and correct a
     assert.deepEqual(new Set(qs[0].choices),new Set(['Left','Right']));
     assert.equal(qs[1].type,'text');assert.deepEqual(new Set(qs[2].choices),new Set(['Left','Up','Down']));
     assert.equal(qs[3].type,'text');assert.deepEqual(qs[3].alternateAnswers,['No']);
+});
+
+test('Preview generates the loaded Knowledge draft once and retains teacher edits',async()=>{
+    const {ctx,$,window}=editor([]);
+    ctx.QuizVocabularyPlan=require('../Penina-Quizzes/builder/vocabulary-plan');
+    vm.runInContext(fs.readFileSync(require.resolve('../Penina-Quizzes/builder/vocabulary.js'),'utf8')+'\nconnected=true;render();',ctx);
+    let batches=0;
+    ctx.api=async(action,config)=>{
+        if(action==='vocabulary-coverage')return {coverage:vocab.coverage(config)};
+        assert.equal(action,'vocabulary-questions');
+        batches++;
+        return {questions:await vocab.questions(config)};
+    };
+    await $('previewTop').onclick();
+    assert.equal(readPreview(ctx,window.child.url,{},window.child.storage).questions[0].prompt,'Who?');
+    assert.match($('summary').textContent,/^1 question /);
+    assert.match($('questions').innerHTML,/change-type/);
+    ctx.draft.questions[0].prompt='Edited';
+    await $('preview').onclick();
+    assert.equal(readPreview(ctx,window.child.url,{},window.child.storage).questions[0].prompt,'Edited');
+    assert.equal(batches,1);
 });

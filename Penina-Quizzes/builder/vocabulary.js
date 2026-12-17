@@ -143,7 +143,7 @@ function refreshVocabularyCoverage(){
     vocabularyCoverage=source.rows.length?QuizVocabularyPlan.analyze(source,context.existingQuestions):null;
     const c=vocabularyCoverage;
     $('settingsMissing').hidden=!source.rows.some(row=>row.kind==='knowledge' && !row.definitionDistractors.length);
-    $('quizTools').hidden=!quiz.questions.length && !source.rows.length;
+    if(typeof renderQuizTools==='function')renderQuizTools();
     if(source.autoCount)$('vocabularyCount').value=c?.suggestedCount || '';
     $('vocabularyCount').readOnly=source.autoCount;
     $('vocabularyUseSuggestion').hidden=source.autoCount || !c?.suggestedCount;
@@ -166,12 +166,16 @@ function refreshVocabularyCoverage(){
     $('vocabularyWordCoverage').innerHTML=c?'<ul>'+c.words.map((w,i)=>'<li><bdi>'+esc(w.word)+'</bdi>: '+(w.existingQuestions.length?'already in question'+(w.existingQuestions.length===1?' ':'s ')+w.existingQuestions.join(', ')+(w.existingQuestions.length>1?' — repeated in the existing draft':''):w.newQuestions.length?'planned for question '+w.newQuestions.join(', ')+(planned.has(i)?' · '+planned.get(i):''):'not tested')+'</li>').join('')+'</ul>':'';
     vocabularyButtons();
 }
-$('vocabularyGenerate').onclick=async()=>{
+$('vocabularyGenerate').onclick=generateVocabularyQuestions;
+async function generateVocabularyQuestions(){
+    if(busy || quiz.published)return false;
     let firstGeneratedIndex=null;
     await vocabularyRun(async()=>{
+    try{
     const context=vocabularyGenerationContext();
     const config={...structuredClone(vocabularySource()),existingQuestions:structuredClone(context.existingQuestions)};
     if(!Number.isInteger(config.count)||config.count<1||config.count>100)throw Error('Choose 1–100 questions.');
+    status('Generating quiz questions…');
     vocabularyMessage('Checking vocabulary coverage across the draft…');
     const {coverage}=await api('vocabulary-coverage',config);
     if(coverage.error)throw Error(coverage.error);
@@ -184,6 +188,7 @@ $('vocabularyGenerate').onclick=async()=>{
         vocabularyMessage('Creating questions '+(offset+1)+'–'+Math.min(offset+10,config.count)+' of '+config.count+'… Your draft will update when all questions are ready.');
         generated.push(...(await api('vocabulary-questions',{...config,offset})).questions);
     }
+    if(!generated.length || generated.length!==config.count)throw Error('Generation was incomplete. Try again. Your draft is unchanged.');
     if(context.replaced){
         const checkpoint=quiz.questions[quiz.forwardOnlyFrom];
         const next=[...context.existing,...generated];
@@ -196,6 +201,11 @@ $('vocabularyGenerate').onclick=async()=>{
     vocabularyMessage(generated.length+' questions '+(context.replaced?'replaced the previous generated set':'added to your draft')+'. Each newly tested word is used once. Review the questions and answer keys, then save.');
     status('Generated '+generated.length+' editable questions. Review and save your draft before publishing.');
     firstGeneratedIndex=context.existing.length;
+    }catch(error){
+        $('openVocabulary').click?.();
+        $('vocabularyCoverage').textContent=error.message;
+        throw error;
+    }
     });
     // Wait for run() to re-enable the editor before focusing the new questions.
     // Like draft loading, explicitly scroll so completion is visible.
@@ -204,8 +214,10 @@ $('vocabularyGenerate').onclick=async()=>{
         const question=$('questions').querySelector('[data-index="'+firstGeneratedIndex+'"]');
         question?.querySelector('textarea')?.focus({preventScroll:true});
         question?.scrollIntoView({block:'start'});
+        return true;
     }
-};
+    return false;
+}
 
 renderVocabulary();
 

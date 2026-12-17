@@ -80,6 +80,21 @@ const server=http.createServer(async(req,res)=>{
  }
  await page.setViewportSize({width:1200,height:900});await page.goto(origin+'/Penina-Quizzes/builder/');
  await page.locator('#openStudySets').click();
+ await page.locator('[data-vocab-list]').first().check();
+ await page.locator('#loadStudySets').click();
+ await page.locator('#generatePreview').waitFor();
+ assert.match(await page.locator('#summary').innerText(),/1 source item/);
+ await page.locator('#save').click();await page.getByText('Draft saved.',{exact:true}).waitFor();
+ await page.reload();await page.locator('[data-id="custom-local"]').click();
+ const firstPreview=context.waitForEvent('page');
+ await page.locator('#previewTop').click();
+ const studentView=await firstPreview;
+ await studentView.locator('.quiz-picture img').waitFor({state:'attached'});
+ await studentView.close();
+ assert.match(await page.locator('#summary').innerText(),/^1 question /);
+ assert.equal(await page.locator('#questions [data-action="change-type"]').count(),1);
+ await page.locator('#new').click();
+ await page.locator('#openStudySets').click();
  await page.locator('#vocabularyLibrary legend').first().waitFor();
  assert.deepEqual(await page.locator('#vocabularyLibrary legend').allTextContents(),['Knowledge sets (1)','Vocabulary sets (1)']);
  await page.locator('[data-vocab-list]').first().waitFor();for(const checkbox of await page.locator('[data-vocab-list]').all())await checkbox.check();await page.locator('#vocabularyLibraryImport').click();await page.locator('#vocabularyLibraryApply').click();

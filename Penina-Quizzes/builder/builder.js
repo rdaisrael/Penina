@@ -7,7 +7,16 @@ function changed(){if(typeof clearQuestionConversionUndo==='function')clearQuest
 function responseCount(q){return QuizScoring.responseCount(q);}
 function maxPoints(q){return QuizScoring.maxPoints(q);}
 function pointsHint(q){if(q.potentialPoints!==undefined)return `${q.potentialPoints} points possible; original answer-key awards are unchanged. A duplicate will use the revised total for new grading.`;if(q.scoringMode==='proportional')return `${q.points} total points divided across ${responseCount(q)} responses; partial scores rounded to two decimal places.`;return q.scoringMode==='response'?`${q.points} points × ${responseCount(q)} response${responseCount(q)===1?'':'s'} = ${maxPoints(q)} points maximum${q.type==='multi'?'. All correct choices and no incorrect choices are required for credit.':q.type==='order'?'. The entire sequence must be correct for credit.':''}`:`${q.points} points for the whole question`; }
-function summary(){const count=quiz.questions.filter(q=>q.type!=='section').length,sections=quiz.questions.length-count;$('summary').textContent=count+' question'+(count===1?'':'s')+(sections?' · '+sections+' title/section page'+(sections===1?'':'s'):'')+(quiz.gradingMode==='ungraded'?' · No grade quiz':' · '+quiz.questions.filter(q=>!q.extraCredit && !q.thrownOut).reduce((n,q)=>n+maxPoints(q),0)+' regular points · '+quiz.questions.filter(q=>q.extraCredit).reduce((n,q)=>n+maxPoints(q),0)+' extra-credit points');for(const article of $('questions').querySelectorAll('[data-index]')){const hint=article.querySelector('.scoring-hint');if(hint && quiz.questions[Number(article.dataset.index)])hint.textContent=pointsHint(quiz.questions[Number(article.dataset.index)]);}}
+function needsGeneration(){
+    return !quiz.published && !!quiz.vocabulary?.rows.length && !quiz.questions.some(q=>q.type!=='section');
+}
+function sourceLabel(n){return n+' source item'+(n===1?'':'s')+' ready to generate';}
+function summary(){
+    if(needsGeneration()){
+        $('summary').textContent=sourceLabel(quiz.vocabulary.rows.length);
+        return;
+    }
+    const count=quiz.questions.filter(q=>q.type!=='section').length,sections=quiz.questions.length-count;$('summary').textContent=count+' question'+(count===1?'':'s')+(sections?' · '+sections+' title/section page'+(sections===1?'':'s'):'')+(quiz.gradingMode==='ungraded'?' · No grade quiz':' · '+quiz.questions.filter(q=>!q.extraCredit && !q.thrownOut).reduce((n,q)=>n+maxPoints(q),0)+' regular points · '+quiz.questions.filter(q=>q.extraCredit).reduce((n,q)=>n+maxPoints(q),0)+' extra-credit points');for(const article of $('questions').querySelectorAll('[data-index]')){const hint=article.querySelector('.scoring-hint');if(hint && quiz.questions[Number(article.dataset.index)])hint.textContent=pointsHint(quiz.questions[Number(article.dataset.index)]);}}
 async function api(action,body={}){
     const payload=body.quiz?{...body,quiz:QuizPicture.pack(body.quiz)}:QuizPicture.pack(body);
     const json=JSON.stringify({...payload,action,compactPictures:true});
@@ -20,14 +29,23 @@ async function api(action,body={}){
     return QuizPicture.unpack(data);
 }
 async function run(fn){if(busy)return;busy=true;renderButtons();try{await fn();}catch(e){status(e.message);}finally{busy=false;renderButtons();}}
-function renderButtons(){
+function renderQuizTools(){
     const hasQuestions=quiz.questions.length>0,hasSource=!!quiz.vocabulary?.rows.length;
+    const empty=$('emptyQuestions');
+    if(empty)empty.textContent=needsGeneration()?'Generate and edit questions or open Student preview to use your loaded items.':'Add a question below or load a set.';
     $('quizTools').hidden=!hasQuestions && !hasSource;
-    $('quizStage').textContent=hasQuestions?'Quiz questions':'Source items only. Generate questions before previewing.';
-    $('editQuestions').textContent=hasQuestions?(quiz.published?'View questions':'Edit questions'):'Go to quiz settings';
+    const pending=needsGeneration();
+    $('quizStage').textContent=pending?sourceLabel(quiz.vocabulary.rows.length):'Quiz questions';
+    $('editQuestions').textContent=pending?'Generate and edit questions':quiz.published?'View questions':'Edit questions';
     $('editQuestions').disabled=busy;
-    $('previewTop').hidden=!hasQuestions;
+    $('previewTop').hidden=!hasQuestions && !pending;
+    $('previewTop').textContent=$('preview').textContent=pending?'Generate and open Student preview':'Student preview';
     $('previewTop').disabled=$('preview').disabled=busy;
+    $('generatePreview').hidden=!pending;
+    $('generatePreview').disabled=busy;
+}
+function renderButtons(){
+    renderQuizTools();
     $('printQuiz').disabled=busy || !quiz.questions.length;if(typeof renderQuestionConversionUndo==='function')renderQuestionConversionUndo();if(typeof vocabularyButtons==='function')vocabularyButtons();for(const id of ['save','publish','add','new','duplicate','refresh','loadDraft','loadDraftBottom','refreshDrafts'])$(id).disabled=busy || (['save','publish','add'].includes(id) && quiz.published);for(const el of document.querySelectorAll('#library [data-id],#draftLibrary [data-draft-id]'))el.disabled=busy;const previous=quiz.questions.at(-1);$('reuseChoices').disabled=busy || !!quiz.published || !previous || !['choice','multi'].includes(previous.type);$('save').disabled ||= !connected;$('publish').disabled ||= !connected;$('title').disabled=!!quiz.published || busy;$('duration').disabled=!!quiz.published || busy || quiz.durationMinutes===null;for(const id of ['gradingMode','timing','checkpoint','checkpointMessage'])$(id).disabled=!!quiz.published || busy;for(const el of $('questions').querySelectorAll('input,textarea,select,button'))el.disabled=!!quiz.published || busy;for(const el of $('questions').querySelectorAll('[data-action="add-marker"]')){const q=quiz.questions[Number(el.closest('[data-index]').dataset.index)];el.disabled ||= (q.image?.markers?.length || q.image?.targets?.length || 0)>=5;}TeacherAudio.refresh();}
 function options(q,value,blank=true){return (blank?'<option value="">Choose an answer</option>':'')+q.choices.map(c=>`<option value="${esc(c)}" ${c===value?'selected':''}>${esc(c || '(Empty choice)')}</option>`).join('');}
 function prepareQuestion(q){
@@ -80,11 +98,11 @@ function render(){
     $('checkpoint').innerHTML='<option value="">No checkpoint — students may go back</option>'+quiz.questions.slice(1).map((q,i)=>`<option value="${i+1}">Before ${q.type==='section'?'section page'+(q.prompt?' — '+esc(q.prompt):''):'question '+quiz.questions.slice(0,i+2).filter(q=>q.type!=='section').length}</option>`).join('');
     $('checkpoint').value=quiz.forwardOnlyFrom ?? '';$('checkpointMessageField').hidden=quiz.forwardOnlyFrom==null;
     $('checkpointMessage').value=quiz.checkpointMessage || 'Review your previous answers now. Beginning with the next question, you cannot return to previous questions. The rest of this quiz goes forward only.';$('badge').textContent=quiz.published?'PUBLISHED':'DRAFT';summary();
-    $('questions').innerHTML=quiz.questions.map((q,i)=>(i===quiz.forwardOnlyFrom?'<section class="checkpoint-banner"><strong>Review checkpoint</strong><p>'+esc($('checkpointMessage').value)+'</p></section>':'')+renderQuestion(q,i)).join('') || '<p class="muted">A blank page for your next great lesson. Add a question below.</p>';
+    $('questions').innerHTML=quiz.questions.map((q,i)=>(i===quiz.forwardOnlyFrom?'<section class="checkpoint-banner"><strong>Review checkpoint</strong><p>'+esc($('checkpointMessage').value)+'</p></section>':'')+renderQuestion(q,i)).join('') || '<p class="muted" id="emptyQuestions"></p>';
     $('assign').hidden=!quiz.published;if(quiz.published)$('assign').href='/Penina-Quizzes/custom/teacher.html?quiz='+encodeURIComponent(quiz.id)+'&mode=assign';renderButtons();
 }
 function libraryItems(quizzes,attribute='data-id'){
-    return quizzes.map(q=>`<button type="button" class="library-item" ${attribute}="${esc(q.id)}"><span>${esc(q.title || 'Untitled quiz')}</span><small>${q.published?'Published':'Draft'} · ${q.count} question${q.count===1?'':'s'}</small><strong class="library-action">${q.published?'View quiz':'Load draft'} →</strong></button>`).join('');
+    return quizzes.map(q=>`<button type="button" class="library-item" ${attribute}="${esc(q.id)}"><span>${esc(q.title || 'Untitled quiz')}</span><small>${q.published?'Published':'Draft'} · ${!q.count && q.sourceCount?sourceLabel(q.sourceCount):q.count+' question'+(q.count===1?'':'s')}</small><strong class="library-action">${q.published?'View quiz':'Load draft'} →</strong></button>`).join('');
 }
 async function library(){
     const data=await api('list');connected=true;$('connect').hidden=true;$('account').textContent='Connected as '+data.email;
@@ -227,20 +245,16 @@ $('publish').onclick=()=>$('publishDialog').showModal();$('cancelPublish').oncli
 $('confirmPublish').onclick=()=>{if(busy)return;$('publishDialog').close();run(async()=>{await save();quiz=(await api('publish',{id:quiz.id})).quiz;dirty=false;render();status('Published. Open teacher tools to assign this quiz to a class.');await library();});};
 $('connect').onsubmit=async e=>{e.preventDefault();const button=e.target.querySelector('button[type="submit"]');button.disabled=true;try{const r=await fetch('/api/game-scores?game=quiz-account',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'login',role:'teacher',builder:true,password:e.target.elements.password.value})});const data=await r.json();if(!r.ok)throw Error(data.error);if(dirty && !confirm('Connecting will leave this page. Copy any unsaved questions before continuing. Continue?'))return;location.assign(data.url);}catch(err){$('account').textContent=err.message;}finally{button.disabled=false;}};
 $('editQuestions').onclick=()=>{
-    if(!quiz.questions.length){$('openVocabulary').click();return;}
+    if(needsGeneration())return generateVocabularyQuestions();
     $('vocabularyPanel').open=false;
     $('questions').focus({preventScroll:true});
     $('questions').scrollIntoView({block:'start'});
 };
-$('previewTop').onclick=$('preview').onclick=()=>{
+$('generatePreview').onclick=$('previewTop').onclick=$('preview').onclick=async()=>{
     if(busy)return;
+    if(needsGeneration() && !await generateVocabularyQuestions())return;
     if(!quiz.questions.length){
-        const message='Generate quiz questions or add a question before opening Student preview.';
-        status(message);
-        if(quiz.vocabulary?.rows.length){
-            $('openVocabulary').click();
-            $('vocabularyCoverage').textContent=message+' '+$('vocabularyCoverage').textContent.replace(message+' ','');
-        }
+        status('Add a question or load a set before opening Student preview.');
         return;
     }
     try{

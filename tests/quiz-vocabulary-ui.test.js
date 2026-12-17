@@ -159,6 +159,7 @@ test('Combined import limit preserves existing materials and pasted input',async
 
  test('Successful generation reveals new questions only after the editor is enabled',async()=>{
  const h=harness(async()=>({questions:[{type:'text',prompt:'Generated'}]}));
+ h.ctx.quiz.vocabulary.rows.length=1;
  const actions=[];
  h.$('questions').querySelector=selector=>{
    assert.equal(h.ctx.busy,false);

@@ -2,7 +2,16 @@
 const idleSessionScript=document.createElement('script');idleSessionScript.src='/session-idle.js';document.head.append(idleSessionScript);
 const returnHomeScript=document.createElement('script');returnHomeScript.src='/return-to-penina.js';document.head.append(returnHomeScript);
 const previewKey=new URLSearchParams(location.search).get('preview');
-const previewQuiz=previewKey?QuizPicture.unpack(JSON.parse(sessionStorage.getItem(previewKey)||'null')):null;
+function previewSnapshot(key){
+    if(window.parent!==window){
+        try{
+            const inline=window.parent.inlineQuizPreview;
+            if(inline?.key===key)return inline.snapshot;
+        }catch(_){} // Cross-origin embedding cannot provide a builder preview.
+    }
+    return sessionStorage.getItem(key);
+}
+const previewQuiz=previewKey?QuizPicture.unpack(JSON.parse(previewSnapshot(previewKey)||'null')):null;
 
 const quizId=new URLSearchParams(location.search).get('quiz') || '';
 const API = '/api/game-scores?game=assessment-custom&quiz='+encodeURIComponent(quizId);

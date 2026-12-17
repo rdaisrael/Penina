@@ -191,6 +191,7 @@ $('vocabularyGenerate').onclick=async()=>{
     // Wait for run() to re-enable the editor before focusing the new questions.
     // Like draft loading, explicitly scroll so completion is visible.
     if(firstGeneratedIndex!==null){
+        $('vocabularyPanel').open=false;
         const question=$('questions').querySelector('[data-index="'+firstGeneratedIndex+'"]');
         question?.querySelector('textarea')?.focus({preventScroll:true});
         question?.scrollIntoView({block:'start'});

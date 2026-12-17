@@ -49,3 +49,10 @@
 #vocabularyLibrary fieldset{min-width:0}
 #studySetStatus:empty{display:none}
 #settingsHeading,#reviewHeading,#vocabularyConflicts,#vocabularyLibraryRefresh{scroll-margin-top:1rem}
+
+.quiz-tools:not([hidden]){display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:18px 0}
+.quiz-tools strong{margin-right:auto}
+.question-head strong{font-size:17px}
+.question-head [data-action="change-type"]{background:#235b47;color:white;font-size:14px;padding:7px 12px}
+#previewDialog{max-width:1200px;padding:14px}
+#previewQuestions{display:block;width:100%;height:73vh;border:0}

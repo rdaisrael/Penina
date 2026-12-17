@@ -9,6 +9,11 @@
 <label class="title-label">Quiz title<input id="title" maxlength="160" placeholder="e.g. Gemara 6 · Chapter review" value="Untitled quiz"></label>
 <div class="settings"><label>Grading<select id="gradingMode"><option value="graded">Graded</option><option value="ungraded">No grade</option></select></label><label>Timing<select id="timing"><option value="timed">Time limit</option><option value="none">No time limit</option></select></label><label id="durationField">Time limit (minutes)<input id="duration" type="number" min="1" max="1000" value="60"></label><p id="gradingDescription">Written answers default to teacher correction, with optional computer correction. Recorded answers are marked by you. Choose whether points apply to the whole question or to each correct response.</p></div>
 <section class="checkpoint-settings"><h2>Review checkpoint</h2><label>Switch to forward-only questions<select id="checkpoint"><option value="">No checkpoint — students may go back</option></select></label><p class="hint">Place a review page before a question. Students can check earlier answers before confirming. After confirmation, each Next click locks the answer they leave, and they cannot go back.</p><label id="checkpointMessageField" hidden>Message on the review page<textarea id="checkpointMessage" maxlength="2000" dir="auto"></textarea></label></section>
+<div class="quiz-tools" id="quizTools" hidden>
+<strong id="quizStage"></strong>
+<button type="button" id="editQuestions">Edit questions</button>
+<button type="button" class="secondary" id="previewTop">Student preview</button>
+</div>
 <details id="vocabularyPanel" class="vocabulary-panel">
 <summary>Generate a quiz from prepared materials</summary>
 <p>Select wordlists, knowledge lists, or both. Review their questions, pictures and saved distractors, then generate your quiz. Up to 50 source items are supported.</p>
@@ -34,6 +39,7 @@
 <button id="vocabularyImport" class="secondary" type="button">Add words to review table</button>
 </section>
 <section id="vocabularyReview" hidden><h2 tabindex="-1" id="reviewHeading">2. Review questions and distractors</h2>
+<p>These are source items. Choose quiz settings and generate the quiz to edit individual question types and preview the student version.</p>
 <button id="jumpToSettings" type="button" class="secondary">Go to quiz settings</button>
 <p>For Hebrew terms, enter English translations and distractors. For English terms, enter Hebrew translations and distractors. Knowledge questions keep their original wording and correct answer; choose either saved distractor language for each question. Edit any cell; put one distractor on each line. Generated questions use only the distractors in that term’s row. Matching includes paired terms and definitions, plus distractors.</p>
 <div class="vocabulary-table-scroll" role="region" aria-label="Editable vocabulary and distractors" tabindex="0"><table class="vocabulary-table"><thead><tr><th scope="col">Word / knowledge question</th><th scope="col">Correct answer</th><th scope="col">Distractors</th><th scope="col">Actions</th></tr></thead><tbody id="vocabularyRows"></tbody></table></div>
@@ -62,7 +68,7 @@
 </section>
 <p id="vocabularyStatus" role="status" aria-live="polite"></p>
 </details>
-<div id="questions"></div>
+<div id="questions" tabindex="-1"></div>
 <div class="add-row"><label>Question type<select id="type"><option value="section">Title/Section Page</option><option value="text">Written answer</option><option value="picture">Picture question</option><option value="recording">Recorded answer</option><option value="choice">Multiple choice</option><option value="multi">Multiple answers</option><option value="match">Matching</option><option value="gaps">Fill in the blanks</option><option value="order">Ordering</option></select></label><button id="add">＋ Add question</button><button id="reuseChoices" class="secondary" disabled>＋ Add question with previous choices</button></div>
 <div id="conversionUndo" role="status" hidden><span id="conversionUndoMessage"></span><button id="undoConversion" class="quiet" type="button">Undo type change</button></div>
 <div class="actions"><button id="save">Save draft</button><button id="loadDraftBottom" class="secondary" type="button" aria-haspopup="dialog" aria-controls="draftDialog">Load draft</button><button id="preview" class="secondary">Student preview</button><button id="printQuiz" class="secondary" type="button">Print quiz</button><button id="publish" class="secondary">Publish quiz</button><button id="duplicate" class="quiet">Duplicate</button></div><p id="status" role="status" aria-live="polite">Start by adding your first question.</p><a id="assign" class="button" hidden>Assign quiz →</a>
@@ -83,6 +89,6 @@
 <div class="actions"><button id="replaceQuestionType" type="button">Replace this question</button><button id="cancelQuestionType" class="secondary" type="button">Cancel</button></div>
 </dialog>
 <dialog id="draftDialog" aria-labelledby="draftDialogTitle"><div class="dialog-head"><h2 id="draftDialogTitle">Load a saved draft</h2><button id="closeDrafts" class="quiet" type="button">Close</button></div><p>Choose a draft to continue editing. Drafts are saved to the Google teacher account you used to create them.</p><button id="refreshDrafts" class="quiet" type="button">Refresh drafts</button><p id="draftLibraryStatus" role="status" aria-live="polite"></p><div id="draftLibrary"></div></dialog>
-<dialog id="previewDialog"><div class="dialog-head"><h2 id="previewTitle">Student preview</h2><button id="closePreview" class="quiet">Close preview</button></div><p class="muted">Practice preview · Answers here are not submitted or saved.</p><div id="previewQuestions"></div></dialog>
+<dialog id="previewDialog"><div class="dialog-head"><h2 id="previewTitle">Student preview</h2><button id="closePreview" class="quiet">Close preview</button></div><p class="muted">Practice preview · Answers here are not submitted or saved.</p><iframe id="previewQuestions" title="Student quiz"></iframe></dialog>
 <dialog id="publishDialog"><h2>Ready to publish?</h2><p>The published questions and answer key will be fixed. You can duplicate this quiz whenever you need a revised version.</p><p>This makes the quiz ready to assign. You will choose a class in teacher tools.</p><button id="confirmPublish">Publish quiz</button> <button id="cancelPublish" class="secondary">Keep editing</button></dialog>
 </body></html>

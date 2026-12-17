@@ -88,12 +88,19 @@ const server=http.createServer(async(req,res)=>{
  await knowledge.locator('[data-knowledge-language]').selectOption('hebrew');assert.match(await knowledge.locator('[data-vocab-field="definitionDistractors"]').inputValue(),/שורש/);
  await knowledge.locator('[data-knowledge-language]').selectOption('english');assert.match(await knowledge.locator('[data-vocab-field="definitionDistractors"]').inputValue(),/Root/);
  await page.locator('#vocabularyGenerate').click();await page.getByText(/Generated \d+ editable questions/).waitFor();
+ assert.equal(await page.locator('#vocabularyPanel').evaluate(panel=>panel.open),false);
+ const pictured=page.locator('#questions article').filter({has:page.locator('.quiz-picture img')});
+ assert.match(await pictured.locator('.question-head strong').innerText(),/Multiple choice|Fill in the blanks/);
+ await pictured.locator('[data-action="change-type"]').click();
+ await page.locator('#conversionType').selectOption('text');
+ await page.locator('#conversionPreview img').waitFor();
+ await page.locator('#cancelQuestionType').click();
  assert.equal(await page.locator('#questions .quiz-picture img').count(),1);
  assert.deepEqual(await page.locator('#questions .picture-marker, #questions .arrow-label').allTextContents(),['A','B','C','D','E']);
  await page.locator('#save').click();await page.getByText('Draft saved.',{exact:true}).waitFor();
  assert.deepEqual(saved.questions.find(q=>q.image?.src===picture.src).image.targets,picture.targets); assert(saved.questions.some(q=>q.image?.src===picture.src));assert(saved.vocabulary.rows.some(r=>r.picture?.src===picture.src));
  await page.reload();await page.locator('[data-id="custom-local"]').click();await page.locator('#questions .quiz-picture img').waitFor({state:'attached'});assert.equal(await page.locator('#questions .quiz-picture img').count(),1);
- const previewPromise=context.waitForEvent('page');await page.locator('#preview').click();const preview=await previewPromise;await preview.waitForLoadState();
+ const previewPromise=context.waitForEvent('page');await page.locator('#previewTop').click();const preview=await previewPromise;await preview.waitForLoadState();
  // Confirm the student preview retains the image even if another question is initially shown.
  await preview.locator('.quiz-picture img').waitFor({state:'attached'});assert.deepEqual(await preview.locator('.picture-marker, .arrow-label').allTextContents(),['A','B','C','D','E']);assert.equal(await preview.locator('.quiz-picture img').count(),1);await preview.close();
  for(const width of [1200,390]){await page.setViewportSize({width,height:900});await page.locator('#questions .quiz-picture').scrollIntoViewIfNeeded();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'quiz overflow');await page.screenshot({path:'/tmp/penina-quiz-builder-'+width+'.png'});}

@@ -44,3 +44,8 @@
 
 /* Make saved drafts easy to identify and reopen from either end of the editor. */
 .intro{flex-wrap:wrap}.intro-actions{flex-shrink:1}.library-item{overflow-wrap:anywhere}.library-action{display:block;font-size:13px;color:#246a57;margin-top:10px}#title{scroll-margin-top:100px}#draftDialog{max-width:620px}#draftDialog .dialog-head{gap:16px}#draftDialog h2{margin:0}#draftLibraryStatus{font-size:14px;overflow-wrap:anywhere}#draftLibrary .library-item{min-width:0}#draftLibrary .library-item:focus-visible{outline:3px solid #d5a849;outline-offset:2px}@media(max-width:480px){#draftDialog{padding:20px;width:calc(100% - 24px)}}
+
+#vocabularyLibrary{max-height:40vh;overflow:auto}
+#vocabularyLibrary fieldset{min-width:0}
+#studySetStatus:empty{display:none}
+#settingsHeading,#reviewHeading,#vocabularyConflicts,#vocabularyLibraryRefresh{scroll-margin-top:1rem}

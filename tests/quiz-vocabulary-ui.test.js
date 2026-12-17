@@ -6,7 +6,7 @@ const code=fs.readFileSync(path.join(__dirname,'../Penina-Quizzes/builder/vocabu
 function source(){return {rows:Array.from({length:15},(_,i)=>({word:'word'+i,definition:'definition'+i,definitionDistractors:['old definition'+i],wordDistractors:['old word'+i]})),count:15,types:['choice'],wordBank:true,direction:'ltr'};}
 function harness(api){
  const elements=new Map(),types=['text','choice','multi','match','gaps','order'].map(value=>({value,checked:false}));
- const $=id=>{if(!elements.has(id))elements.set(id,{value:'',textContent:'',innerHTML:'',checked:false,disabled:false,hidden:false,listeners:{},querySelector(){return null;},addEventListener(name,fn){this.listeners[name]=fn;},querySelectorAll(selector){return id==='vocabularyPanel'&&selector==='input,textarea,select,button'?[...elements.values()]:id==='vocabularyTypes'?types.filter(t=>selector==='input:checked'?t.checked:true):[];},focus(){this.focused=true;}});return elements.get(id);};
+ const $=id=>{if(!elements.has(id))elements.set(id,{value:'',textContent:'',innerHTML:'',checked:false,disabled:false,hidden:false,listeners:{},querySelector(){return null;},addEventListener(name,fn){this.listeners[name]=fn;},querySelectorAll(selector){return id==='vocabularyPanel'&&selector==='input,textarea,select,button'?[...elements.values()]:id==='vocabularyTypes'?types.filter(t=>selector==='input:checked'?t.checked:true):[];},focus(){this.focused=true;},scrollIntoView(){this.scrolled=true;}});return elements.get(id);};
  const state={changes:0,confirmed:[],status:'',error:null};
  const ctx={$,QuizVocabularyPlan:planner,quiz:{title:'My original quiz',questions:[{type:'text',prompt:'Existing question'}],vocabulary:source()},busy:false,connected:true,structuredClone,console,
   esc:v=>String(v).replaceAll('<','&lt;'),changed:()=>{state.changes++;ctx.refreshVocabularyCoverage();},status:message=>state.status=message,confirm:message=>{state.confirmed.push(message);return state.confirm!==false;},api:async(action,body)=>action==='vocabulary-coverage'?{coverage:state.coverage??planner.analyze(body,body.existingQuestions)}:api(action,body),
@@ -193,4 +193,36 @@ test('Each grade shows newest publications first in both set categories',async()
  assert.deepEqual(paths,['knowledge','vocabulary'].flatMap(kind=>['Sixth','Eighth'].flatMap(grade=>
   ['2026-12-01','2026-06-01','2026-01-10','undated'].map(date=>[grade,kind,date].join('-'))
  )));
+});
+test('Direct set loading opens quiz settings, retains saved choices and allows review navigation',async()=>{
+ const h=harness(async(action,body)=>{
+  assert.equal(action,'import-vocabulary-library');
+  assert.deepEqual(Array.from(body.pathnames),['sixth/review.json']);
+  return {rows:[{kind:'knowledge',word:'Who?',definition:'Hillel',knowledgeLanguage:'english',knowledgeDistractors:{english:['Shammai']},definitionDistractors:['Shammai']}],warnings:[],conflicts:[]};
+ });
+ delete h.ctx.quiz.vocabulary;
+ const input={value:'sixth/review.json',checked:true};
+ h.$('vocabularyLibrary').querySelectorAll=()=>[input];
+ await h.$('loadStudySets').onclick();
+ assert.equal(h.state.error,null);
+ assert.equal(h.$('vocabularySettings').hidden,false);
+ assert.equal(h.$('settingsHeading').focused,true);
+ assert.equal(h.$('settingsHeading').scrolled,true);
+ assert.equal(input.checked,false);
+ assert.equal(h.ctx.quiz.vocabulary.rows[0].definitionDistractors[0],'Shammai');
+ assert.equal(h.$('vocabularyCount').value,1);
+ assert.equal(h.$('vocabularyGenerate').disabled,false);
+ h.$('jumpToReview').onclick();
+ assert.equal(h.$('reviewHeading').scrolled,true);
+ h.$('settingsHeading').scrolled=false;
+ h.$('jumpToSettings').onclick();
+ assert.equal(h.$('settingsHeading').scrolled,true);
+});
+test('Direct loading pauses for conflicting definitions before opening settings',async()=>{
+ const h=harness(async()=>({rows:[{word:'שלום',definition:'peace'}],conflicts:[{index:0,word:'שלום',definitions:['peace','hello']}],warnings:[]}));
+ h.$('vocabularyLibrary').querySelectorAll=()=>[{value:'my-list'}];
+ await h.$('loadStudySets').onclick();
+ assert.equal(h.$('vocabularyConflicts').focused,true);
+ assert.equal(h.$('vocabularyLibraryApply').hidden,false);
+ assert.equal(h.ctx.quiz.vocabulary.rows.length,15);
 });

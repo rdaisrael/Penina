@@ -18,9 +18,11 @@
 <button id="vocabularyLibraryRefresh" class="quiet" type="button">Show / refresh my lists</button>
 <div id="vocabularyLibrary" aria-live="polite"></div>
 <label>Knowledge distractors to use<select id="knowledgeLanguage"><option value="english">English</option><option value="hebrew">Hebrew</option></select></label>
+<button id="loadStudySets" type="button">Load selected sets and open quiz settings</button>
 <button id="vocabularyLibraryImport" class="secondary" type="button">Review selected lists</button>
-<div id="vocabularyConflicts" hidden></div>
-<button id="vocabularyLibraryApply" class="secondary" type="button" hidden>Load reviewed lists</button>
+<p id="studySetStatus" role="status"></p>
+<div id="vocabularyConflicts" tabindex="-1" hidden></div>
+<button id="vocabularyLibraryApply" class="secondary" type="button" hidden>Load reviewed lists and open quiz settings</button>
 </div>
 <h3>And/or upload or paste a two-column list</h3>
 <p>Use this on its own or together with your flashcard sets. Load your reviewed sets and add uploaded or pasted words in either order; each adds to the review table below. Up to 50 source items total.</p>
@@ -31,13 +33,16 @@
 <label>Paste words and definitions<textarea id="vocabularyPaste" maxlength="100000" placeholder="word&#9;definition&#10;שלום&#9;peace&#10;אור&#9;light"></textarea></label>
 <button id="vocabularyImport" class="secondary" type="button">Add words to review table</button>
 </section>
-<section id="vocabularyReview" hidden><h2>2. Review questions and distractors</h2>
+<section id="vocabularyReview" hidden><h2 tabindex="-1" id="reviewHeading">2. Review questions and distractors</h2>
+<button id="jumpToSettings" type="button" class="secondary">Go to quiz settings</button>
 <p>For Hebrew terms, enter English translations and distractors. For English terms, enter Hebrew translations and distractors. Knowledge questions keep their original wording and correct answer; choose either saved distractor language for each question. Edit any cell; put one distractor on each line. Generated questions use only the distractors in that term’s row. Matching includes paired terms and definitions, plus distractors.</p>
 <div class="vocabulary-table-scroll" role="region" aria-label="Editable vocabulary and distractors" tabindex="0"><table class="vocabulary-table"><thead><tr><th scope="col">Word / knowledge question</th><th scope="col">Correct answer</th><th scope="col">Distractors</th><th scope="col">Actions</th></tr></thead><tbody id="vocabularyRows"></tbody></table></div>
 <div class="vocabulary-actions"><button id="vocabularyAdd" class="quiet" type="button">＋ Add word</button><button id="vocabularyMissing" class="secondary" type="button">Generate missing distractors</button><button id="vocabularyRegenerate" class="secondary" type="button">Generate distractors</button></div>
 <p class="hint">Generate missing distractors fills only empty distractor cells and preserves your existing choices. Regenerating replaces the distractors in the selected rows, including your edits. Words and correct definitions stay unchanged. Table edits affect future generation; existing questions stay unchanged. Save draft to keep this table with your quiz.</p>
 </section>
-<section id="vocabularySettings" hidden><h2 tabindex="-1">3. Choose your quiz</h2>
+<section id="vocabularySettings" hidden><h2 tabindex="-1" id="settingsHeading">3. Quiz settings</h2>
+<button id="jumpToReview" type="button" class="quiet">Review questions and distractors</button>
+<details id="studySetWarnings" hidden><summary></summary><div></div></details>
 <div class="vocabulary-generate"><button id="vocabularyGenerate" type="button" aria-describedby="vocabularyCoverage">Generate quiz</button><p class="hint">Review the settings below, then generate editable questions in this draft.</p></div>
 <label>Generation action<select id="vocabularyMode"><option value="add">Add questions for untested words</option><option value="replace">Replace previously generated questions</option></select></label>
 <p class="hint">Each word is tested once across the draft, including words in matching and ordering groups. Replacing affects questions created by this generator; manually added questions are kept.</p>

@@ -2,7 +2,7 @@
 // The vocabulary source lives on the draft so loading/duplicating quizzes retains teacher edits.
 function distractorLanguage(word){return /[א-ת]/u.test(word)?'English':'Hebrew';}
 function vocabularySource(){return quiz.vocabulary?{...quiz.vocabulary,autoCount:quiz.vocabulary.autoCount!==false,wordBank:true}: {rows:[],count:15,types:['choice','match','gaps'],autoCount:true,wordBank:true,direction:'ltr'};}
-let vocabularyCoverage=null;
+let vocabularyCoverage=null,studySetDraft=null;
 $('openVocabulary').onclick=()=>{
     const panel=$('vocabularyPanel');panel.open=true;
     const target=vocabularySource().rows.length?$('vocabularySettings').querySelector('h2'):panel.querySelector('summary');
@@ -15,13 +15,17 @@ function vocabularyMessage(message){$('vocabularyStatus').textContent=message;}
 function vocabularyButtons(){
     const panel=$('vocabularyPanel');if(!panel)return;
     for(const el of panel.querySelectorAll('input,textarea,select,button'))el.disabled=busy || !!quiz.published;
-    for(const id of ['vocabularyImport','vocabularyRegenerate','vocabularyGenerate','vocabularyMissing','vocabularyLibraryRefresh','vocabularyLibraryImport','vocabularyLibraryApply'])$(id).disabled ||= !connected;
+    for(const id of ['vocabularyImport','vocabularyRegenerate','vocabularyGenerate','vocabularyMissing','vocabularyLibraryRefresh','loadStudySets','vocabularyLibraryImport','vocabularyLibraryApply'])$(id).disabled ||= !connected;
     $('openStudySets').disabled=busy || !!quiz.published || !connected;
     for(const el of panel.querySelectorAll('[data-vocab-regenerate]'))el.disabled ||= !connected;
     $('vocabularyCount').readOnly=vocabularySource().autoCount;
     $('vocabularyGenerate').disabled ||= !!vocabularyCoverage?.error || !vocabularySource().rows.length;
 }
 function renderVocabulary(){
+    if(studySetDraft!==quiz){
+        studySetDraft=quiz;
+        $('studySetWarnings').hidden=true;
+    }
     const source=vocabularySource();
     $('vocabularyReview').hidden=!source.rows.length;$('vocabularySettings').hidden=!source.rows.length;
     $('vocabularyCount').value=source.count;$('vocabularyBank').checked=source.wordBank;
@@ -196,7 +200,7 @@ $('vocabularyGenerate').onclick=async()=>{
 renderVocabulary();
 
 let pendingVocabularyImport=null;
-function clearVocabularyImport(){pendingVocabularyImport=null;$('vocabularyConflicts').hidden=true;$('vocabularyLibraryApply').hidden=true;}
+function clearVocabularyImport(){pendingVocabularyImport=null;$('studySetStatus').textContent='';$('vocabularyConflicts').hidden=true;$('vocabularyLibraryApply').hidden=true;}
 function studySetGroup(name,sets){
     const pages=new Map();
     for(const set of sets){
@@ -233,24 +237,55 @@ $('vocabularyLibraryRefresh').onclick=()=>vocabularyRun(async()=>{
 });
 $('vocabularyLibrary').addEventListener('change',clearVocabularyImport);
 $('knowledgeLanguage').addEventListener('change',clearVocabularyImport);
-$('vocabularyLibraryImport').onclick=()=>vocabularyRun(async()=>{
+function jumpToStudySection(id){
+    const target=$(id);
+    target.focus({preventScroll:true});
+    target.scrollIntoView({block:'start'});
+}
+$('jumpToSettings').onclick=()=>jumpToStudySection('settingsHeading');
+$('jumpToReview').onclick=()=>jumpToStudySection('reviewHeading');
+function runStudyImport(action){
+    return vocabularyRun(async()=>{
+        try{await action();}
+        catch(error){$('studySetStatus').textContent=error.message;throw error;}
+    });
+}
+$('loadStudySets').onclick=()=>runStudyImport(()=>reviewStudySets(true));
+$('vocabularyLibraryImport').onclick=()=>runStudyImport(()=>reviewStudySets(false));
+async function reviewStudySets(openSettings){
     const pathnames=[...$('vocabularyLibrary').querySelectorAll('input:checked')].map(el=>el.value);
     if(!pathnames.length)throw Error('Select at least one Knowledge or Vocabulary set.');
     clearVocabularyImport();
+    $('studySetStatus').textContent='Loading selected sets…';
     const result=await api('import-vocabulary-library',{pathnames,language:$('knowledgeLanguage').value||'english'});
+    $('studySetStatus').textContent='';
     pendingVocabularyImport=result;
+    if(openSettings && !result.conflicts.length)return applyStudySets();
     $('vocabularyConflicts').innerHTML='<h3>Review selected lists</h3><p>'+result.rows.length+' source items. '+(result.conflicts.length?'Choose a definition for each conflicting word before loading.':'No conflicting definitions found.')+'</p>'+result.conflicts.map(c=>`<label>${esc(c.word)} — choose the correct definition<select data-vocab-conflict="${c.index}"><option value="">Choose a definition…</option>${c.definitions.map((d,i)=>`<option value="${i}">${esc(d)}</option>`).join('')}</select></label>`).join('')+result.warnings.map(w=>'<p>'+esc(w)+'</p>').join('');
     $('vocabularyConflicts').hidden=false;$('vocabularyLibraryApply').hidden=false;
+    jumpToStudySection('vocabularyConflicts');
     vocabularyMessage('Review the selected lists, then choose Load reviewed lists. Existing distractors will be preserved.');
-});
-$('vocabularyLibraryApply').onclick=()=>vocabularyRun(async()=>{
+}
+$('vocabularyLibraryApply').onclick=()=>runStudyImport(applyStudySets);
+function applyStudySets(){
     if(!pendingVocabularyImport)throw Error('Select and review your lists first.');
     const rows=structuredClone(pendingVocabularyImport.rows);
-    for(const select of $('vocabularyConflicts').querySelectorAll('select')){
+    for(const select of pendingVocabularyImport.conflicts.length ? $('vocabularyConflicts').querySelectorAll('select') : []){
         if(select.value==='')throw Error('Choose a definition for every conflicting word.');
         const conflict=pendingVocabularyImport.conflicts.find(c=>c.index===Number(select.dataset.vocabConflict));
         rows[conflict.index].definition=conflict.definitions[Number(select.value)];
     }
-    appendVocabularyRows(rows);clearVocabularyImport();changed();renderVocabulary();
+    appendVocabularyRows(rows);
+    const warnings=pendingVocabularyImport.warnings;
+    clearVocabularyImport();changed();renderVocabulary();
+    for(const input of $('vocabularyLibrary').querySelectorAll('input:checked'))input.checked=false;
+    const notice=$('studySetWarnings');
+    notice.hidden=!warnings.length;
+    notice.open=false;
+    if(warnings.length){
+        notice.querySelector('summary').textContent=warnings.length+' import warnings — review before generating';
+        notice.querySelector('div').innerHTML=warnings.map(w=>'<p>'+esc(w)+'</p>').join('');
+    }
+    jumpToStudySection('settingsHeading');
     vocabularyMessage(rows.length+' items added with saved pictures and distractors. Review the table and use Generate missing distractors for empty cells. Save draft to keep your changes.');
-});
+}

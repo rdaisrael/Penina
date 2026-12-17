@@ -94,7 +94,7 @@ $('conversionPicture').onchange=async event=>{
     try{
         const image=await QuizPicture.read(file);
         if(questionConversion!==state)return;
-        if(quiz.questions.reduce((total,q,i)=>total+(i===state.index?image.src.length:q.image?.src.length||0),0)>2500000)throw Error('Use smaller pictures or split this quiz into two quizzes.');
+        if(QuizPicture.uniqueSize(quiz.questions.map((q,i)=>i===state.index?image.src:q.image?.src))>2500000)throw Error('Use smaller pictures or split this quiz into two quizzes.');
         state.draft.image={...image,alt:$('conversionPictureAlt').value};
         updateQuestionConversion();
     }catch(error){if(questionConversion===state)$('conversionError').textContent=error.message;}

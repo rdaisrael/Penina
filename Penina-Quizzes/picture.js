@@ -17,7 +17,6 @@ const QuizPicture = (() => {
         if(questions.length>=100)throw Error('Use up to 100 questions per quiz.');
         const markers=q.image.markers || [q.image.marker || {x:0.5,y:0.5}];
         if(markers.length>=5)throw Error('Use up to 5 markers per picture.');
-        if(questions.reduce((n,item)=>n+(item.image?.src.length||0),0)+q.image.src.length>2500000)throw Error('Use a smaller picture or split this quiz into two quizzes.');
         q.pictureGroup ||= crypto.randomUUID();q.markerIndex ??= 0;
         const members=group(questions,q), next=[...markers,{x:0.2+0.15*(markers.length%5),y:0.25+0.15*Math.floor(markers.length/5)}];
         for(const item of members){item.image={...item.image,marker:null,markers:structuredClone(next)};}
@@ -88,7 +87,7 @@ const QuizPicture = (() => {
     }
     function replaceImage(questions,q,image){
         const members=group(questions,q);
-        if(questions.reduce((n,item)=>n+(members.includes(item)?image.src.length:item.image?.src.length||0),0)>2500000)throw Error('Use smaller pictures or split this quiz into two quizzes.');
+        if(uniqueSize(questions.map(item=>members.includes(item)?image.src:item.image?.src))>2500000)throw Error('Use smaller pictures or split this quiz into two quizzes.');
         for(const item of members)item.image={...structuredClone(image),...(q.image?.markers?{markers:structuredClone(q.image.markers)}:{})};
     }
 
@@ -107,7 +106,94 @@ const QuizPicture = (() => {
             return {src,alt:'',marker:null};
         } finally {URL.revokeObjectURL(url);}
     }
-    return {render,read,group,markerLocations,addTarget,removeTarget,addMarker,addQuestionMarker,removeMarker,setMarker,removeQuestion,copyQuestion,replaceImage};
+    // Only the image bytes are shared. Each use keeps its own caption and targets.
+    function mapSources(value, transform) {
+        if (!value || typeof value !== 'object') return value;
+        const result = {...value};
+        for (const [key, field] of [['questions','image'], ['rows','picture']]) {
+            if (!Array.isArray(value[key])) continue;
+            result[key] = value[key].map(item => {
+                const image = item?.[field];
+                if (!image || image.src == null) return item;
+                return {...item, [field]:{...image, src:transform(image.src)}};
+            });
+        }
+        if (Array.isArray(value.vocabulary?.rows)) result.vocabulary = {...value.vocabulary, rows:mapSources({rows:value.vocabulary.rows},transform).rows};
+        return result;
+    }
+    function pack(value, force=false) {
+        if (!value || value.picturePool) return value;
+        const indices = new Map(), pool = [];
+        let reused = false;
+        const copy = mapSources(value, src => {
+            if (typeof src !== 'string') return src;
+            if (indices.has(src)) reused = true;
+            else {indices.set(src,pool.length);pool.push(src);}
+            return indices.get(src);
+        });
+        return reused || (force && pool.length) ? {...copy, picturePool:pool} : value;
+    }
+    function unpack(value) {
+        if (!value?.picturePool) return value;
+        const {picturePool,...rest} = value;
+        function invalid(){throw Object.assign(Error('Invalid quiz picture reference.'),{status:400});}
+        if (!Array.isArray(picturePool) || picturePool.length > 150) invalid();
+        return mapSources(rest, index => {
+            if (!Number.isInteger(index) || index < 0 || typeof picturePool[index] !== 'string') invalid();
+            return picturePool[index];
+        });
+    }
+    function uniqueSize(sources) {
+        let size=0;
+        for (const src of new Set(sources)) size+=src?.length || 0;
+        return size;
+    }
+    async function resize(src, edge, quality) {
+        const image=new Image();
+        image.src=src;
+        await image.decode();
+        const scale=Math.min(1,edge/Math.max(image.naturalWidth,image.naturalHeight));
+        const canvas=document.createElement('canvas');
+        canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));
+        canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
+        try {
+            const ctx=canvas.getContext('2d');
+            ctx.drawImage(image,0,0,canvas.width,canvas.height);
+            // WebP keeps transparency for diagrams. Flatten onto white for JPEG fallback.
+            const webp=canvas.toDataURL('image/webp',quality);
+            if(webp.startsWith('data:image/webp;base64,'))return webp;
+            ctx.globalCompositeOperation='destination-over';
+            ctx.fillStyle='white';
+            ctx.fillRect(0,0,canvas.width,canvas.height);
+            return canvas.toDataURL('image/jpeg',quality);
+        } finally {canvas.width=canvas.height=0;}
+    }
+    async function optimizeImport(rows, quiz, encode=resize) {
+        const existing=new Set();
+        for(const q of quiz.questions || [])if(q.image?.src)existing.add(q.image.src);
+        for(const r of quiz.vocabulary?.rows || [])if(r.picture?.src)existing.add(r.picture.src);
+        const incoming=new Map();
+        for(const row of rows){
+            const src=row.picture?.src;
+            if(src && !existing.has(src))incoming.set(src,src);
+        }
+        const fits=()=>uniqueSize([...existing,...incoming.values()])<=2500000;
+        if(!incoming.size || fits())return rows;
+        // Start each attempt from the original, never a previously compressed copy.
+        for(const [edge,quality] of [[2400,.93],[2000,.88],[1600,.83],[1200,.77],[960,.72],[800,.66],[640,.6]]){
+            for(const [original,current] of [...incoming].sort((a,b)=>b[1].length-a[1].length)){
+                if(fits())break;
+                if(current.length<4096)continue;
+                try {
+                    const smaller=await encode(original,edge,quality);
+                    if(smaller.length<current.length && /^data:image\/(webp|jpeg);base64,./.test(smaller))incoming.set(original,smaller);
+                } catch { /* Try the other images before giving up on this import. */ }
+            }
+            if(fits())return mapSources({rows},src=>incoming.get(src) || src).rows;
+        }
+        throw Error('These pictures still exceed the quiz limit after compression. Select fewer sets or start a new quiz. Your draft is unchanged.');
+    }
+    return {pack,unpack,uniqueSize,optimizeImport,render,read,group,markerLocations,addTarget,removeTarget,addMarker,addQuestionMarker,removeMarker,setMarker,removeQuestion,copyQuestion,replaceImage};
 })();
 
 if(typeof module!=='undefined')module.exports=QuizPicture;

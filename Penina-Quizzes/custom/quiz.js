@@ -2,7 +2,7 @@
 const idleSessionScript=document.createElement('script');idleSessionScript.src='/session-idle.js';document.head.append(idleSessionScript);
 const returnHomeScript=document.createElement('script');returnHomeScript.src='/return-to-penina.js';document.head.append(returnHomeScript);
 const previewKey=new URLSearchParams(location.search).get('preview');
-const previewQuiz=previewKey?JSON.parse(sessionStorage.getItem(previewKey)||'null'):null;
+const previewQuiz=previewKey?QuizPicture.unpack(JSON.parse(sessionStorage.getItem(previewKey)||'null')):null;
 
 const quizId=new URLSearchParams(location.search).get('quiz') || '';
 const API = '/api/game-scores?game=assessment-custom&quiz='+encodeURIComponent(quizId);
@@ -159,8 +159,8 @@ async function enterQuiz() {
             document.getElementById('googleSignIn').hidden=true;
             throw new Error('Open the class-specific quiz link your teacher posted in Google Classroom.');
         }
-        const response = previewQuiz?{ok:true,json:async()=>({...previewQuiz,name:'Student preview',email:'',className:'Preview — answers are not submitted',questions:previewQuiz.questions.map(q=>({...q,maxPoints:QuizScoring.maxPoints(q),responseCount:QuizScoring.responseCount(q)}))})}:await fetch(ACCOUNT_API+'&action=student&classId='+encodeURIComponent(classId));
-        const identity=await response.json();
+        const response = previewQuiz?{ok:true,json:async()=>({...previewQuiz,name:'Student preview',email:'',className:'Preview — answers are not submitted',questions:previewQuiz.questions.map(q=>({...q,maxPoints:QuizScoring.maxPoints(q),responseCount:QuizScoring.responseCount(q)}))})}:await fetch(ACCOUNT_API+'&action=student&compactPictures=1&classId='+encodeURIComponent(classId));
+        const identity=QuizPicture.unpack(await response.json());
         if(!response.ok)throw new Error(identity.error || 'Sign in with Google to continue.');
         ungraded=identity.gradingMode==='ungraded';
         questions=ungraded?identity.questions.map(q=>({...q,extraCredit:false})):identity.questions;

@@ -32,7 +32,7 @@ const server=http.createServer(async(req,res)=>{
     if(['vocabulary-library','import-vocabulary-library'].includes(action))return reply.json(await library.handle({userId:7},body));
     if(action==='vocabulary-coverage')return reply.json({coverage:vocab.coverage(body)});
     if(action==='vocabulary-questions')return reply.json({questions:await vocab.questions(body)});
-    if(action==='save'){saved={...model.validateQuiz(body.quiz),vocabulary:vocab.source(body.quiz.vocabulary),id:'custom-local',published:false};return reply.json({quiz:saved});}
+    if(action==='save'){body.quiz=require('../Penina-Quizzes/picture').unpack(body.quiz);saved={...model.validateQuiz(body.quiz),vocabulary:vocab.source(body.quiz.vocabulary),id:'custom-local',published:false};return reply.json({quiz:saved});}
     if(action==='load')return reply.json({quiz:saved});
     if(action==='list')return reply.json({email:'local@example.test',quizzes:saved?[{id:saved.id,title:saved.title,count:saved.questions.length,published:false}]:[]});
    }

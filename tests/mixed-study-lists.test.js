@@ -103,3 +103,34 @@ test('Live rejects a knowledge list from another class and missing saved choices
  const result=await h.create({pathnames:[h.setPath,path]});assert.equal(result.code,400);assert.match(result.body.error,/Plant knowledge.*English/);
  assert(![...h.storage.keys()].some(p=>p.startsWith('live-vocab/')));
 });
+test('Oversized Knowledge set is optimized on import without rewriting published data or losing targets',async()=>{
+ const h=fixture(),library=h.load('lib/quiz-vocabulary-library'),p=require('../Penina-Quizzes/picture');
+ const original=deck(),src='data:image/png;base64,'+'A'.repeat(2700000);
+ original.cards[0].picture.src=src;
+ const second=structuredClone(original.cards[0]);
+ second.id='other';second.question='What is the second part?';second.picture.src=0;
+ second.picture.target={x:.35,y:.45};delete second.picture.targets;
+ original.cards.push(second);
+ const stored=JSON.stringify(original);
+ h.records.get(path).body=stored;
+ const request={action:'import-vocabulary-library',pathnames:[path],language:'english',optimizePictures:true};
+ const result=await library.handle({userId:7},request);
+ const packet=p.pack(result);
+ assert.equal(packet.picturePool.length,1);
+ assert.throws(()=>vocab.validateRows(result.rows,1),/smaller/);
+ const calls=[],compressed='data:image/webp;base64,'+'B'.repeat(950000);
+ const rows=await p.optimizeImport(p.unpack(packet).rows,{questions:[]},async(original,edge)=>{
+  calls.push(edge);assert.equal(original,src);
+  return edge===2400?'data:image/webp;base64,'+'C'.repeat(2600000):compressed;
+ });
+ assert.deepEqual(calls,[2400,2000]);
+ assert.equal(rows[0].picture.src,compressed);
+ assert.equal(rows[1].picture.src,compressed);
+ assert.deepEqual(rows[1].picture.target,second.picture.target);
+ assert.equal(result.rows[0].picture.src,src);
+ assert.equal(h.records.get(path).body,stored);
+ const questions=await vocab.questions({rows,types:['text'],count:2,autoCount:false,existingQuestions:[]});
+ assert.equal(questions.length,2);
+ assert(questions.every(q=>q.image.src===compressed));
+ assert(questions.some(q=>q.image.marker.x===.35));
+});

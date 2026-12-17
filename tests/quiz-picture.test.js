@@ -15,7 +15,10 @@ test('draft may await image but publishing requires it; unsafe images and invali
   const quiz=fixture();quiz.questions[0].image.src=src;assert.throws(()=>model.validateQuiz(quiz,true),/valid JPG/);
  }
  for(const x of [-0.1,1.1,NaN,Infinity,'0.5']){const quiz=fixture();quiz.questions[0].image.marker.x=x;assert.throws(()=>model.validateQuiz(quiz,true),/inside the picture/);}
- const many=fixture();many.questions=Array.from({length:11},()=>({...structuredClone(many.questions[0]),image:{...image,src:'data:image/png;base64,'+'A'.repeat(240000)}}));assert.throws(()=>model.validateQuiz(many,true),/smaller pictures/);
+ const many=fixture();many.questions=Array.from({length:11},()=>({...structuredClone(many.questions[0]),image:{...image,src:'data:image/png;base64,'+'A'.repeat(240000)}}));
+ assert.doesNotThrow(()=>model.validateQuiz(many,true));
+ many.questions.forEach((q,i)=>q.image.src+=String(i).padStart(4,'0'));
+ assert.throws(()=>model.validateQuiz(many,true),/smaller pictures/);
 });
 test('picture rendering escapes descriptions and uses proportional marker positions',()=>{
  const context=vm.createContext({});vm.runInContext(fs.readFileSync(require.resolve('../Penina-Quizzes/picture.js'),'utf8')+';globalThis.picture=QuizPicture;',context);
@@ -149,4 +152,19 @@ test('full or incomplete legacy groups fail without partially changing the saved
   if(!q.pictureGroup){q.pictureGroup='missing-member';q.markerIndex=0;q.image.markers=[{x:.2,y:.3},{x:.7,y:.8}];q.image.marker=null;}
   const before=JSON.stringify(quiz);assert.throws(()=>picture.addQuestionMarker(q,quiz.questions));assert.equal(JSON.stringify(quiz),before);
  }
+});
+test('Reuse is lossless before compression, and an unsuccessful import never edits existing pictures',async()=>{
+ const p=require('../Penina-Quizzes/picture');
+ const src='data:image/png;base64,'+'A'.repeat(1750000);
+ const quiz={questions:[{image:{src}}],vocabulary:{rows:[{picture:{src}}]}};
+ const rows=[{picture:{src}},{picture:{src}}];
+ let calls=0;
+ assert.equal(await p.optimizeImport(rows,quiz,()=>{calls++;}),rows);
+ assert.equal(calls,0);
+ const other='data:image/png;base64,'+'B'.repeat(1000000);
+ rows.push({picture:{src:other}});
+ await assert.rejects(p.optimizeImport(rows,quiz,async()=>{throw Error('decode failed');}),/draft is unchanged/);
+ assert.equal(quiz.questions[0].image.src,src);
+ assert.equal(rows[2].picture.src,other);
+ assert.throws(()=>p.unpack({picturePool:[src],questions:[{image:{src:1}}]}),/Invalid quiz picture/);
 });

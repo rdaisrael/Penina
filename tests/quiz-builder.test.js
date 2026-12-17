@@ -79,6 +79,7 @@ function harness(){
  }}
  function load(name){if(cache.has(name))return cache.get(name).exports;const module={exports:{}};cache.set(name,module);const context={module,exports:module.exports,Date:class extends Date {static now(){return state.now ?? Date.now();}},console:{...console,warn:(...args)=>state.logs.push(args),error:(...args)=>state.logs.push(args)},AbortSignal,URL,URLSearchParams,Buffer,__dirname:path.join(__dirname,'../lib'),process:{env:{BLOB_READ_WRITE_TOKEN:'test',GOOGLE_CLASSROOM_CLIENT_ID:'test',GOOGLE_CLASSROOM_CLIENT_SECRET:'test'}},fetch:async (url,options)=>{state.reads.push(url);if(state.readFailure){const response=state.readFailure(url,options);if(response)return response;}return {ok:blobs.has(url),status:blobs.has(url)?200:404,text:async()=>blobs.get(url)};},require:n=>{
    if(n==='node:timers/promises')return {setTimeout:async ms=>state.delays.push(ms)};
+   if(n==='./quiz-vocabulary-library' && state.importFixture)return {handle:async()=>state.importFixture};
    if(n==='./openai-text')return {generateOpenAIText:async(...args)=>{if(!state.aiGenerator)throw Error('No test AI response configured');return state.aiGenerator(...args);}};
    if(n==='./quiz-correction-email')return {sendCorrectedTest:async data=>{state.emailCalls=(state.emailCalls || 0)+1;state.emailed=data;if(state.emailFailure)throw Error('Email failed');return {status:'accepted',to:data.record.email};}};
    if(n==='google-auth-library')return {OAuth2Client};
@@ -1156,4 +1157,52 @@ test('Thrown-out questions preserve earned base points and lower the denominator
  assert.equal((await save(1,out.map(()=>true),extra.map(()=>false))).code,400);
  assert.equal((await save(1,out.map(()=>false),extra)).data.revision,2);
  assert.equal((await h.builder.info(id)).maxPoints,6);
+});
+test('One shared picture survives draft storage, publication, grading and student delivery with separate markers',async()=>{
+ const p=require('../Penina-Quizzes/picture'),h=harness(),src='data:image/png;base64,'+'A'.repeat(1300000);
+ const questions=[.2,.8].map(x=>({type:'text',points:1,prompt:'Identify '+x,answer:'private',image:{src,alt:'map',marker:{x,y:.4}}}));
+ const rows=questions.map((q,i)=>({kind:'knowledge',word:q.prompt,definition:q.answer,sourceId:'set#'+i,picture:{src,alt:'map',target:q.image.marker}}));
+ const quiz={title:'Diagram',durationMinutes:30,questions,vocabulary:{rows,types:['text']}};
+ const packed=p.pack(quiz);
+ assert.equal(packed.picturePool.length,1);
+ assert.ok(JSON.stringify(packed).length<1310000);
+ const call=body=>h.call(h.builder.handle,h.req({...body,compactPictures:true}));
+ const saved=await call({action:'save',quiz:packed});
+ assert.equal(saved.code,200,saved.data.error);
+ const id=saved.data.quiz.id;
+ const stored=h.account.unseal([...h.blobs].find(([path])=>path.endsWith(id+'.txt'))[1]);
+ assert.equal(stored.picturePool.length,1);
+ assert.equal(stored.vocabulary.rows[0].picture.src,0);
+ const loaded=p.unpack((await call({action:'load',id})).data.quiz);
+ assert.equal(loaded.vocabulary.rows[1].picture.src,src);
+ assert.equal(loaded.questions[0].image.marker.x,.2);
+ assert.equal((await call({action:'publish',id})).code,200);
+ const report=await h.call(h.submissions,h.req({action:'report',quiz:id,compactPictures:true}));
+ assert.equal(report.data.picturePool.length,1);
+ assert.equal(p.unpack(report.data).questions[0].image.src,src);
+ const assigned=await h.call(h.account.handle,h.req({action:'assign',courseId:'course',quiz:id}));
+ const request=h.req({},'student',{action:'student',quiz:id,classId:new URL(assigned.data.url).searchParams.get('class'),compactPictures:'1'});
+ request.method='GET';
+ const student=await h.call(h.account.handle,request);
+ assert.equal(student.data.picturePool.length,1);
+ assert.equal(p.unpack(student.data).questions[1].image.marker.x,.8);
+ assert.equal(student.data.questions[0].answer,undefined);
+ assert.equal(student.data.vocabulary,undefined);
+});
+test('Large selections travel in bounded picture batches, with protection against sets changing mid-import',async()=>{
+ const h=harness(),p=require('../Penina-Quizzes/picture');
+ const rows=['A','B','A'].map(c=>({picture:{src:'data:image/png;base64,'+c.repeat(2200000)}}));
+ h.state.importFixture={rows,warnings:[],conflicts:[]};
+ const call=extra=>h.call(h.builder.handle,h.req({action:'import-vocabulary-library',optimizePictures:true,...extra}));
+ const first=(await call()).data;
+ assert.equal(first.morePictures,true);
+ assert.equal(first.picturePool.length,1);
+ const next={pictureOffset:1,pictureRevision:first.pictureRevision};
+ const second=(await call(next)).data;
+ assert.equal(second.morePictures,false);
+ for(const part of [first,second])assert(Buffer.byteLength(JSON.stringify(part))<3900000);
+ const result=p.unpack({...first,picturePool:[...first.picturePool,...second.picturePool]});
+ assert.deepEqual(result.rows,rows);
+ rows[1].picture.src=rows[1].picture.src.replace(/B$/,'C');
+ assert.equal((await call(next)).code,409);
 });

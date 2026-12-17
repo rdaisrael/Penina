@@ -257,7 +257,21 @@ async function reviewStudySets(openSettings){
     if(!pathnames.length)throw Error('Select at least one Knowledge or Vocabulary set.');
     clearVocabularyImport();
     $('studySetStatus').textContent='Loading selected sets…';
-    const result=await api('import-vocabulary-library',{pathnames,language:$('knowledgeLanguage').value||'english'});
+    const request={pathnames,language:$('knowledgeLanguage').value||'english',optimizePictures:true};
+    let result=await api('import-vocabulary-library',request);
+    if(result.pictureRevision){
+        while(result.morePictures){
+            const next=await api('import-vocabulary-library',{...request,pictureOffset:result.picturePool.length,pictureRevision:result.pictureRevision});
+            if(next.pictureRevision!==result.pictureRevision || !next.picturePool?.length)throw Error('Refresh your lists and try again.');
+            result.picturePool.push(...next.picturePool);
+            result.morePictures=next.morePictures;
+        }
+        result=QuizPicture.unpack(result);
+    }
+    if(result.rows.some(row=>row.picture)){
+        $('studySetStatus').textContent='Optimizing quiz pictures…';
+        result.rows=await QuizPicture.optimizeImport(result.rows,quiz);
+    }
     $('studySetStatus').textContent='';
     pendingVocabularyImport=result;
     if(openSettings && !result.conflicts.length)return applyStudySets();

@@ -188,9 +188,9 @@ async function loadReport() {
     document.getElementById('paperEntry').hidden=true;currentRoster=null;
     status.textContent='Loading roster and results…';document.getElementById('reports').replaceChildren();document.getElementById('export').hidden=true;document.getElementById('summaryPanel').hidden=true;document.getElementById('rosterPanel').hidden=true;records=[];
     try {
-        const response=await fetch(SUBMISSIONS_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'report',courseId:document.getElementById('reportClass').value || undefined})});
+        const response=await fetch(SUBMISSIONS_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'report',compactPictures:true,courseId:document.getElementById('reportClass').value || undefined})});
         const result=await response.json();if(requestId!==reportRequest)return;if(!response.ok)throw new Error(result.error || 'Results could not be loaded.');
-        pointsRevision=result.pointsRevision || 0;setGradingMode(result.gradingMode);questions=result.questions;records=result.submissions;document.querySelector('h1').textContent=result.title;
+        pointsRevision=result.pointsRevision || 0;setGradingMode(result.gradingMode);questions=QuizPicture.unpack(result).questions;records=result.submissions;document.querySelector('h1').textContent=result.title;
         document.getElementById('recordingRetention').hidden=!questions.some(q=>q.type==='recording');
         status.textContent=`${records.length} submission${records.length===1?'':'s'}. ${ungraded?'No grade quiz. Open a submission to review answers.':'Open a submission to review answers and mark written and recorded answers.'}`;
         document.getElementById('export').hidden=!records.length;currentRoster=result.roster;render();renderRoster(currentRoster);renderSummary();renderPaperEntry();

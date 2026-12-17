@@ -59,3 +59,20 @@ test('Blocked tabs and full storage fall back to the same student quiz',async()=
         $('previewDialog').onclose();assert.equal(window.inlineQuizPreview,undefined);
     }
 });
+test('Nine knowledge rows with only four distractor sets generate without inventing choices',async()=>{
+    const rows=Array.from({length:9},(_,i)=>({...source.rows[0],word:'Question '+(i+1),definition:'Answer '+i,
+        definitionDistractors:[0,1,4,5].includes(i)?['Wrong '+i]:[]}));
+    const config={...source,rows,types:['text','choice','gaps'],autoCount:true};
+    const questions=await vocab.questions(config);
+    assert.equal(questions.length,9);
+    assert.equal(new Set(questions.map(q=>q.vocabularyTerms[0].word)).size,9);
+    assert.equal(questions.filter(q=>q.type==='choice').length,3);
+    assert.equal(questions.filter(q=>q.type==='gaps').length,1);
+    for(const q of questions.filter(q=>q.type!=='text')){
+        const row=rows.find(row=>row.word===q.vocabularyTerms[0].word);
+        assert.deepEqual(new Set(q.choices),new Set([row.definition,...row.definitionDistractors]));
+    }
+    const choicesOnly={...config,types:['choice']};
+    assert.match(vocab.coverage(choicesOnly).error,/3, 4, 7, 8, 9/);
+    await assert.rejects(vocab.questions(choicesOnly),/Generate missing distractors/);
+});

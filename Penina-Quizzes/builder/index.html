@@ -50,6 +50,7 @@
 <button id="jumpToReview" type="button" class="quiet">Review questions and distractors</button>
 <details id="studySetWarnings" hidden><summary></summary><div></div></details>
 <div class="vocabulary-generate"><button id="vocabularyGenerate" type="button" aria-describedby="vocabularyCoverage">Generate quiz</button><p class="hint">Review the settings below, then generate editable questions in this draft.</p></div>
+<button id="settingsMissing" type="button" class="secondary" hidden>Generate missing distractors</button>
 <label>Generation action<select id="vocabularyMode"><option value="add">Add questions for untested words</option><option value="replace">Replace previously generated questions</option></select></label>
 <p class="hint">Each word is tested once across the draft, including words in matching and ordering groups. Replacing affects questions created by this generator; manually added questions are kept.</p>
 <label class="vocabulary-check"><input id="vocabularyAutomatic" type="checkbox" checked>Use the suggested question count</label>
@@ -63,7 +64,7 @@
 <p class="hint">Pictured knowledge questions use written answer, multiple choice, multiple answers, or fill-in-the-blanks. Matching uses questions without pictures; alphabetical ordering uses vocabulary only. Formats with no eligible items are skipped and reported.</p>
 <input id="vocabularyBank" type="checkbox" checked hidden>
 <label>Reading direction<select id="vocabularyDirection"><option value="ltr">Left to right</option><option value="rtl">Right to left (Hebrew)</option></select></label>
-<p class="hint">Multiple answers asks about one term with several correct answers. Enter those under Additional correct answers, one per line; distractors are incorrect choices. Questions are spread evenly across the selected types. A matching group contains 4–6 terms and counts as one question. The suggested count covers as many untested words as these formats allow, without repeating a word. Change formats if some words remain untested. Ordering questions ask for alphabetical order.</p>
+<p class="hint">Multiple answers asks about one term with several correct answers. Enter those under Additional correct answers, one per line; distractors are incorrect choices. Questions are spread across the selected types. When Written answer is selected, knowledge items without distractors can use it instead of multiple choice or a one-answer word bank. A matching group contains 4–6 terms and counts as one question. The suggested count covers as many untested words as these formats allow, without repeating a word. Change formats if some words remain untested. Ordering questions ask for alphabetical order.</p>
 <p class="hint">Generated questions are added to this draft. You can rename it, edit every question and answer, and add more questions below. Review before publishing, then choose a class using Assign quiz.</p>
 </section>
 <p id="vocabularyStatus" role="status" aria-live="polite"></p>

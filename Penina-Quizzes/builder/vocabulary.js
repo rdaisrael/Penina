@@ -15,7 +15,7 @@ function vocabularyMessage(message){$('vocabularyStatus').textContent=message;}
 function vocabularyButtons(){
     const panel=$('vocabularyPanel');if(!panel)return;
     for(const el of panel.querySelectorAll('input,textarea,select,button'))el.disabled=busy || !!quiz.published;
-    for(const id of ['vocabularyImport','vocabularyRegenerate','vocabularyGenerate','vocabularyMissing','vocabularyLibraryRefresh','loadStudySets','vocabularyLibraryImport','vocabularyLibraryApply'])$(id).disabled ||= !connected;
+    for(const id of ['vocabularyImport','vocabularyRegenerate','vocabularyGenerate','vocabularyMissing','settingsMissing','vocabularyLibraryRefresh','loadStudySets','vocabularyLibraryImport','vocabularyLibraryApply'])$(id).disabled ||= !connected;
     $('openStudySets').disabled=busy || !!quiz.published || !connected;
     for(const el of panel.querySelectorAll('[data-vocab-regenerate]'))el.disabled ||= !connected;
     $('vocabularyCount').readOnly=vocabularySource().autoCount;
@@ -114,7 +114,7 @@ async function regenerateVocabulary(index,missingOnly=false){
         vocabularyMessage('Distractors are ready. Edit any suggestion or regenerate a row, then choose your quiz.');
     });
 }
-$('vocabularyMissing').onclick=()=>regenerateVocabulary(undefined,true);
+$('settingsMissing').onclick=$('vocabularyMissing').onclick=()=>regenerateVocabulary(undefined,true);
 $('vocabularyRegenerate').onclick=()=>regenerateVocabulary();
 for(const id of ['vocabularyCount','vocabularyBank','vocabularyDirection','vocabularyTypes','vocabularyAutomatic'])$(id).addEventListener('change',()=>{
     if(busy || quiz.published)return;
@@ -142,19 +142,28 @@ function refreshVocabularyCoverage(){
     const source=vocabularySource(),context=vocabularyGenerationContext();
     vocabularyCoverage=source.rows.length?QuizVocabularyPlan.analyze(source,context.existingQuestions):null;
     const c=vocabularyCoverage;
+    $('settingsMissing').hidden=!source.rows.some(row=>row.kind==='knowledge' && !row.definitionDistractors.length);
+    $('quizTools').hidden=!quiz.questions.length && !source.rows.length;
     if(source.autoCount)$('vocabularyCount').value=c?.suggestedCount || '';
     $('vocabularyCount').readOnly=source.autoCount;
     $('vocabularyUseSuggestion').hidden=source.autoCount || !c?.suggestedCount;
     $('vocabularyUseSuggestion').textContent='Use suggested count'+(c?.suggestedCount?' ('+c.suggestedCount+')':'');
     $('vocabularyGenerate').textContent=context.replace?'Regenerate quiz':'Generate quiz';
+    const formats={text:'Written answer',choice:'Multiple choice',multi:'Multiple answers',match:'Matching',gaps:'Fill in the blanks',order:'Ordering'};
+    const planned=new Map();
+    for(const entry of c?.entries || [])for(const index of entry.indices)planned.set(index,formats[entry.type]);
     $('vocabularyCoverage').textContent=!c?'Load a wordlist to see the suggested count.':[
         c.suggestedCount?'Suggested: '+c.suggestedCount+' questions.':'',
         c.error || c.questionCount+' new questions · '+c.totalUses+' newly tested words · '+c.existingWords+' words already tested · '+c.coveredWords+' of '+c.wordCount+' words covered · No new repeats.',
         !c.error && c.untestedWords?c.untestedWords+' words remain untested. Add a single-word format or adjust the question count to cover more.':'',
+        !c.error && source.rows.some(row=>row.kind==='knowledge')?Object.entries(formats).map(([type,label])=>{
+            const count=c.entries.filter(entry=>entry.type===type).length;
+            return count?label+' ('+count+')':'';
+        }).filter(Boolean).join(' · '):'',
         c.skippedTypes?.length?'Unavailable formats skipped: '+c.skippedTypes.map(type=>({match:'Matching',order:'Ordering',multi:'Multiple answers'})[type]||type).join(', ')+'.':'',
         context.replaced?context.replaced+' generated questions will be replaced.':''
     ].filter(Boolean).join(' ');
-    $('vocabularyWordCoverage').innerHTML=c?'<ul>'+c.words.map(w=>'<li><bdi>'+esc(w.word)+'</bdi>: '+(w.existingQuestions.length?'already in question'+(w.existingQuestions.length===1?' ':'s ')+w.existingQuestions.join(', ')+(w.existingQuestions.length>1?' — repeated in the existing draft':''):w.newQuestions.length?'planned for question '+w.newQuestions.join(', '):'not tested')+'</li>').join('')+'</ul>':'';
+    $('vocabularyWordCoverage').innerHTML=c?'<ul>'+c.words.map((w,i)=>'<li><bdi>'+esc(w.word)+'</bdi>: '+(w.existingQuestions.length?'already in question'+(w.existingQuestions.length===1?' ':'s ')+w.existingQuestions.join(', ')+(w.existingQuestions.length>1?' — repeated in the existing draft':''):w.newQuestions.length?'planned for question '+w.newQuestions.join(', ')+(planned.has(i)?' · '+planned.get(i):''):'not tested')+'</li>').join('')+'</ul>':'';
     vocabularyButtons();
 }
 $('vocabularyGenerate').onclick=async()=>{

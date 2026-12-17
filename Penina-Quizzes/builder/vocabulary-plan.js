@@ -111,6 +111,21 @@
         }
         return null;
     }
+    // Keep each knowledge item with its own picture and answers. Give rows
+    // with distractors first priority for choice, then word-bank blanks.
+    function assignKnowledgeFormats(rows,entries,types){
+        const singles=entries.filter(e=>['choice','text','gaps'].includes(e.type) && rows[e.indices[0]].kind==='knowledge');
+        const ready=e=>rows[e.indices[0]].definitionDistractors?.some(value=>value.trim());
+        for(const type of ['choice','gaps']){
+            for(const entry of singles){
+                if(entry.type!==type || ready(entry))continue;
+                const donor=singles.find(e=>e.type==='text' && ready(e)) ||
+                    (type==='choice' && singles.find(e=>e.type==='gaps' && ready(e)));
+                if(donor)[entry.indices,donor.indices]=[donor.indices,entry.indices];
+                else if(types.includes('text'))entry.type='text';
+            }
+        }
+    }
     function analyze(config,questions=[]){
         const rows=config.rows;let types=config.types;
         // A translation pair imported in both directions is still one fact.
@@ -137,6 +152,7 @@
         }
         const suggestedCount=recommended?.length || 0;
         const entries=config.autoCount!==false?recommended:Number.isInteger(config.count) && config.count<=capacity?allocate(rows,available,types,config.count):null;
+        if(entries)assignKnowledgeFormats(rows,entries,config.types);
         const proposed=rows.map(()=>[]);
         (entries || []).forEach((entry,i)=>entry.indices.forEach(index=>aliases[index].forEach(j=>proposed[j].push(questions.filter(q=>q.type!=='section').length+i+1))));
         const coveredWords=used.filter((numbers,i)=>numbers.length || proposed[i].length).length;
@@ -146,6 +162,9 @@
         else if(!available.length)error='Every word in this list is already tested in the draft. Replace generated questions or add new words.';
         else if(!capacity)error='This draft already has 100 questions. Remove questions before generating more.';
         else if(!entries)error=suggestedCount?'This question count cannot use each word once. Use the suggested '+suggestedCount+' questions or change the selected types.':'These formats cannot use the remaining words without repeats. Matching needs 4–6 untested terms in one language; ordering needs at least 2. Add a single-word format, deselect a group format, or add additional correct answers for Multiple answers.';
+        const missing=(entries || []).filter(e=>['choice','multi','match'].includes(e.type) &&
+            e.indices.every(i=>rows[i].kind==='knowledge' && !rows[i].definitionDistractors?.length)).flatMap(e=>e.indices.map(i=>i+1));
+        if(!error && missing.length)error='Add incorrect choices for knowledge rows '+missing.join(', ')+'. Use Generate missing distractors or edit the table before generating the quiz.';
         return {entries:entries || [],error,skippedTypes,suggestedCount,wordCount:rows.length,availableWords:untested.length,existingWords:rows.length-untested.length,coveredWords,untestedWords:rows.length-coveredWords,repeatedUses:0,totalUses:proposed.reduce((n,v)=>n+v.length,0),questionCount:entries?.length || 0,words:rows.map((row,i)=>({word:row.word,existingQuestions:used[i],newQuestions:proposed[i]}))};
     }
     return {analyze,usage};
